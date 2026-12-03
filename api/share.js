@@ -69,6 +69,9 @@ const words = (s, n) => { s = String(s || '').replace(/\s+/g, ' ').trim(); retur
 
 function page({ title, desc, image, url, body, cta }) {
   image = safeArt(image);
+  /* Apple-sourced sleeves are licensed to promote the record in the app next to the Apple Music badge, not as a
+     1000px link-preview image elsewhere (audit 2026-12-03): previews use VINALL's own mark. Other art is unchanged. */
+  if (/mzstatic.com/.test(image)) image = SITE + '/assets/icons/browser-512.png';
   return `<!doctype html><html lang="en-GB"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>${title === 'VINALL' ? 'VINALL' : 'VINALL — ' + esc(title)}</title>
