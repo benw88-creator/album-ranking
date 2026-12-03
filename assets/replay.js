@@ -804,7 +804,7 @@
     function kicker(t, Y) { x.fillStyle = P[2]; x.font = '600 24px ' + FM; spaced(x, t.toUpperCase(), M, Y, 5); }
     function room(h) { return y + h <= FOOT; }
     if (m.dna && m.dna.primary && room(sq ? 110 : 150)) {
-      kicker('Music DNA', y);
+      kicker('Your archetype', y);
       var df = fit(x, m.dna.primary.name, W - M * 2, sq ? 76 : 88, 800, FD, 44);
       x.fillStyle = '#fff'; x.font = '800 ' + df.size + 'px ' + FD; x.fillText(df.text, M, y + df.size + 6);
       y += df.size + 18;
@@ -868,7 +868,9 @@
     if (!S) return null;
     if (S.card[fmt]) return S.card[fmt];
     var m = S.m, blob;
-    try { blob = await toBlob(await drawCard(m, fmt)); }
+    // Apple build: a shareable image is marketing use of sleeves (audit, 5.2.5), so it is drawn without them.
+    var noArt = !!(window.Rights && Rights.ON);
+    try { blob = await toBlob(await drawCard(m, fmt, noArt)); }
     catch (e) { blob = await toBlob(await drawCard(m, fmt, true)); }     // a tainted sleeve: draw without sleeves
     var name = 'vinall-replay-' + (m.demo ? 'demo-' : '') + m.p.key.slice(1) + (fmt === 'square' ? '-square' : '') + '.png';
     S.card[fmt] = { blob: blob, url: URL.createObjectURL(blob), name: name };
@@ -1146,7 +1148,9 @@
     var sig = yr.key + c.albums + '/' + c.songs + cover + (fresh ? '!' : '');
     if (h._sig === sig) return; h._sig = sig;
     _fresh = false;
-    var bits = [pl(c.albums, 'album'), pl(c.songs, 'song')];
+    // "0 songs" only spent the strip's width before it truncated.
+    var bits = [pl(c.albums, 'album')];
+    if (c.songs) bits.push(pl(c.songs, 'song'));
     if (c.discoveryCount) bits.push(pl(c.discoveryCount, 'new artist'));
     h.innerHTML = '<div class="rp-home-card rp-home">' + barHtml({
       fresh: fresh, cover: cover, attr: 'data-rp-open="' + yr.key + '"', label: 'Play your ' + yr.label + ' Replay',

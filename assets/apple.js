@@ -76,6 +76,12 @@
     '#recall-card,#cover-card,#coverx-card{display:none!important}' +
     '.am-badge{display:inline-flex;align-items:center;text-decoration:none;flex-shrink:0}' +
     '.am-credit{font-size:11px;opacity:.75}' +
+    /* The footer's credit slot is pushed right (.foot-note margin-left:auto)
+       for a short Deezer wordmark; this sentence wrapped into the bottom-right
+       corner under Privacy · Terms. It gets its own centred line instead. */
+    '.site-foot{flex-wrap:wrap;justify-content:center;text-align:center}' +
+    '.site-foot .am-credit{margin-left:0;flex-basis:100%;text-align:center}' +
+    '.site-foot span:has(+ .am-credit){display:none}' +
     '.fy-am{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:10.5px;line-height:1.25;color:rgba(255,255,255,.78)}' +
     '.am-pill{position:fixed;left:50%;bottom:calc(var(--nav-h,64px) + env(safe-area-inset-bottom,0px) + 18px);transform:translate(-50%,12px);z-index:170;display:flex;align-items:center;gap:8px;padding:6px 12px 6px 6px;border-radius:999px;background:rgba(10,9,12,.92);color:#fff;font-size:11px;text-decoration:none;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;white-space:nowrap}' +
     '.am-pill.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}' +
@@ -439,10 +445,31 @@
         if (!x) return [200, { source: 'apple', album: null, tracks: [] }];
         return [200, { source: 'apple', album: cleanName(x.c.collectionName), artist: x.c.artistName, link: x.c.collectionViewUrl,
           cover: art(x.c.artworkUrl100, 1000),
-          tracks: x.tracks.filter(function (t) { return t.previewUrl; }).map(function (t) { note(t.previewUrl, t.trackViewUrl); return { title: t.trackName, preview: t.previewUrl, ms: t.trackTimeMillis || 0, link: t.trackViewUrl }; }) }];
+          tracks: x.tracks.filter(function (t) { return t.previewUrl; }).map(function (t) { note(t.previewUrl, t.trackViewUrl); return { title: t.trackName, preview: t.previewUrl, ms: t.trackTimeMillis || 0, link: t.trackViewUrl, n: t.trackNumber || 0 }; }) }];
       });
     });
   }
+
+  /* An artist's songs in Apple's popularity order, for For You's "best song
+     first". Answers only from what is already cached (synchronously, or null)
+     and asks Apple in the background at low priority, so it can never hold a
+     card back or crowd the 20-a-minute window. A day's cache, like the rest. */
+  var tops = {};
+  window.Rights.topSongs = function (artist) {
+    var k = loose(artist); if (!k) return null;
+    if (tops[k]) return tops[k].list;
+    var params = { media: 'music', entity: 'song', attribute: 'artistTerm', limit: '50', term: artist };
+    var url = 'https://itunes.apple.com/search?' + new URLSearchParams(Object.assign({}, params, { country: COUNTRY })).toString();
+    function read(j) {
+      return ((j && j.results) || []).filter(function (t) { return loose(t.artistName) === k && !BAD.test(t.trackName); })
+        .map(function (t) { return loose(t.trackName); });
+    }
+    var hit = cacheGet(url);
+    if (hit) { tops[k] = { list: read(hit) }; return tops[k].list; }
+    tops[k] = { list: null };
+    itunes('search', params, false).then(function (j) { tops[k].list = read(j); }, function () { delete tops[k]; });
+    return null;
+  };
 
   /* ---- the credit beside every preview -------------------------------- */
   /* Apple's terms: a preview is attributed "provided courtesy of" and sits by

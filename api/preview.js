@@ -164,7 +164,7 @@ export default async function handler(req, res) {
     const list = await dz('/album/' + best.id + '/tracks?limit=100');
     const tracks = (list.data || [])
       .filter(function (t) { return t && t.preview; })
-      .map(function (t) { return { title: t.title, preview: t.preview, ms: (t.duration || 0) * 1000 }; });
+      .map(function (t) { return { title: t.title, preview: t.preview, ms: (t.duration || 0) * 1000, rank: t.rank || 0, n: t.track_position || 0 }; });
 
     /* Four minutes, not a week, and no stale-while-revalidate. The comment at
        the top of this file said an album's preview list is "public, identical

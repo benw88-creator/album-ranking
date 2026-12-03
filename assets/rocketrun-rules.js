@@ -20,6 +20,8 @@ export const EPOCH = Date.UTC(2020, 0, 1);
 // the server owns the day, so everybody in every zone plays the same five.
 export function dayNumber(ms = Date.now()) { return Math.floor((ms - EPOCH) / 86400000); }
 export function dayLabel(day) {
+  // Before the server has said which day it is, today (UTC): never "Invalid Date".
+  if (!Number.isFinite(day)) day = dayNumber();
   return new Date(EPOCH + day * 86400000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 }
 
@@ -183,10 +185,8 @@ const TEMPLATES = [
   { id: 'countryletter', tier: 3, kind: 'artist', make: (r) => { const c = pick(r, ['GB', 'US']); const l = pick(r, MID_L); return { text: `Name an artist from ${COUNTRIES[c]} whose name starts with ${l}.`, hint: LETTER_HINT, conds: [['country', c], ['starts', l]] }; } }
 ];
 
-export const VERSION = 1;
-// Five prompts, easy to hard, never the same template twice, at least one
-// artist prompt and at least three album prompts.
-export function questionsFor(day) {
+// v1 generator: kept for days before ANCHOR, which are already frozen in rr_days.
+function legacyQuestionsFor(day) {
   const r = rng(day * 2654435761 + 7);
   const tiers = [1, 1, 2, 2, 3];
   for (let attempt = 0; attempt < 50; attempt++) {
@@ -256,6 +256,52 @@ export function rankAnswers(text, facts) {
   return { list, pick, fix };
 }
 
+/* Typed answers with no list (2026-11-17). The box shows no suggestions: the
+ * player types, presses LAUNCH, and this decides which MusicBrainz entity they
+ * meant. Forgiving about HOW it is written, strict about WHAT:
+ *   exact   the title or name, ignoring case, accents, punctuation and a
+ *           leading "The"/"A"/"An"; "title by artist", "artist title",
+ *           "title artist"; an artist's alias.
+ *   typo    one slip from 5 letters, two from 8, numbers must agree; a
+ *           short name (Blur, Blue) has to be spelt right.
+ *   prefix  the head of a long title ("Sgt Peppers" for the full name):
+ *           6+ letters and at least half of it, only when unique.
+ * Namesakes (several exact matches) are settled by the game first — the one
+ * this prompt would accept, if any — and then by popularity (`facts` arrive
+ * best-first). Popularity never beats an exact match with a typo, and two
+ * DIFFERENT names that are equally close come back 'ambiguous', never guessed.
+ *   { status: 'ok', answer, how: 'exact'|'typo'|'prefix', namesakes }
+ *   { status: 'ambiguous', options } | { status: 'none' } | { status: 'empty' } */
+const bare = (s) => squash(fold(s).trim().replace(ARTICLE, ''));
+const nums = (s) => (fold(s).match(/\d+/g) || []).join(',');
+export function resolveAnswer(text, facts, prompt) {
+  const t = squash(text), tb = bare(text);
+  if (!t) return { status: 'empty' };
+  const exactKeys = (f) => {
+    const L = labelOf(f), own = squash(L), out = [own, bare(L)];
+    if (f.kind === 'album' && f.credit) { const c = squash(f.credit); out.push(c + own, own + c, own + 'by' + c, bare(L) + 'by' + c); }
+    if (f.kind === 'artist') (f.aliases || []).forEach((a) => out.push(squash(a), bare(a)));
+    return out;
+  };
+  const tierOf = (f) => {
+    const k = exactKeys(f);
+    if (k.includes(t) || k.includes(tb)) return 0;
+    const own = bare(labelOf(f));
+    if (nums(text) === nums(labelOf(f)) && tb.length >= 5 && lev(own, tb) <= (tb.length >= 8 ? 2 : 1)) return 1;
+    if (tb.length >= 6 && own.startsWith(tb) && tb.length >= own.length / 2) return 2;
+    return 9;
+  };
+  const scored = (facts || []).map((f, i) => ({ f, i, tier: tierOf(f) })).filter((x) => x.tier < 9);
+  if (!scored.length) return { status: 'none' };
+  const best = Math.min(...scored.map((x) => x.tier));
+  const group = scored.filter((x) => x.tier === best).sort((a, b) => a.i - b.i).map((x) => x.f);
+  // Close but different names ("Nevermind" / "Never Mind") are not namesakes.
+  if (best > 0 && new Set(group.map((f) => bare(labelOf(f)))).size > 1) return { status: 'ambiguous', options: group.slice(0, 3) };
+  const fits = prompt ? group.filter((f) => evaluate(prompt, f).ok !== false) : group;
+  const answer = (fits.length ? fits : group)[0];
+  return { status: 'ok', answer, how: ['exact', 'typo', 'prefix'][best], namesakes: group.length - 1 };
+}
+
 /* ---- display only ---------------------------------------------------------- */
 // Gains MIRROR rr_grade() in supabase/migrations/*_rocketrun.sql: the server
 // decides grade and distance; these are for the help sheet and the reveal.
@@ -266,3 +312,103 @@ export const GRADES = [
   { name: 'LEGENDARY', color: '#ffd17d', gain: 5000, power: 0.85 },
   { name: 'MYTHIC', color: '#ff9be4', gain: 9000, power: 1 }
 ];
+
+/* ---- the daily five, v2 (1.1, from 2026-11-17) --------------------------------
+ * v1 asked spelling puzzles (title starts with B, three words, a number) and
+ * exact years nobody knows, and every day was drawn on its own, so "an album
+ * from the 1990s" could come back three days running. v2 asks what a music fan
+ * actually knows: eras, bands vs solo artists, where people are from, live and
+ * self-titled records. Every prompt is judged by the same MusicBrainz facts,
+ * and a day remembers the fortnight before it:
+ *   - no template used in the last few days, the window sized to its tier's
+ *     pool so it can always hold (easy 2 days, medium 4, hard 5),
+ *   - no exact parametrised prompt ("…from the 1990s") in the last 10 days,
+ *   - a family (era, place, shape, title, type) at most twice a day and never
+ *     in two slots running, and slot 1 never leads with yesterday's family.
+ * Days chain from ANCHOR, so a day's set is still a pure function of the day.
+ * Days before ANCHOR keep v1; the server froze those in rr_days already. */
+export const ANCHOR = 2512;   // 2026-11-17 UTC
+export const VERSION = 2;
+const DECS = [1970, 1980, 1990, 2000, 2010];
+const EASY_DECS = [1980, 1990, 2000, 2010];
+const MAIN_C = ['GB', 'US'];
+const NEAR_C = ['CA', 'AU', 'IE', 'SE', 'FR', 'DE', 'JM'];
+const FAR_C = ['JP', 'KR', 'IS', 'NG', 'NZ', 'NO', 'BR', 'IT', 'NL', 'ZA', 'MX'];
+const ADJ = { GB: 'British', US: 'American', CA: 'Canadian', AU: 'Australian', IE: 'Irish', SE: 'Swedish', FR: 'French', DE: 'German', JM: 'Jamaican' };
+const an = (w) => (/^[AEIOU]/.test(w) ? 'an ' : 'a ') + w;
+const ANY = 'Studio, live and soundtrack albums count. Compilations don’t.';
+const T2 = [
+  // tier 1: thousands of famous answers each
+  { id: 'v2decade', tier: 1, fam: 'era', kind: 'album', make: (r) => { const d = pick(r, EASY_DECS); return { text: `Name an album from ${DECADE(d)}.`, hint: ANY, conds: [['between', d, d + 9]] }; } },
+  { id: 'v2since', c: 'recent', tier: 1, fam: 'era', kind: 'album', fixed: true, make: () => ({ text: 'Name an album released since 2010.', hint: ANY, conds: [['after', 2009]] }) },
+  { id: 'v2aband', c: 'band', tier: 1, fam: 'shape', kind: 'artist', fixed: true, make: () => ({ text: 'Name a band.', hint: 'Any group, from anywhere, any era.', conds: [['group']] }) },
+  { id: 'v2band', c: 'bandalbum', tier: 1, fam: 'shape', kind: 'album', fixed: true, make: () => ({ text: 'Name an album by a band.', hint: 'A group, not a solo artist. ' + ANY, conds: [['byGroup']] }) },
+  { id: 'v2solo', c: 'soloalbum', tier: 1, fam: 'shape', kind: 'album', fixed: true, make: () => ({ text: 'Name an album by a solo artist.', hint: 'One person, not a band. ' + ANY, conds: [['bySolo']] }) },
+  { id: 'v2from', c: 'from', tier: 1, fam: 'place', kind: 'artist', make: (r) => { const c = pick(r, MAIN_C); return { text: `Name an artist from ${COUNTRIES[c]}.`, hint: 'Solo artists and bands both count.', conds: [['country', c]] }; } },
+  { id: 'v2albumfrom', c: 'albumfrom', tier: 1, fam: 'place', kind: 'album', make: (r) => { const c = pick(r, MAIN_C); return { text: `Name ${an(ADJ[c])} album.`, hint: 'By an artist from ' + COUNTRIES[c] + '. ' + ANY, conds: [['byCountry', c]] }; } },
+  // tier 2: one fact most fans know about the record they pick
+  { id: 'v2window', tier: 2, fam: 'era', kind: 'album', make: (r) => { const y = 1965 + 5 * Math.floor(r() * 11); return { text: `Name an album released between ${y} and ${y + 4}.`, hint: 'Its first release, not a reissue. ' + ANY, conds: [['between', y, y + 4]] }; } },
+  { id: 'v2banddec', c: 'bandalbum', tier: 2, fam: 'era', kind: 'album', make: (r) => { const d = pick(r, DECS); return { text: `Name an album by a band from ${DECADE(d)}.`, hint: 'A group, not a solo artist. ' + ANY, conds: [['byGroup'], ['between', d, d + 9]] }; } },
+  { id: 'v2solodec', c: 'soloalbum', tier: 2, fam: 'era', kind: 'album', make: (r) => { const d = pick(r, DECS); return { text: `Name an album by a solo artist from ${DECADE(d)}.`, hint: 'One person, not a band. ' + ANY, conds: [['bySolo'], ['between', d, d + 9]] }; } },
+  { id: 'v2formed', c: 'band', tier: 2, fam: 'era', kind: 'artist', make: (r) => { const d = pick(r, [1960, 1970, 1980, 1990, 2000]); return { text: `Name a band that formed in ${DECADE(d)}.`, hint: 'A group, not a solo artist, going by when MusicBrainz says it began.', conds: [['group'], ['formed', d, d + 9]] }; } },
+  { id: 'v2bandfrom', c: 'band', tier: 2, fam: 'place', kind: 'artist', make: (r) => { const c = pick(r, ['GB', 'US', 'IE', 'AU', 'CA']); return { text: `Name a band from ${COUNTRIES[c]}.`, hint: 'A group, not a solo artist.', conds: [['group'], ['country', c]] }; } },
+  { id: 'v2solofrom', c: 'from', tier: 2, fam: 'place', kind: 'artist', make: (r) => { const c = pick(r, ['GB', 'US', 'CA', 'AU']); return { text: `Name a solo artist from ${COUNTRIES[c]}.`, hint: 'One person, not a band.', conds: [['person'], ['country', c]] }; } },
+  { id: 'v2near', c: 'from', tier: 2, fam: 'place', kind: 'artist', make: (r) => { const c = pick(r, NEAR_C); return { text: `Name ${an(ADJ[c])} artist.`, hint: 'Solo artists and bands both count.', conds: [['country', c]] }; } },
+  { id: 'v2self', c: 'self', tier: 2, fam: 'title', kind: 'album', fixed: true, make: () => ({ text: 'Name a self-titled album.', hint: 'The title is the artist’s own name, like “Led Zeppelin” or “Beyoncé”. ' + ANY, conds: [['selfTitled']] }) },
+  { id: 'v2oneword', tier: 2, fam: 'title', kind: 'album', fixed: true, make: () => ({ text: 'Name an album with a one-word title.', hint: 'Like “Thriller” or “Rumours”. ' + ANY, conds: [['words', 1]] }) },
+  { id: 'v2colour', tier: 2, fam: 'title', kind: 'album', fixed: true, make: () => ({ text: 'Name an album with a colour in its title.', hint: 'The word itself: red, blue, black, white, gold, grey… ' + ANY, conds: [['colour']] }) },
+  { id: 'v2live', c: 'live', tier: 2, fam: 'type', kind: 'album', fixed: true, make: () => ({ text: 'Name a live album.', hint: 'Recorded in front of an audience, going by MusicBrainz.', conds: [['live']] }) },
+  // tier 3: two facts at once, still with well-known answers
+  { id: 'v2placedec', c: 'albumfrom', tier: 3, fam: 'place', kind: 'album', make: (r) => { const c = pick(r, ['GB', 'US', 'CA', 'AU', 'IE']); const d = pick(r, DECS); return { text: `Name ${an(ADJ[c])} album from ${DECADE(d)}.`, hint: 'By an artist from ' + COUNTRIES[c] + '. ' + ANY, conds: [['byCountry', c], ['between', d, d + 9]] }; } },
+  { id: 'v2far', c: 'albumfrom', tier: 3, fam: 'place', kind: 'album', make: (r) => { const c = pick(r, FAR_C); return { text: `Name an album by an artist from ${COUNTRIES[c]}.`, hint: 'Where MusicBrainz says the artist is from. ' + ANY, conds: [['byCountry', c]] }; } },
+  { id: 'v2ukold', c: 'band', tier: 3, fam: 'place', kind: 'artist', make: (r) => { const d = pick(r, [1960, 1970, 1980, 1990]); return { text: `Name a British band that formed in ${DECADE(d)}.`, hint: 'A group from the UK, going by when MusicBrainz says it began.', conds: [['group'], ['country', 'GB'], ['formed', d, d + 9]] }; } },
+  { id: 'v2old', tier: 3, fam: 'era', kind: 'album', make: (r) => { const y = pick(r, [1970, 1975, 1980]); return { text: `Name an album released before ${y}.`, hint: 'Its first release, not a reissue. ' + ANY, conds: [['before', y]] }; } },
+  { id: 'v2newsolo', c: 'soloalbum', tier: 3, fam: 'era', kind: 'album', make: (r) => { const y = pick(r, [2005, 2010, 2015]); return { text: `Name an album by a solo artist released after ${y}.`, hint: 'One person, not a band. ' + ANY, conds: [['bySolo'], ['after', y]] }; } },
+  { id: 'v2livedec', c: 'live', tier: 3, fam: 'type', kind: 'album', make: (r) => { const d = pick(r, [1970, 1980, 1990, 2000]); return { text: `Name a live album from ${DECADE(d)}.`, hint: 'Recorded in front of an audience, going by MusicBrainz.', conds: [['live'], ['between', d, d + 9]] }; } },
+  { id: 'v2selfband', c: 'self', tier: 3, fam: 'title', kind: 'album', fixed: true, make: () => ({ text: 'Name a self-titled album by a band.', hint: 'Named after the band, like “Weezer” or “Metallica”. ' + ANY, conds: [['selfTitled'], ['byGroup']] }) }
+];
+export const TEMPLATES_V2 = T2;
+const TIERS = [1, 1, 2, 2, 3];
+/* level 0 is every rule; each level up gives one away (text, then the lead
+   family, then the lookback shrinks to yesterday only). Never drops "not the
+   same template as yesterday" unless nothing else is possible. */
+function drawDay(day, prev, level) {
+  const r = rng(day * 2654435761 + 7 + level);
+  const strict = level < 4;
+  const LOOK = level >= 3 ? { 1: 1, 2: 1, 3: 1 } : { 1: 2, 2: 4, 3: 5 };
+  const lastUse = {}, recentText = new Set();
+  prev.forEach((qs, i) => qs.forEach((q) => { if (lastUse[q.tpl] == null) lastUse[q.tpl] = i; if (i < 10) recentText.add(q.text); }));
+  const tooSoon = (x) => lastUse[x.id] != null && lastUse[x.id] < LOOK[x.tier];
+  const lead = prev[0] && prev[0][0] && prev[0][0].fam;
+  for (let attempt = 0; attempt < 400; attempt++) {
+    const used = new Set(), fams = {}, out = [], concepts = new Set();
+    let okDay = true;
+    for (let s = 0; s < TIERS.length && okDay; s++) {
+      const last = out.length ? out[out.length - 1].fam : null;
+      const pool = T2.filter((x) => x.tier === TIERS[s] && !used.has(x.id) && (fams[x.fam] || 0) < 2 && x.fam !== last
+        && !concepts.has(x.c || x.id) && !(strict && tooSoon(x)) && !(level < 2 && s === 0 && x.fam === lead));
+      if (!pool.length) { okDay = false; break; }
+      const tpl = pick(r, pool), q = tpl.make(r);
+      if (level < 1 && !tpl.fixed && recentText.has(q.text)) { okDay = false; break; }
+      used.add(tpl.id); concepts.add(tpl.c || tpl.id); fams[tpl.fam] = (fams[tpl.fam] || 0) + 1;
+      out.push({ tpl: tpl.id, tier: TIERS[s], kind: tpl.kind, fam: tpl.fam, ...q });
+    }
+    if (!okDay) continue;
+    const artists = out.filter((q) => q.kind === 'artist').length;
+    if (artists >= 1 && artists <= 2) return out;
+  }
+  return null;
+}
+const _chain = new Map();
+export function questionsFor(day) {
+  if (day < ANCHOR) return legacyQuestionsFor(day);
+  if (_chain.has(day)) return _chain.get(day);
+  let d = ANCHOR; while (_chain.has(d) && d < day) d++;
+  for (; d <= day; d++) {
+    const prev = []; for (let k = 1; k <= 14; k++) { const p = _chain.get(d - k); if (p) prev.push(p); }
+    let qs = null; for (let lv = 0; lv <= 4 && !qs; lv++) qs = drawDay(d, prev, lv);
+    if (!qs) throw new Error('questionsFor: no valid set for day ' + d);
+    _chain.set(d, qs);
+  }
+  return _chain.get(day);
+}

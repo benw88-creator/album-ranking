@@ -199,7 +199,7 @@
         (x.items && x.items.length ? '<div class="ab-items">' + x.items.map(function (it) { return '<span>' + cover(it.art, '', 160) + '<b>' + esc(it.name) + '</b><small>' + esc(it.note || it.artist || '') + '</small></span>'; }).join('') + '</div>' : '') + '</article>';
     }).join('');
     return '<div class="ab-hero"><div class="ab-wall" aria-hidden="true">' + top.map(function (u) { return '<img src="' + esc(th(u, 160)) + '" alt="">'; }).join('') + '</div>' +
-      '<span class="ab-kicker">About you</span><h1 class="ab-title">' + esc(d.identity.name) + '</h1><p class="ab-sub">' + esc(d.identity.line) + ' Read from ' + n(r.albums) + ' albums' + (r.songs ? ' and ' + n(r.songs) + ' songs' : '') + '.</p></div>' +
+      '<span class="ab-kicker">About you</span><h1 class="ab-title">' + esc(d.identity.name) + '</h1><p class="ab-sub">' + esc(d.identity.line) + ' Based on ' + n(r.albums) + ' albums' + (r.songs ? ' and ' + n(r.songs) + ' songs' : '') + '.</p></div>' +
       '<section class="ab-depth"><div class="dp-radar">' + radar(d, 240) + '</div><div class="dp-dims">' + DIMS.map(function (x) {
         var dim = d.dims[x.k];
         return '<div class="dp-dim' + (dim ? '' : ' off') + '"><div class="dp-dim-top"><b>' + x.label + '</b><span>' + (dim ? dim.score : '—') + '</span></div><i><em style="width:' + (dim ? dim.score : 0) + '%"></em></i><small>' + esc(dim ? dim.evidence : x.q) + '</small></div>';
@@ -591,5 +591,5 @@
   wireYm();
   wireFeed();
   window.YouUI = { tasteHtml: tasteHtml, enhanceTaste: enhanceTaste, depthHtml: depthHtml, depthTile: depthTile, aboutTeaser: aboutTeaser,
-                   renderAbout: renderAbout, renderYourMusic: renderYourMusic, depth: depthNow };
+                   renderAbout: renderAbout, renderYourMusic: renderYourMusic, depth: depthNow, community: community };
 })();

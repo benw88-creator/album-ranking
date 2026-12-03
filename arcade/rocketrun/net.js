@@ -1,7 +1,7 @@
 // RocketRun's two connections: VINALL (the host page that frames this one,
 // same origin on the web and in the app) and MusicBrainz (searched directly
 // from the device; CC0 data, CORS open, one request a second).
-import { albumFacts, artistFacts, isAlbum, fold } from '../../assets/rocketrun-rules.js?v=2';
+import { albumFacts, artistFacts, isAlbum, fold } from '../../assets/rocketrun-rules.js?v=4';
 import { createMusicBrainzClient } from '../../assets/rocketrun-musicbrainz.js?v=1';
 
 export const host = (() => { try { return window.parent !== window && window.parent.Cloud ? window.parent : null; } catch (e) { return null; } })();

@@ -1,6 +1,6 @@
 // node scripts/rocketrun.selfcheck.mjs — RocketRun rules: daily sets and answer checks.
 import assert from 'node:assert/strict';
-import { questionsFor, evaluate, albumFacts, artistFacts, firstLetter, words, hasNumber, hasColour, dayNumber, rankAnswers } from '../assets/rocketrun-rules.js';
+import { questionsFor, evaluate, albumFacts, artistFacts, firstLetter, words, hasNumber, hasColour, dayNumber, rankAnswers, resolveAnswer } from '../assets/rocketrun-rules.js';
 
 // Every day for ten years builds five prompts with one or two artist prompts,
 // rising tiers, no repeated template, and the same set every time it is asked.
@@ -17,6 +17,26 @@ for (let d = dayNumber(Date.UTC(2026, 0, 1)); d < dayNumber(Date.UTC(2036, 0, 1)
 }
 assert.ok(Object.keys(seen).length >= 18, 'templates used: ' + Object.keys(seen).join(','));
 assert.notDeepEqual(questionsFor(3000), questionsFor(3001));
+
+// v2 (from ANCHOR): no template two days running, one concept per day, a
+// family never in adjacent slots, articles right, and every template used.
+{
+  const { ANCHOR, TEMPLATES_V2 } = await import('../assets/rocketrun-rules.js');
+  const used = new Set();
+  for (let d = ANCHOR + 1; d < ANCHOR + 3650; d++) {
+    const a = questionsFor(d), b = questionsFor(d - 1);
+    a.forEach((q, i) => {
+      used.add(q.tpl);
+      assert.ok(!b.some((x) => x.tpl === q.tpl), 'repeat across days ' + d + ' ' + q.tpl);
+      if (i) assert.notEqual(q.fam, a[i - 1].fam, 'adjacent family ' + d);
+      assert.ok(!/\ba [AEIOU]/.test(q.text), 'article: ' + q.text);
+    });
+    const c = a.map((q) => TEMPLATES_V2.find((t) => t.id === q.tpl)).map((t) => t.c || t.id);
+    assert.equal(new Set(c).size, 5, 'concept twice on ' + d);
+  }
+  assert.equal(used.size, TEMPLATES_V2.length, 'every v2 template is used');
+  assert.deepEqual(questionsFor(ANCHOR + 400), questionsFor(ANCHOR + 400));
+}
 
 // Shapes copied from real MusicBrainz responses.
 const ok = albumFacts({ id: 'b1392450-e666-3926-a536-22c65f834433', title: 'OK Computer', 'primary-type': 'Album', 'secondary-types': [], 'first-release-date': '1997-05-21', 'artist-credit': [{ name: 'Radiohead', joinphrase: '', artist: { id: 'a74b', name: 'Radiohead', type: 'Group', country: 'GB' } }], rating: { 'votes-count': 89 } });
@@ -96,5 +116,30 @@ r = rankAnswers('mos def', [artistFacts({ id: 'm', name: 'Yasiin Bey', aliases: 
 r = rankAnswers('nirvana', [artistFacts({ id: 'n1', name: 'Nirvana', disambiguation: 'US grunge' }), artistFacts({ id: 'n2', name: 'Nirvana', disambiguation: 'UK 60s' })]);
 assert.equal(r.pick, null, 'two Nirvanas: shown, not picked');
 assert.equal(rankAnswers('', [views]).list.length, 0);
+
+// The typed box (no list): resolveAnswer decides, forgiving about spelling,
+// strict about the answer, settling namesakes by the prompt then popularity.
+let z = resolveAnswer('views', [viewsC, views, viewsB]);
+assert.equal(z.status, 'ok'); assert.equal(z.answer.id, 'v1', 'popularity breaks a namesake tie');
+z = resolveAnswer('Views by Drake', [viewsB, views]); assert.equal(z.answer.id, 'v1', 'title by artist');
+z = resolveAnswer('drake views', [viewsB, views]); assert.equal(z.answer.id, 'v1', 'artist title');
+z = resolveAnswer('VIEWS!!', [views]); assert.equal(z.how, 'exact', 'case and punctuation ignored');
+z = resolveAnswer('nevermnd', [RGF('n', 'Nevermind', 'Nirvana', 60), RGF('o', 'Never Mind the Bollocks', 'Sex Pistols', 30)]);
+assert.equal(z.status, 'ok'); assert.equal(z.answer.id, 'n'); assert.equal(z.how, 'typo');
+z = resolveAnswer('beatles', [artistFacts({ id: 'b', name: 'The Beatles', type: 'Group' })]); assert.equal(z.answer.id, 'b', 'a leading The is optional');
+z = resolveAnswer('mos def', [artistFacts({ id: 'm', name: 'Yasiin Bey', aliases: [{ name: 'Mos Def', type: 'Artist name' }] })]); assert.equal(z.answer.id, 'm');
+z = resolveAnswer('radio', [artistFacts({ id: 'r', name: 'Radiohead', type: 'Group' })]); assert.equal(z.status, 'none', 'a fragment is not an answer');
+z = resolveAnswer('views 2', [views]); assert.equal(z.status, 'none', 'numbers must agree');
+z = resolveAnswer('blur', [artistFacts({ id: 'x', name: 'Blue', type: 'Group' }), artistFacts({ id: 'y', name: 'Blurt', type: 'Group' })]);
+assert.equal(z.status, 'none', 'a four-letter name allows no slip');
+z = resolveAnswer('nevermin', [RGF('n', 'Nevermind', 'Nirvana', 60), RGF('o', 'Nevermine', 'Other', 1)]); assert.equal(z.status, 'ambiguous', 'two different names equally close');
+z = resolveAnswer('sgt peppers lonely', [RGF('s', 'Sgt. Pepper’s Lonely Hearts Club Band', 'The Beatles', 90)]); assert.equal(z.how, 'prefix');
+z = resolveAnswer('nevermine', [RGF('n', 'Nevermind', 'Nirvana', 60), RGF('o', 'Nevermine', 'Other', 1)]); assert.equal(z.answer.id, 'o', 'an exact match beats a more popular near-spelling');
+// The game's context: of two Nirvanas, the one the prompt accepts.
+const uk = artistFacts({ id: 'uk', name: 'Nirvana', type: 'Group', area: { name: 'United Kingdom', 'iso-3166-1-codes': ['GB'] } });
+const us = artistFacts({ id: 'us', name: 'Nirvana', type: 'Group', area: { name: 'United States', 'iso-3166-1-codes': ['US'] } });
+z = resolveAnswer('nirvana', [us, uk], Q('artist', [['country', 'GB']])); assert.equal(z.answer.id, 'uk', 'the namesake that fits the prompt');
+z = resolveAnswer('nirvana', [us, uk], Q('artist', [['country', 'US']])); assert.equal(z.answer.id, 'us');
+assert.equal(resolveAnswer('  ', [views]).status, 'empty');
 
 console.log('rocketrun.selfcheck: ok (' + Object.keys(seen).length + ' templates in rotation)');

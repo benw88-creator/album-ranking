@@ -59,7 +59,7 @@ export class RocketWorld {
   jump(altitude){this.flight=null;this.altitude=altitude;this.targetAltitude=altitude;this.power=0;this.bursts=[];this.particles=[];}
   launch(gain,power,onComplete){
     this.power=power;this.targetAltitude=this.altitude+gain;
-    this.flight={from:this.altitude,to:this.targetAltitude,start:performance.now(),duration:this.reduced?2600:8600+power*1200,onComplete};
+    this.flight={from:this.altitude,to:this.targetAltitude,start:performance.now(),duration:this.reduced?1400:2400+power*700,onComplete};
     const colors=power>.9?['#ffb2f4','#e772ff','#fff0bd','#8bd9ff']:power>.8?['#ffe3a1','#ffb75f','#fff4d1']:power>.6?['#f8c4f1','#ba97ff','#fff0cd']:power>.4?['#89edcd','#d6f6c7']:['#ffe3b3','#d3bfdc'];
     for(let i=0;i<35+power*55;i++)this.bursts.push({x:this.W/2,y:this.H*.41,vx:(this.rng()-.5)*(50+power*100),vy:(this.rng()-.6)*110,life:1.3+this.rng(),max:2.3,size:this.rng()>.8?3:1,color:colors[i%colors.length]});
   }
@@ -166,7 +166,7 @@ export class RocketWorld {
     if(this.destroyed)return;this.frameId=requestAnimationFrame(this.frame);if(document.hidden||this.paused){this.last=now;return;}
     const dt=Math.min(.05,(now-this.last)/1000);this.last=now;this.time+=dt;this.fps=mix(this.fps,1/Math.max(dt,.001),.03);
     let boost=0,p=0,ignition=false;
-    if(this.flight){p=clamp((now-this.flight.start)/this.flight.duration);const wait=this.reduced?.03:.10;const travel=clamp((p-wait)/(1-wait)),eased=travel*travel*(3-2*travel);this.altitude=mix(this.flight.from,this.flight.to,eased);ignition=p<wait;boost=ignition?.15:Math.sin(travel*Math.PI)*this.power;if(p>=1){const done=this.flight.onComplete;this.flight=null;done?.();}}
+    if(this.flight){p=clamp((now-this.flight.start)/this.flight.duration);/* 1.1: off the pad hard, then settle (ease-out cubic) over ~2.4-3.1s; it was 8.6-14.6s of smoothstep, slow at both ends. Boost peaks early to match. */const wait=this.reduced?.03:.06;const travel=clamp((p-wait)/(1-wait)),eased=1-Math.pow(1-travel,3);this.altitude=mix(this.flight.from,this.flight.to,eased);ignition=p<wait;boost=ignition?.15:Math.min(1,Math.pow(1-travel,.6)*1.25)*this.power;if(p>=1){const done=this.flight.onComplete;this.flight=null;done?.();}}
     const y=altitudeToY(this.altitude),c=this.ctx,W=this.W,H=this.H,t=this.time;c.save();
     if(!this.reduced&&boost>.5)c.translate(Math.round(Math.sin(t*71)*boost),Math.round(Math.cos(t*59)*boost));
     this.drawSky(y,t);this.drawCity(y,t,boost);this.drawSpace(y,t);
@@ -175,7 +175,7 @@ export class RocketWorld {
     if(!this.reduced&&boost>.3){for(let i=0;i<16;i++){const sx=(i*43.7)%W,sy=((i*53+t*(130+boost*170))%(H+60))-30;c.globalAlpha=boost*.25;rect(c,'#d7bbeb',sx,sy,1,5+boost*13);}c.globalAlpha=1;}
     this.drawExhaust(rx,ry+24,ignition?.3:this.altitude<1?.035:.15+boost,t);this.updateParticles(dt,rx,ry+27,boost,ignition||this.altitude<1);
     c.save();c.translate(Math.round(rx),Math.round(ry));if(!this.reduced)c.rotate(Math.sin(t*2)*.015*boost);c.drawImage(this.sprites.rocket,-17,-31,34,58);c.restore();
-    if(this.flight&&!this.reduced){const boom=p*5-1.1;if(boom>0&&boom<1&&this.power>.6){c.globalAlpha=(1-boom)*.55;c.strokeStyle=this.power>.9?'#ffc7f4':'#ffe8b5';c.lineWidth=1;c.beginPath();c.ellipse(rx,ry+24+boom*18,12+boom*125,3+boom*21,0,0,Math.PI*2);c.stroke();c.globalAlpha=1;}if(p>.105&&p<.125){c.globalAlpha=.12*this.power;rect(c,'#fff1c5',0,0,W,H);c.globalAlpha=1;}}
+    if(this.flight&&!this.reduced){const boom=p*4-.3;if(boom>0&&boom<1&&this.power>.6){c.globalAlpha=(1-boom)*.55;c.strokeStyle=this.power>.9?'#ffc7f4':'#ffe8b5';c.lineWidth=1;c.beginPath();c.ellipse(rx,ry+24+boom*18,12+boom*125,3+boom*21,0,0,Math.PI*2);c.stroke();c.globalAlpha=1;}if(p>.06&&p<.085){c.globalAlpha=.12*this.power;rect(c,'#fff1c5',0,0,W,H);c.globalAlpha=1;}}
     c.restore();this.onUpdate?.({altitude:this.altitude,boost,speed:boost*(200+this.power*1800),progress:p,y,fps:this.fps,ready:this.ready,paused:this.paused});
   }
 }

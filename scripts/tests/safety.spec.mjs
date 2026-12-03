@@ -8,7 +8,7 @@ async function signedIn(page, answer) {
   const token = [Buffer.from(JSON.stringify({ alg: 'none', typ: 'JWT' })).toString('base64url'), Buffer.from(JSON.stringify({ sub: uid, role: 'authenticated', aud: 'authenticated', exp: Math.floor(now / 1000) + 3600 })).toString('base64url'), 'fixture'].join('.');
   const seen = { meta: null, vis: null, feedDeleted: false, signedOut: false };
   await page.addInitScript(({ user, token }) => {
-    localStorage.setItem('sb-cqfxyebejpkyhswolrwi-auth-token', JSON.stringify({ access_token: token, refresh_token: 'fixture-refresh', token_type: 'bearer', expires_at: Math.floor(Date.now() / 1000) + 3600, expires_in: 3600, user }));
+    localStorage.setItem('sb-obqwjntjlyuawmybkddm-auth-token', JSON.stringify({ access_token: token, refresh_token: 'fixture-refresh', token_type: 'bearer', expires_at: Math.floor(Date.now() / 1000) + 3600, expires_in: 3600, user }));
     localStorage.setItem('crate_onboard_v1', JSON.stringify({ done: true, step: 5 }));
   }, { user, token });
   let profile = { id: uid, username: 'Fixture', is_admin: false, discs: 1000, owned_themes: ['classic'], ratings_visibility: 'public' };

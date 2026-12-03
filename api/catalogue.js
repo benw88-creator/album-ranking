@@ -167,6 +167,7 @@ async function fullAlbum(id) {
 
 import { cors } from './_cors.js';
 import { spotifyMatch } from './_spotify-match.js';
+import { musickitToken } from './_musickit.js';
 import {
   pickArtist, classifyRelease, dedupeReleases, countsForCompletion, dedupeArtists, rankArtists, rankTracks,
 } from './_artists.js';
@@ -202,6 +203,7 @@ export default async function handler(req, res) {
   // Spotify data-download matching lives here rather than in its own route:
   // Vercel Hobby caps a project at twelve functions.
   if (path === 'spotify-match') return spotifyMatch(req, res);
+  if (path === 'musickit-token') return musickitToken(req, res);
   try {
     // ---- album -----------------------------------------------------------
     // /api/catalogue?path=album&id=<deezer id>

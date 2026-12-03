@@ -19,7 +19,7 @@ async function signedIn(page, { discs = 100000, failShelf = false } = {}) {
     { album_id: '6IkS2cDHxaYVkJueCPSdFx', name: 'Demos Before Prom', artist: 'Malcolm Todd', art: '/assets/icons/icon-512.png', price: 494, bought_at: new Date(now - 86400000).toISOString(), via_pick: false },
   ], buys: [], priceCalls: 0, discs, failShelf };
   await page.addInitScript(({ user, token, crate }) => {
-    localStorage.setItem('sb-cqfxyebejpkyhswolrwi-auth-token', JSON.stringify({ access_token: token, refresh_token: 'fixture-refresh', token_type: 'bearer', expires_at: Math.floor(Date.now() / 1000) + 3600, expires_in: 3600, user }));
+    localStorage.setItem('sb-obqwjntjlyuawmybkddm-auth-token', JSON.stringify({ access_token: token, refresh_token: 'fixture-refresh', token_type: 'bearer', expires_at: Math.floor(Date.now() / 1000) + 3600, expires_in: 3600, user }));
     localStorage.setItem('crate_albums_v1', JSON.stringify(crate));
     localStorage.setItem('crate_onboard_v1', JSON.stringify({ done: true, step: 9 }));
     localStorage.setItem('vinall_local_owner', user.id);

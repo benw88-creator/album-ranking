@@ -28,7 +28,7 @@
 nav.modes.nav-ready .nav-indicator {
   transition: transform var(--nav-spring-ms) var(--nav-spring),
               width var(--nav-spring-ms) var(--nav-spring),
-              background-color .35s ease;
+              background-color .35s ease, box-shadow .35s ease;
 }
 
 @media (max-width: 699px) {
@@ -47,20 +47,30 @@ nav.modes.nav-ready .nav-indicator {
      under it never appears to shrink. */
   nav.modes button:active { transform: none; }
   nav.modes button:active > .nav-icon, nav.modes button:active > .nav-lens { scale: .88; }
-  nav.modes button > .nav-icon, nav.modes button > .nav-lens { transition: scale .18s ease, transform var(--dur) var(--ease); }
+  nav.modes button > .nav-icon, nav.modes button > .nav-lens { transition: scale .18s ease, transform var(--dur) var(--ease), border-color .22s ease; }
 }
 
 /* ---- Rate: the liquid plus ------------------------------------------- */
+/* Every moving part is opacity, scale or rotate on its own layer, so the lens
+   can never snap mid-spring (2026-11-17). It used to fill by swapping its
+   background (none -> gradient cannot interpolate, so it jumped on frame
+   one), and the phone rule above replaced this transition list outright, so
+   on a phone border, glow and fill all snapped while the pill was still
+   sliding — the reported glitch. The fill is now a ::before that fades and
+   grows, and the plus turns on the independent rotate property. */
 nav.modes .nav-lens {
-  position: relative;
+  position: relative; isolation: isolate;
   display: grid; place-items: center;
   width: 30px; height: 24px; border-radius: 9px;
   border: 1.4px solid currentColor;
-  transition: background .35s ease, border-color .35s ease, box-shadow .35s ease, scale .18s ease;
+  transition: border-color .22s ease, scale .18s ease;
 }
-nav.modes .nav-lens .nav-plus { width: 15px; height: 15px; transition: transform var(--nav-spring-ms) var(--nav-spring), color .25s ease; }
-nav.modes button.nav-rate.active .nav-lens {
-  border-color: transparent;
+nav.modes .nav-lens .nav-plus { width: 15px; height: 15px; transition: rotate var(--nav-spring-ms) var(--nav-spring), color .22s ease; }
+nav.modes button.nav-rate.active .nav-lens { border-color: transparent; }
+nav.modes .nav-lens::before {
+  content: ""; position: absolute; inset: -1.4px; border-radius: inherit; z-index: -1;
+  opacity: 0; scale: .6;
+  transition: opacity .22s ease, scale var(--nav-spring-ms) var(--nav-spring);
   background:
     radial-gradient(110% 80% at 30% 10%, rgba(255,255,255,.55), rgba(255,255,255,0) 52%),
     linear-gradient(165deg,
@@ -72,14 +82,13 @@ nav.modes button.nav-rate.active .nav-lens {
     inset 0 -2px 4px rgba(0,0,0,.22),
     0 4px 12px -4px color-mix(in srgb, var(--nav-c) 70%, transparent);
 }
-nav.modes button.nav-rate.active .nav-plus { color: var(--bg); transform: rotate(90deg); }
-/* The pill under Rate is glass too, so the lens sits in something rather than
-   on a flat tint. Only on Rate; the other four keep the quiet pill. */
+nav.modes button.nav-rate.active .nav-lens::before { opacity: 1; scale: 1; }
+nav.modes button.nav-rate.active .nav-plus { color: var(--bg); rotate: 90deg; }
+/* The pill under Rate is glass too: a highlight and a rim, never a second
+   background image, so the slide keeps one background the whole way and only
+   box-shadow (which transitions) changes. */
 nav.modes:has(.nav-rate.active) .nav-indicator {
-  background:
-    linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,0) 60%),
-    color-mix(in srgb, var(--nav-ind, var(--section-dim)) 90%, transparent);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.12), inset 0 0 0 1px rgba(255,255,255,.05);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.12), inset 0 0 0 1px rgba(255,255,255,.05), inset 0 12px 14px -12px rgba(255,255,255,.12);
 }
 @media (min-width: 700px) {
   nav.modes .nav-lens { width: 22px; height: 18px; border-radius: 6px; border-width: 1.2px; }
@@ -109,7 +118,85 @@ nav.modes .nav-badge.bump { animation: navBadgeBump .42s var(--nav-spring) both;
 @media (prefers-reduced-motion: reduce) {
   html:not([data-motion="full"]) nav.modes.nav-ready .nav-indicator { transition: background-color .2s linear; }
   html:not([data-motion="full"]) nav.modes .nav-lens .nav-plus { transition: color .2s linear; }
+  html:not([data-motion="full"]) nav.modes .nav-lens::before { transition: opacity .2s linear; scale: 1; }
   html:not([data-motion="full"]) nav.modes .nav-badge.bump { animation: none; }
 }
 html[data-motion="none"] nav.modes.nav-ready .nav-indicator { transition: background-color .2s linear; }
 html[data-motion="none"] nav.modes .nav-badge.bump { animation: none; }
+html[data-motion="none"] nav.modes .nav-lens::before { transition: opacity .2s linear; scale: 1; }
+html[data-motion="none"] nav.modes .nav-lens .nav-plus { transition: color .2s linear; }
+
+/* ================================================================
+   THE ISLAND (2026-11-17). Phone only; the desktop strip is untouched.
+
+   - Material: one sheet of smoked glass. A hairline rim, a single
+     specular line along the top edge, and two shadows (contact + lift)
+     so it reads as floating a few millimetres above the page.
+   - The active pill is a slice of a record: faint concentric grooves
+     centred below the bar, a lit top edge, and a rim in the place's own
+     hue. Static, so it costs nothing while you scroll.
+   - It minimises while you read. Scrolling down tucks the labels away
+     and the bar settles 10px lower and narrower; scrolling up, reaching
+     the top, or touching it brings it back. Never on For You (the feed
+     measures the bar), never while the player bar or a sheet is up.
+     Only padding, opacity, scale and translate move — no re-measure of
+     the pill, whose horizontal geometry never changes.
+   ================================================================ */
+@media (max-width: 699px) {
+  nav.modes {
+    background: color-mix(in srgb, var(--surface-2) 68%, transparent);
+    -webkit-backdrop-filter: blur(26px) saturate(180%);
+    backdrop-filter: blur(26px) saturate(180%);
+    border: 1px solid color-mix(in srgb, var(--text) 10%, transparent);
+    box-shadow:
+      inset 0 1px 0 rgba(255,255,255,.09),
+      inset 0 -1px 0 rgba(0,0,0,.22),
+      0 1px 2px rgba(0,0,0,.4),
+      0 14px 34px -10px rgba(0,0,0,.7);
+    transition: translate .42s var(--nav-spring), scale .42s var(--nav-spring), padding .32s ease, background-color .5s ease, border-color .5s ease;
+    transform-origin: 50% 100%;
+  }
+  .nav-indicator {
+    overflow: hidden;
+    box-shadow:
+      inset 0 0 0 1px color-mix(in srgb, var(--nav-glow, var(--section)) 26%, transparent),
+      inset 0 1px 0 rgba(255,255,255,.10);
+  }
+  /* Grooves: hairline rings from a centre well below the pill, so only a
+     shallow arc of each shows — the edge of a record, not a target. */
+  .nav-indicator::before {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    background: repeating-radial-gradient(circle at 50% 210%,
+      color-mix(in srgb, var(--nav-glow, #fff) 16%, transparent) 0 .6px,
+      transparent .6px 3px);
+    -webkit-mask: linear-gradient(to bottom, #000 0%, rgba(0,0,0,.35) 70%, transparent 100%);
+    mask: linear-gradient(to bottom, #000 0%, rgba(0,0,0,.35) 70%, transparent 100%);
+    opacity: .9;
+  }
+  /* The light catching the grooves: one soft highlight, off-centre. */
+  .nav-indicator::after {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    background: radial-gradient(70% 90% at 30% -10%, rgba(255,255,255,.14), transparent 60%);
+  }
+  nav.modes button.active .nav-icon {
+    filter: drop-shadow(0 0 7px color-mix(in srgb, var(--nav-c) 45%, transparent));
+  }
+  nav.modes button .nl { max-height: 14px; transition: opacity .18s ease, max-height .32s ease, color var(--dur-quick) var(--ease); }
+  nav.modes button { transition: color var(--dur-quick) var(--ease), min-height .32s ease, padding .32s ease, gap .32s ease; }
+  nav.modes.nav-ready .nav-indicator {
+    transition: transform var(--nav-spring-ms) var(--nav-spring), width var(--nav-spring-ms) var(--nav-spring),
+                background-color .35s ease, box-shadow .35s ease, top .32s ease, bottom .32s ease;
+  }
+
+  /* Minimised */
+  nav.modes.is-min { translate: 0 10px; scale: .94; padding-top: 3px; padding-bottom: 3px; }
+  nav.modes.is-min .nav-indicator { top: 3px; bottom: 3px; }
+  nav.modes.is-min button { min-height: 38px; padding-top: 4px; padding-bottom: 4px; gap: 0; }
+  nav.modes.is-min button .nl { opacity: 0; max-height: 0; }
+  nav.modes.is-min .nav-badge { top: 1px; }
+}
+@media (max-width: 699px) and (prefers-reduced-motion: reduce) {
+  html:not([data-motion="full"]) nav.modes { transition: none; }
+  html:not([data-motion="full"]) nav.modes.is-min { translate: none; scale: none; }
+}
+html[data-motion="none"] nav.modes { transition: none; }

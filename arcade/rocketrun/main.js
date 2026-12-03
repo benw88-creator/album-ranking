@@ -2,12 +2,12 @@
 // Renderer, sprites, sound and layout are the prototype's (world.js, pixels.js,
 // audio.js, style.css). What changed: the prompts, the catalogue, the rarity
 // and the score now come from /api/rocketrun and MusicBrainz, not a local list.
-import { GRADES, evaluate, dayNumber, dayLabel, rankAnswers, labelOf, squash, TIME_LIMIT_MS } from '../../assets/rocketrun-rules.js?v=2';
+import { GRADES, evaluate, dayNumber, dayLabel, resolveAnswer, labelOf, TIME_LIMIT_MS } from '../../assets/rocketrun-rules.js?v=4';
 import { ENVIRONMENTS, environmentAt } from './data.js';
-import { RocketWorld } from './world.js';
+import { RocketWorld } from './world.js?v=2';
 import { FlightAudio } from './audio.js';
 import { drawLogo, rocketSprite } from './pixels.js';
-import * as net from './net.js?v=3';
+import * as net from './net.js?v=5';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -18,7 +18,7 @@ const audio = new FlightAudio();
 // must never stop a run starting. Every call is made safe here.
 for (const k of ['click', 'launch', 'toggle', 'pause']) { const f = audio[k].bind(audio); audio[k] = (...a) => { try { return f(...a); } catch (e) { return false; } }; }
 let state = { mode: 'boot', day: null, questions: [], question: 0, answers: [], selected: null, total: 0, busy: false, demo: false, lastGrade: 2, lastFrom: 0, finished: false, streak: 0, best: 0, award: 0, signedIn: false, error: '' };
-let active = -1, options = [], envName = 'Neon City', lastPaint = 0, searchTimer = 0, searchSeq = 0, searching = false, pendingEnter = false, fix = null;
+let envName = 'Neon City', lastPaint = 0, searchTimer = 0;
 // The clock. The server owns it (rr_open_q); this only draws it and asks for
 // the pass when it reaches zero. deadline is a performance.now() time.
 let clock = { q: -1, deadline: 0, tick: 0 };
@@ -143,7 +143,7 @@ async function openQuestion() {
 }
 async function timeUp() {
   if (state.busy) return;
-  state.busy = true; stopClock(); closeOptions();
+  state.busy = true; stopClock();
   const q = state.question;
   const card = $('.question-card'); if (card) card.classList.add('rr-timeup');
   let r; try { r = await net.pass(state.day, q); } catch (e) { r = { ok: false, message: e.message }; }
@@ -187,13 +187,11 @@ function renderPanel() {
   } else if (state.mode === 'play') {
     const q = state.questions[state.question];
     const album = q.kind === 'album';
-    panel.innerHTML = `<div class="question-card pixel-frame"><span class="card-tab">${state.question + 1} OF 5</span><div class="rr-qhead"><span class="question-kind">${album ? 'ALBUM' : 'ARTIST'}<span class="rr-tier" aria-label="Difficulty ${q.tier} of 3">${'◆'.repeat(q.tier)}</span></span><div class="rr-clock" id="clock" role="timer" aria-label="Time left"><b id="clock-s">30</b><i class="rr-clock-bar"><i id="clock-fill"></i></i></div></div><h2>${esc(q.text)}</h2><p class="question-hint">${esc(q.hint)}</p><form id="answer-form" autocomplete="off"><div class="rr-field"><div class="search-wrap"><span class="search-icon" aria-hidden="true">⌕</span><input id="answer" role="combobox" enterkeyhint="go" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Search ${album ? 'albums' : 'artists'}" aria-autocomplete="list" aria-expanded="false" aria-controls="suggestions" placeholder="${album ? 'Search albums' : 'Search artists'}"/><button type="button" id="clear-search" aria-label="Clear answer" hidden>×</button></div><div id="suggestions" class="suggestions pixel-frame" role="listbox" hidden></div></div><div id="pick" class="rr-pick" aria-live="polite" hidden></div><div id="answer-error" class="answer-error" role="alert"></div><button class="primary" type="submit" id="launch-answer">LAUNCH <span>▶</span></button></form><button id="pass" class="browse-button">Pass (0 m)</button></div>`;
+    panel.innerHTML = `<div class="question-card pixel-frame"><span class="card-tab">${state.question + 1} OF 5</span><div class="rr-qhead"><span class="question-kind">${album ? 'ALBUM' : 'ARTIST'}<span class="rr-tier" aria-label="Difficulty ${q.tier} of 3">${'◆'.repeat(q.tier)}</span></span><div class="rr-clock" id="clock" role="timer" aria-label="Time left"><b id="clock-s">30</b><i class="rr-clock-bar"><i id="clock-fill"></i></i></div></div><h2>${esc(q.text)}</h2><p class="question-hint">${esc(q.hint)}</p><form id="answer-form" autocomplete="off"><div class="rr-field"><div class="search-wrap"><span class="search-icon" aria-hidden="true">⌕</span><input id="answer" enterkeyhint="go" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Your answer" aria-describedby="answer-error" placeholder="${album ? 'Type an album' : 'Type an artist'}"/><button type="button" id="clear-search" aria-label="Clear answer" hidden>×</button></div></div><div id="answer-error" class="answer-error" role="alert" aria-live="polite"></div><button class="primary" type="submit" id="launch-answer">LAUNCH <span>▶</span></button></form><button id="pass" class="browse-button">Pass (0 m)</button></div>`;
     const input = $('#answer');
-    input.addEventListener('input', () => { state.selected = null; fix = null; pendingEnter = false; paintPick(); $('#answer-error').textContent = ''; $('#clear-search').hidden = !input.value; queueSearch(); });
-    input.addEventListener('focus', () => { if (input.value && options.length && !state.selected) openList(); });
-    input.addEventListener('keydown', handleKeys);
-    $('#answer-form').onsubmit = (e) => { e.preventDefault(); onEnter(true); };
-    $('#clear-search').onclick = () => { state.selected = null; fix = null; input.value = ''; $('#clear-search').hidden = true; options = []; paintPick(); closeOptions(); input.focus(); };
+    input.addEventListener('input', () => { if (state.retryPending) return; state.selected = null; sayError(''); $('#clear-search').hidden = !input.value; queueSearch(); });
+    $('#answer-form').onsubmit = (e) => { e.preventDefault(); onEnter(); };
+    $('#clear-search').onclick = () => { state.selected = null; input.value = ''; $('#clear-search').hidden = true; sayError(''); input.focus(); };
     $('#pass').onclick = passQuestion;
     openQuestion();
   } else if (state.mode === 'flight') {
@@ -207,114 +205,81 @@ function renderPanel() {
 }
 
 /* ---- search ------------------------------------------------------------------ */
+/* No suggestions (2026-11-17). The player types and presses LAUNCH; the
+ * answer is resolved against MusicBrainz by resolveAnswer() in the rules
+ * file. MusicBrainz still answers one request a second, so the search runs
+ * quietly behind the typing and LAUNCH usually finds the results waiting.
+ * Nothing about the results is ever drawn until the player has submitted. */
+let lastFound = { q: -1, text: '', list: [] };
+let inflight = null; // { q, text, promise }
 
 function queueSearch() {
-  searchSeq++; // invalidate an older response during the debounce, too
   clearTimeout(searchTimer);
   const text = $('#answer').value.trim();
-  if (text.length < 2) { options = []; searching = false; closeOptions(); return; }
-  searching = true;
-  if (!options.length) showStatus('Searching…');
-  searchTimer = setTimeout(() => runSearch(text), 220);
+  if (text.length < 2) return;
+  searchTimer = setTimeout(() => { fetchFound(text).catch(() => {}); }, 350);
 }
-async function runSearch(text) {
-  const q = state.questions[state.question], seq = ++searchSeq;
-  try {
-    const found = await net.search(text, q.kind);
-    if (seq !== searchSeq || !$('#answer') || state.mode !== 'play') return;
-    searching = false;
-    const ranked = rankAnswers(text, found);
-    options = ranked.list; fix = ranked.fix;
-    const input = $('#answer');
-    // A clear match is picked and shown, never submitted. Its spelling is
-    // corrected only if the player has not typed since, and only when the
-    // difference is case, accents or punctuation.
-    if (ranked.pick && input.value.trim() === text) {
-      select(ranked.pick, { auto: true, correct: squash(text) === squash(labelOf(ranked.pick)) });
-    } else {
-      paintOptions(text);
-      if (pendingEnter) { pendingEnter = false; if (options.length) highlight(0); }
-    }
-  } catch (e) {
-    if (e.name === 'AbortError' || seq !== searchSeq || state.mode !== 'play') return;
-    searching = false; pendingEnter = false;
-    showStatus('MusicBrainz didn’t answer. Keep typing to try again.');
-    const retry = document.createElement('button'); retry.type = 'button'; retry.textContent = 'Retry search'; retry.className = 'rr-missing'; retry.id = 'retry-search';
-    retry.onclick = queueSearch; $('#suggestions').appendChild(retry);
-  }
+function fetchFound(text) {
+  const q = state.question, kind = state.questions[q].kind;
+  if (lastFound.q === q && lastFound.text === text) return Promise.resolve(lastFound.list);
+  if (inflight && inflight.q === q && inflight.text === text) return inflight.promise;
+  const promise = net.search(text, kind).then((list) => {
+    if (state.question === q) lastFound = { q, text, list };
+    return list;
+  }).finally(() => { if (inflight && inflight.promise === promise) inflight = null; });
+  inflight = { q, text, promise };
+  return promise;
 }
-function openList() { const list = $('#suggestions'); list.hidden = false; $('#answer').setAttribute('aria-expanded', 'true'); }
-function showStatus(msg) { if (!$('#suggestions')) return; openList(); $('#suggestions').innerHTML = `<div class="no-results rr-status">${esc(msg)}</div>`; }
-function metaOf(a) { return a.kind === 'album' ? [a.credit, a.year, (a.secondary || []).join(' · ')].filter(Boolean).join(' · ') : [a.disambiguation, a.type, a.country, a.begin].filter(Boolean).join(' · '); }
-function paintOptions(text) {
-  const list = $('#suggestions'); if (!list) return; active = -1; openList();
-  const used = new Set(state.answers.map((a) => a.id).filter(Boolean));
-  if (!options.length) {
-    list.innerHTML = `<div class="no-results">No match for “${esc(text)}”.<small>Check the spelling, or try the artist and title together.</small><button type="button" id="report-missing" class="rr-missing">It’s missing from MusicBrainz</button></div>`;
-    $('#report-missing').onmousedown = (e) => e.preventDefault();
-    $('#report-missing').onclick = () => reportMissing(text);
+function metaOf(a) { return a.kind === 'album' ? [a.credit, a.year].filter(Boolean).join(' · ') : [a.disambiguation, a.country, a.begin].filter(Boolean).join(' · '); }
+function setChecking(on) {
+  const btn = $('#launch-answer'); if (!btn) return;
+  btn.disabled = on;
+  btn.innerHTML = on ? 'CHECKING <span class="rr-dots"><i></i><i></i><i></i></span>' : 'LAUNCH <span>▶</span>';
+  $('.question-card')?.classList.toggle('rr-checking', on);
+}
+function sayError(html) { const e = $('#answer-error'); if (e) e.innerHTML = html; }
+
+/* Enter or LAUNCH. Resolves what was typed, then sends it. */
+async function onEnter() {
+  if (state.busy && !state.retryPending) return;
+  if (state.retryPending && state.selected) return submitAnswer();
+  const q = state.questions[state.question], input = $('#answer');
+  const text = input.value.trim();
+  if (!text) { sayError(`Type ${q.kind === 'album' ? 'an album' : 'an artist'}, then launch.`); input.focus(); return; }
+  state.busy = true; setChecking(true); sayError('');
+  const at = state.question;
+  let found;
+  try { found = await fetchFound(text); }
+  catch (e) {
+    state.busy = false; setChecking(false);
+    if (e.name !== 'AbortError') sayError('MusicBrainz didn’t answer. Press launch to try again.');
     return;
   }
-  list.innerHTML = (fix ? '<div class="suggestions-head">Did you mean</div>' : '') + options.map((a, i) => {
-    const hue = [...a.id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 0);
-    return `<button id="option-${i}" class="suggestion${used.has(a.id) ? ' rr-used' : ''}${state.selected && state.selected.id === a.id ? ' rr-chosen' : ''}" type="button" role="option" aria-selected="false" data-index="${i}"><span class="record-icon" style="--record-hue:${hue}"><i></i></span><span class="suggestion-copy"><strong>${esc(labelOf(a))}</strong><small>${esc(metaOf(a) || (a.kind === 'album' ? 'Album' : 'Artist'))}</small></span></button>`;
-  }).join('');
-  list.querySelectorAll('[data-index]').forEach((el) => { el.onmousedown = (e) => e.preventDefault(); el.onclick = () => select(options[Number(el.dataset.index)]); });
-}
-function highlight(i) {
-  active = i;
-  $('#suggestions').querySelectorAll('[role=option]').forEach((el, j) => { el.classList.toggle('highlight', j === active); el.setAttribute('aria-selected', j === active); });
-  $('#answer').setAttribute('aria-activedescendant', `option-${active}`); $(`#option-${active}`)?.scrollIntoView({ block: 'nearest' });
-}
-// Chooses an answer. Shown under the box with its artist and year, so a pick
-// is never silent; Enter or LAUNCH then sends it.
-function select(a, opts = {}) {
-  if (!a) return;
-  const input = $('#answer');
-  state.selected = a; fix = null;
-  if (!opts.auto || opts.correct) {
-    const keepCaret = input.selectionStart === input.value.length;
-    input.value = labelOf(a);
-    if (keepCaret) try { input.setSelectionRange(input.value.length, input.value.length); } catch (e) {}
+  state.busy = false;
+  if (state.question !== at || state.mode !== 'play' || !$('#answer')) return;
+  if (input.value.trim() !== text) { setChecking(false); return onEnter(); }
+  let r = resolveAnswer(text, found, q);
+  // "Title by Artist": MusicBrainz may not match the artist's words against
+  // a title, so look the title up on its own and judge the whole phrase.
+  const parts = text.split(/\s+by\s+|\s+[-–—]\s+/i);
+  if (r.status === 'none' && parts.length === 2) {
+    try {
+      const more = []; for (const p of parts) more.push(...await fetchFound(p.trim()).catch(() => [])); // one at a time: a new search aborts the last
+      if (state.question !== at || !$('#answer')) return;
+      r = resolveAnswer(text, found.concat(more), q);
+    } catch (e) {}
   }
-  $('#clear-search').hidden = false; $('#answer-error').textContent = '';
-  closeOptions(); paintPick();
-  if (!opts.auto) audio.click();
-  net.warm(state.day, state.question, a.id);
-}
-function paintPick() {
-  const el = $('#pick'); if (!el) return;
-  const a = state.selected;
-  if (!a) { el.hidden = true; el.innerHTML = ''; return; }
-  const others = options.filter((o) => o.id !== a.id).length;
-  el.hidden = false;
-  el.innerHTML = `<span class="rr-pick-tick">✓</span><span class="rr-pick-copy"><b>${esc(labelOf(a))}</b><small>${esc(metaOf(a) || '')}</small></span>${others ? `<button type="button" id="pick-change">Change</button>` : ''}`;
-  const c = $('#pick-change');
-  if (c) { c.onmousedown = (e) => e.preventDefault(); c.onclick = () => { paintOptions($('#answer').value); $('#answer').focus(); }; }
-}
-function closeOptions() { if (!$('#suggestions')) return; $('#suggestions').hidden = true; $('#answer').setAttribute('aria-expanded', 'false'); $('#answer').removeAttribute('aria-activedescendant'); active = -1; }
-function handleKeys(e) {
-  if (e.key === 'Escape') { e.stopPropagation(); closeOptions(); return; }
-  if (['ArrowDown', 'ArrowUp'].includes(e.key)) {
-    e.preventDefault(); if (!options.length) return;
-    if ($('#suggestions').hidden || !$('#suggestions').querySelector('[role=option]')) paintOptions($('#answer').value);
-    highlight(active < 0 ? (e.key === 'ArrowDown' ? 0 : options.length - 1) : (active + (e.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length);
+  if (r.status === 'ok') { state.selected = r.answer; return submitAnswer(); }
+  setChecking(false);
+  if (r.status === 'ambiguous') {
+    // Two different names were equally close to what was typed: say which,
+    // never guess between them.
+    sayError(`Did you mean ${r.options.map((a, i) => `<button type="button" class="rr-dym" data-i="${i}">${esc(labelOf(a))}${metaOf(a) ? ` <small>${esc(metaOf(a))}</small>` : ''}</button>`).join(' or ')}?`);
+    document.querySelectorAll('.rr-dym').forEach((b) => { b.onclick = () => { state.selected = r.options[+b.dataset.i]; input.value = labelOf(state.selected); submitAnswer(); }; });
+    return;
   }
-}
-/* Enter (or LAUNCH). Only ever sends an answer that is already chosen and on
- * screen. Otherwise it chooses: the highlighted row, the "did you mean", or
- * the top row (highlighted, so a second Enter takes it). */
-function onEnter(fromSubmit) {
-  if (state.busy && !state.retryPending) return;
-  const list = $('#suggestions'), open = list && !list.hidden;
-  if (open && active >= 0) return select(options[active]);
-  if (state.selected) return submitAnswer();
-  const text = $('#answer').value.trim();
-  if (!text) { $('#answer-error').textContent = `Type ${state.questions[state.question].kind === 'album' ? 'an album' : 'an artist'} to search.`; return; }
-  if (searching) { pendingEnter = true; return; }
-  if (fix) return select(fix);
-  if (options.length) { if (!open) paintOptions(text); highlight(0); $('#answer-error').textContent = 'Pick one from the list.'; return; }
-  if (fromSubmit) $('#answer-error').textContent = 'Nothing matches yet. Keep typing.';
+  sayError(`No ${q.kind === 'album' ? 'album' : 'artist'} called “${esc(text)}” on MusicBrainz. Check the spelling, or add the ${q.kind === 'album' ? 'artist' : 'full name'}. <button type="button" id="report-missing" class="rr-missing">Report it missing</button>`);
+  $('#report-missing').onclick = () => reportMissing(text);
 }
 async function reportMissing(text) {
   try { const r = await net.missing(state.day, state.question, text); notice(r.ok ? 'Thanks, noted. Try another answer.' : 'You’ve reported a lot today. Try another answer.'); }
@@ -341,12 +306,11 @@ async function submitAnswer() {
   state.retryPending = false;
   const q = state.questions[state.question], error = $('#answer-error');
   const a = state.selected;
-  if (!a) return onEnter(true);
-  closeOptions();
+  if (!a) return onEnter();
   const label = labelOf(a);
   const pre = evaluate(q, a);
-  if (pre.ok === false) { error.textContent = `${label} ${pre.why}. Try another.`; audio.click(); return; }
-  if (state.answers.some((p) => p.id === a.id)) { error.textContent = 'You’ve used that one already.'; return; }
+  if (pre.ok === false) { setChecking(false); error.textContent = `${label} ${pre.why}. Try another.`; audio.click(); return; }
+  if (state.answers.some((p) => p.id === a.id)) { setChecking(false); error.textContent = `You’ve already used ${label}.`; return; }
   state.busy = true; const btn = $('#launch-answer'); btn.disabled = true; btn.innerHTML = 'CHECKING <span class="rr-dots"><i></i><i></i><i></i></span>';
   $('#answer').disabled = true; $('#pass').disabled = true; $('#clear-search').disabled = true;
   $('#pick-change')?.setAttribute('disabled', '');
@@ -400,7 +364,7 @@ function land(answer, r) {
   ignite(answer, () => { state.busy = false; advance(r); });
 }
 async function advance(r) {
-  state.question = state.answers.length; state.selected = null; options = []; fix = null; pendingEnter = false;
+  state.question = state.answers.length; state.selected = null; lastFound = { q: -1, text: '', list: [] };
   if (r.total != null) state.total = r.total;
   if (r.finished) {
     state.finished = true; state.mode = 'results'; state.award = r.award || 0; state.streak = r.streak || state.streak;
@@ -417,7 +381,8 @@ async function advance(r) {
 }
 function rarityLine(a) {
   if (a.pct == null) return '';
-  return a.sample >= 30 ? `${a.pct}% of ${fmt(a.sample)} players picked this` : `Early estimate · ${a.sample ? fmt(a.sample) + ' other player' + (a.sample === 1 ? '' : 's') + ' so far' : 'you’re one of the first today'}`;
+  // Under 30 other players a share is noise; say nothing rather than hedge it.
+  return a.sample >= 30 ? `${a.pct}% of ${fmt(a.sample)} players picked this` : '';
 }
 function ignite(answer, done) {
   const grade = answer.grade, g = GRADES[grade];
@@ -470,7 +435,6 @@ document.addEventListener('keydown', (e) => {
   if (LAB && e.key.toLowerCase() === 'd' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) toggleDemo();
   if (e.key === 'Escape' && e.target.id !== 'answer') { e.preventDefault(); pauseGame(); }
 });
-document.addEventListener('click', (e) => { if (!e.target.closest('#answer-form')) closeOptions(); });
 // The host stops the world and the sound when the sheet closes.
 window.addEventListener('pagehide', () => { try { world.destroy(); audio.destroy(); } catch (e) {} });
 window.RocketRun = { pause: () => pauseGame(true), state: () => state };

@@ -39,7 +39,8 @@ test('segmented bars and back bars move between views', async ({ page }) => {
   // Header and search are gone from every place but Home.
   await expect(page.locator('.wrap > header')).toBeHidden();
   await page.locator('#modes button[data-mode="home"]').click();
-  await expect(page.locator('.wrap > header')).toBeVisible();
+  // Home has its own large title instead (the Apple pass), with its own record.
+  await expect(page.locator('#view-home .home-greet .pg-title')).toHaveText('Home');
 });
 
 test('Rate: search, sheet, saved rating', async ({ page }) => {
@@ -117,7 +118,7 @@ test('signed-in profile, shop and settings stay reachable', async ({ page }) => 
   await page.evaluate(() => window.scrollTo(0, 99999));
   await page.waitForTimeout(300);
   await shot(page, '61-profile-bottom');
-  await page.locator('#view-profile .seg-main [data-seg-go="rewards"]').click();
+  await page.locator('#view-profile .pf-row[data-pf="rewards"]').click();
   await expect(page.locator('#view-rewards')).toBeVisible();
   await shot(page, '62-shop-signed-in');
   await page.locator('#view-rewards .seg-main [data-seg-go="profile"]').click();

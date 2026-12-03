@@ -233,7 +233,12 @@
   var cache = {}, loadTok = 0, lastKey = '', lastPos = null;
 
   function boardKey() { return [st.game, st.mode, st.artist, periodDay(), st.friends ? 'f' : 'a'].join('|'); }
-  function periodDay() { return isDaily(st.game, st.mode) && st.period === 'today' ? day() : -1; }
+  // RocketRun files on the UTC day (the server's), every other daily on the local one;
+  // reading RocketRun's Today with day() lagged an hour after midnight in BST.
+  function periodDay() {
+    if (!(isDaily(st.game, st.mode) && st.period === 'today')) return -1;
+    return st.game === 'rocketrun' ? Math.floor((Date.now() - Date.UTC(2020, 0, 1)) / 86400000) : day();
+  }
 
   function open(o) {
     if (!modal) return;
@@ -270,8 +275,12 @@
     elScope.innerHTML =
       (gm.artist ? (st.artist !== '*'
         ? '<span class="gb-artist-chip"><b>' + E(st.artistLabel || 'Artist') + '</b><button type="button" data-clear aria-label="All artists">×</button></span>'
-        : '<label class="gb-search"><input type="search" id="gb-q" placeholder="All artists — search one" autocomplete="off" aria-label="Filter by artist"><div class="gb-sugg" id="gb-sugg" hidden></div></label>') : '<span class="gb-scope-all">Everyone</span>') +
-      '<button type="button" class="gb-friends' + (st.friends ? ' on' : '') + '" data-friends aria-pressed="' + st.friends + '">Friends</button>';
+        : '<label class="gb-search"><input type="search" id="gb-q" placeholder="All artists — search one" autocomplete="off" aria-label="Filter by artist"><div class="gb-sugg" id="gb-sugg" hidden></div></label>') : '') +
+      // One segmented choice, the same control as Today / Best day. It used to
+      // be the word "Everyone" in grey beside a lone Friends button.
+      '<div class="gb-seg gb-who" role="group" aria-label="Whose scores">' +
+        '<button type="button" data-who="0" class="' + (st.friends ? '' : 'on') + '" aria-pressed="' + !st.friends + '">Everyone</button>' +
+        '<button type="button" data-who="1" class="' + (st.friends ? 'on' : '') + '" aria-pressed="' + st.friends + '">Friends</button></div>';
     elSub.textContent = gm.name + (gm.artist ? (st.artist === '*' ? ' · all artists, scored for pool size' : '') : '') +
       (daily ? (st.period === 'today' ? ' · today' : ' · best single day') : '') +
       (isTutorial() ? ' · everyone’s first song, Memories' : '');
@@ -411,7 +420,7 @@
         st.period = isDaily(st.game, st.mode) ? 'today' : 'all';
       } else if (t.dataset.m) { st.mode = t.dataset.m; st.period = isDaily(st.game, st.mode) ? 'today' : 'all'; }
       else if (t.dataset.p) st.period = t.dataset.p;
-      else if (t.hasAttribute('data-friends')) st.friends = !st.friends;
+      else if (t.dataset.who) { if ((t.dataset.who === '1') === st.friends) return; st.friends = t.dataset.who === '1'; }
       else if (t.hasAttribute('data-clear')) { st.artist = '*'; st.artistLabel = ''; }
       else if (t.dataset.ak) { st.artist = t.dataset.ak; st.artistLabel = t.dataset.al; }
       else return;

@@ -24,7 +24,6 @@
 //
 // Env vars (Vercel → Settings → Environment Variables):
 //   SUPABASE_SERVICE_ROLE_KEY                  — service role, server-side only
-//   SPOTIFY_CLIENT_ID / SPOTIFY_CLIENT_SECRET  — already set, reused here
 //   SUPABASE_URL                               — optional, defaults below
 
 // The valuation lives in _streams.js and is shared with /api/album-streams,

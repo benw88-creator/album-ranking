@@ -561,3 +561,14 @@ html[data-motion="none"] .ah-lead-disc { animation: none; }
 .artist-hero.ah-albums .artist-hero-content { column-gap: 10px; }
 .artist-hero.ah-albums .artist-hero-eyebrow { white-space: nowrap; overflow: hidden; }
 @media (min-width: 760px) { .artist-hero { --ah-lw: 86px; } .artist-hero.ah-albums .artist-hero-content { column-gap: 18px; } }
+
+/* The strip already pads for the status bar (its own height includes
+   env(safe-area-inset-top)). The header under it kept its own
+   max(32px, inset + 12px) as well, so on a notched iPhone ~59pt of nothing
+   sat between the strip and the VINALL row (2026-11-17). With the strip
+   showing, the header only needs a normal gap; it eases with the strip so
+   the two move as one. */
+@media (max-width: 699px) {
+  .wrap > header { transition: padding-top .55s var(--ease); }
+  body[data-section="home"]:has(#artist-hero[style*="display: block"]:not(.artist-hero-hidden)) .wrap > header { padding-top: var(--s2); }
+}

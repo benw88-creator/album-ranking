@@ -30,7 +30,16 @@ test('rating a song in For You does not move the feed', async ({ page }) => {
   await expect.poll(() => page.locator('#fy-feed .fy-card').count()).toBeGreaterThan(3);
   const at = () => page.locator('#fy-feed').evaluate(n => Math.round(n.scrollTop / n.clientHeight));
   expect(await at()).toBe(0);
-  await page.locator('.fy-card[data-i="0"] .fy-save').click();
+  // A blank card cannot be filed: Rate waits and Enter does nothing.
+  await expect(page.locator('.fy-card[data-i="0"] .fy-save')).toHaveText('Drag to score');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.fy-card[data-i="0"]')).toHaveClass(/fy-unset/);
+  // Letting go of the slider is the rating.
+  const gs = page.locator('.fy-card[data-i="0"] .gs-fy');
+  const b = await gs.boundingBox();
+  await page.mouse.click(b.x + b.width * .8, b.y + b.height / 2);
+  await expect(page.locator('.fy-card[data-i="0"] .fy-save')).toHaveText(/^Rated \d+$/);
+  await expect(page.locator('.fy-card[data-i="0"]')).not.toHaveClass(/fy-unset/);
   await page.waitForTimeout(1500);
   expect(await at()).toBe(0);
 });

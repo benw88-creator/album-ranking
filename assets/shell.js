@@ -35,7 +35,7 @@
     games: 'games', wars: 'games',
     profile: 'profile', albums: 'profile', songs: 'profile', liked: 'profile',
     collection: 'profile', rewards: 'profile', achievements: 'profile',
-    passport: 'profile', about: 'profile', yourmusic: 'profile'
+    passport: 'profile', about: 'profile', yourmusic: 'profile', pro: 'profile'
   };
   var lastTab = 'home';
   window.navTabFor = function (mode) {
@@ -82,6 +82,7 @@
     replay: { title: 'Replay', parent: 'home' },
     achievements: { title: 'Achievements', parent: 'about' },
     passport: { title: 'Music Passport', parent: 'about' },
+    pro: { title: 'VINALL Pro', parent: 'about' },
     yourmusic: { title: 'Your music', parent: 'profile' },
     wars: { title: 'Bid Wars', parent: 'games' },
     grooves: { title: 'Grooves', parent: 'people' }
@@ -190,6 +191,50 @@
     Menu.ensure(tb);
     var mb = $('pt-more');
     if (mb) mb.hidden = !signedIn();
+    profileList();
+  }
+
+  /* Profile, the Apple pass (the canvas's "Profile"): your sections as an iOS
+     grouped list under the header, in place of the segmented bar on this page
+     (the sub-pages keep the bar). #profile-body is redrawn whenever the profile
+     loads, so the list is put back after its header each time that happens. */
+  var PF_ROWS = [
+    ['albums', 'Ratings', '#ff9f0a', 'star'],
+    ['collection', 'Records', '#0a84ff', 'disc'],
+    ['about', 'About You', '#bf5af2', 'person'],
+    ['rewards', 'Shop', '#30d158', 'coin'],
+    ['replay', 'Replay', '#ff375f', 'sparkle'],
+    ['passport', 'Music Passport', '#30b0c7', 'globe']
+  ];
+  var PF_GLOBE = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.4 3.5 5.2 3.5 8.5s-1.1 6.1-3.5 8.5c-2.4-2.4-3.5-5.2-3.5-8.5s1.1-6.1 3.5-8.5z"/></svg>';
+  var PF_CHEV = '<svg class="pf-chev" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
+  function pfIcon(k) { return k === 'globe' ? PF_GLOBE : ((window.ICONS && window.ICONS[k]) || ''); }
+  function profileList() {
+    var body = $('profile-body');
+    if (!body) return;
+    if (!body._pfObs) {
+      body._pfObs = new MutationObserver(function () { placeProfileList(); });
+      body._pfObs.observe(body, { childList: true });
+    }
+    placeProfileList();
+  }
+  function placeProfileList() {
+    var body = $('profile-body'), head = body && body.querySelector(':scope > .prof-head');
+    var old = body && body.querySelector(':scope > .pf-nav');
+    var sec = $('view-profile');
+    if (!head || viewingOther() || !signedIn()) { if (old) old.remove(); if (sec) sec.classList.remove('has-pf'); return; }
+    if (sec) sec.classList.add('has-pf');
+    if (old && old.previousElementSibling === head) return;
+    if (old) old.remove();
+    var n = 0; try { n = Object.keys(window.loadAlbums ? loadAlbums() : {}).length; } catch (x) {}
+    var nav = document.createElement('nav');
+    nav.className = 'pf-nav'; nav.setAttribute('aria-label', 'Your profile');
+    nav.innerHTML = PF_ROWS.map(function (r) {
+      return '<button type="button" class="pf-row" data-pf="' + r[0] + '"><span class="pf-tile" style="background:' + r[2] + '">' + pfIcon(r[3]) + '</span>' +
+        '<span class="pf-tx">' + r[1] + '</span>' + (r[0] === 'albums' && n ? '<span class="pf-n">' + n + '</span>' : '') + PF_CHEV + '</button>';
+    }).join('');
+    nav.addEventListener('click', function (ev) { var b = ev.target.closest('[data-pf]'); if (b) go(b.dataset.pf); });
+    head.after(nav);
   }
 
   /* ---- Profile: the More menu -------------------------------------------
@@ -203,6 +248,7 @@
     ['replay', 'Replay', 'Your week, month and year'],
     ['achievements', 'Achievements', 'Milestones and discographies'],
     ['passport', 'Music Passport', 'Where your music comes from'],
+    ['pro', 'VINALL Pro', 'Music DNA, stats and perks'],
     ['@activity', 'Recent activity', '']
   ];
   var Menu = {
@@ -215,7 +261,8 @@
       tb.insertBefore(btn, $('pt-settings'));
       var m = document.createElement('div');
       m.className = 'pt-menu'; m.id = 'pt-menu'; m.setAttribute('role', 'menu'); m.hidden = true;
-      m.innerHTML = MENU_ROWS.map(function (r) {
+      // Pro is only offered where it can be sold: the app (or the Lab), never the website.
+      m.innerHTML = MENU_ROWS.filter(function (r) { return r[0] !== 'pro' || (window.Pro && Pro.surface()); }).map(function (r) {
         return '<button type="button" role="menuitem" class="pt-mi" data-more="' + r[0] + '"><b>' + r[1] + '</b>' + (r[2] ? '<small>' + r[2] + '</small>' : '') + '</button>';
       }).join('');
       tb.appendChild(m);
@@ -295,12 +342,59 @@
     if (head) head.after(b); else sec.appendChild(b);
   }
 
+  /* Home, the Apple pass (the canvas's "Home"): the date over a large "Home",
+     with Missions, notifications and you as round buttons on the right; then
+     Today, the Replay card, a "Jump back in" row of your latest records, and
+     the Spotify import. The bell and Missions are the REAL controls, moved
+     into the row once (their listeners go with them); only the text is
+     rewritten on each visit. */
   function homeChrome() {
     var sec = $('view-home');
     if (!sec || sec.querySelector(':scope > .home-greet')) return;
     var g = document.createElement('div');
     g.className = 'home-greet';
+    // .brand-mark: Home's own record, where the splash lands while the header is hidden here.
+    g.innerHTML = '<div class="brand-mark hg-mark" aria-hidden="true"></div><div class="hg-text"></div><div class="hg-acts"></div>';
     sec.insertBefore(g, sec.firstChild);
+    var acts = g.querySelector('.hg-acts');
+    var dm = $('dm-wrap'), bell = $('notif-toggle');
+    if (dm) acts.appendChild(dm);
+    if (bell) acts.appendChild(bell);
+    var me = document.createElement('button');
+    me.type = 'button'; me.className = 'hg-me'; me.setAttribute('aria-label', 'Your profile');
+    me.addEventListener('click', function () { go('profile'); });
+    acts.appendChild(me);
+    // Order: Today, Replay, Jump back in, then the Spotify import.
+    var today = $('today-block'), rp = $('rp-home-card'), sp = $('sp-home');
+    var jump = document.createElement('section');
+    jump.id = 'hg-jump'; jump.className = 'hg-jump'; jump.hidden = true;
+    if (today && rp) today.after(rp);
+    if (rp) rp.after(jump); else if (today) today.after(jump);
+    if (sp) jump.after(sp);
+    jump.addEventListener('click', function (ev) {
+      var b = ev.target.closest('[data-jb]'); if (!b) return;
+      var a = (window.loadAlbums ? loadAlbums() : {})[b.dataset.jb];
+      if (a && window.openAlbum) openAlbum({ id: a.id, name: a.name, artist: a.artist, artistId: a.artistId, art: a.art, year: a.year });
+    });
+  }
+  function paintJump() {
+    var host = $('hg-jump'); if (!host) return;
+    var all = window.loadAlbums ? loadAlbums() : {};
+    var list = Object.keys(all).map(function (k) { return all[k]; })
+      .filter(function (a) { return a && a.id && typeof a.score === 'number'; })
+      .sort(function (x, y) { return Math.max(y.ratedAt || 0, y.savedAt || 0) - Math.max(x.ratedAt || 0, x.savedAt || 0); })
+      .slice(0, 10);
+    host.hidden = list.length < 3;
+    if (host.hidden) { host.innerHTML = ''; return; }
+    var sig = list.map(function (a) { return a.id + ':' + a.score; }).join(',');
+    if (host._sig === sig) return; host._sig = sig;
+    host.innerHTML = '<div class="hg-sh"><h2>Jump back in</h2></div><div class="hg-row">' + list.map(function (a) {
+      var c = window.albumColor ? albumColor(a.score) : '';
+      return '<button type="button" class="jb" data-jb="' + e(a.id) + '" aria-label="' + e(a.name) + ', ' + a.score + '">' +
+        '<img src="' + e(th(a.art || '', 320)) + '" alt="" loading="lazy" decoding="async" onerror="this.style.visibility=\'hidden\'">' +
+        '<span class="jb-t"><b>' + e(a.name) + '</b><i style="color:' + c + '">' + a.score + '</i></span>' +
+        '<span class="jb-a">' + e(a.artist || '') + '</span></button>';
+    }).join('') + '</div>';
   }
   function paintGreeting() {
     var g = document.querySelector('#view-home > .home-greet');
@@ -313,8 +407,17 @@
       var un = window.Wallet && Wallet.get && Wallet.get() && Wallet.get().username;
       name = un || (u && u.user_metadata && u.user_metadata.username) || '';
     } catch (x) {}
-    g.innerHTML = '<p class="hg-date">' + new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) + '</p>' +
-      '<h2 class="pg-title">' + part + (name ? ', ' + e(name) : '') + '</h2>';
+    var text = g.querySelector('.hg-text') || g;
+    text.innerHTML = '<p class="hg-date">' + new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) + '</p>' +
+      '<h2 class="pg-title">Home</h2>' +
+      '<p class="hg-hello">' + part + (name ? ', ' + e(name) : '') + '</p>';
+    var me = g.querySelector('.hg-me');
+    if (me) {
+      var av = '', w = window.Wallet && Wallet.get && Wallet.get();
+      try { av = (w && w.avatar_url) || ''; } catch (x) {}
+      me.innerHTML = av ? '<img src="' + e(av) + '" alt="">' : e((name || '?').charAt(0).toUpperCase());
+    }
+    paintJump();
   }
 
   /* ---- the rating sheet --------------------------------------------------- */
@@ -335,33 +438,83 @@
       var start = prev ? prev.score : 70;
       var panel = $('rs-panel');
       var listed = window.shortlistHas && shortlistHas(meta.id);
+      /* The Apple pass (the canvas's "Rate sheet"): Cancel and Save as round
+         buttons either side of the title, the record centred, one big score
+         in its colour with where it has come from under it, ± steppers on the
+         slider, and a grouped list (Note, Open album, Save for later). */
+      var ICO = {
+        x: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>',
+        ok: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+        minus: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 12h12"/></svg>',
+        plus: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 6v12M6 12h12"/></svg>',
+        pen: '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L9 18z"/></svg>',
+        disc: '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2"/></svg>',
+        later: '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M7 4h10v16l-5-3.5L7 20z"/></svg>',
+        chev: '<svg class="rs-chev" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>'
+      };
       panel.innerHTML =
-        '<button type="button" class="rs-x" aria-label="Close">&times;</button>' +
-        '<div class="rs-top"><img class="rs-art" src="' + e(th(meta.art, 500)) + '" alt="" onerror="this.style.visibility=\'hidden\'">' +
-        '<div class="rs-meta"><h3 id="rs-title">' + e(meta.name) + '</h3><p>' + e(meta.artist) + (meta.year ? ' &middot; ' + e(meta.year) : '') + '</p>' +
-        (prev ? '<p class="rs-was">You gave it ' + prev.score + '</p>' : '') + '</div></div>' +
+        '<div class="rs-bar">' +
+          '<button type="button" class="rs-x" aria-label="Close">' + ICO.x + '</button>' +
+          '<span class="rs-h">Rate</span>' +
+          '<button type="button" class="rs-ok" aria-label="Save">' + ICO.ok + '</button>' +
+        '</div>' +
+        '<div class="rs-rec"><img class="rs-art" src="' + e(th(meta.art, 500)) + '" alt="" onerror="this.style.visibility=\'hidden\'">' +
+          '<h3 id="rs-title">' + e(meta.name) + '</h3><p>' + e(meta.artist) + (meta.year ? ' &middot; ' + e(meta.year) : '') + '</p></div>' +
         '<div class="rs-score"><span id="rs-n">' + start + '</span><small>/100</small></div>' +
-        '<input type="range" min="0" max="100" step="1" value="' + start + '" id="rs-range" class="rs-range" aria-label="Score out of 100">' +
-        '<div class="rs-ticks" aria-hidden="true"><span>0</span><span>50</span><span>100</span></div>' +
-        '<button type="button" class="btn-primary rs-save" id="rs-save"></button>' +
-        '<div class="rs-alt">' +
-          '<button type="button" class="btn-ghost" id="rs-open">Open album</button>' +
-          (!prev && !listed ? '<button type="button" class="btn-ghost" id="rs-later">Save for later</button>' : '') +
-        '</div>';
-      var range = $('rs-range');
+        '<div class="rs-hist" id="rs-hist"></div>' +
+        '<div class="rs-slide">' +
+          '<button type="button" class="rs-step" data-d="-1" aria-label="One point lower">' + ICO.minus + '</button>' +
+          '<input type="range" min="0" max="100" step="1" value="' + start + '" id="rs-range" class="rs-range" aria-label="Score out of 100">' +
+          '<button type="button" class="rs-step" data-d="1" aria-label="One point higher">' + ICO.plus + '</button>' +
+        '</div>' +
+        '<div class="rs-grp">' +
+          '<label class="rs-row"><span class="rs-tile" style="background:#ff9f0a">' + ICO.pen + '</span><span class="rs-rl">Note</span>' +
+            '<input type="text" id="rs-note" maxlength="500" value="' + e((prev && prev.note) || '') + '" aria-label="Note"></label>' +
+          '<button type="button" class="rs-row" id="rs-open"><span class="rs-tile" style="background:#0a84ff">' + ICO.disc + '</span><span class="rs-rl">Open album</span>' + ICO.chev + '</button>' +
+          (!prev && !listed ? '<button type="button" class="rs-row" id="rs-later"><span class="rs-tile" style="background:#5e5ce6">' + ICO.later + '</span><span class="rs-rl">Save for later</span>' + ICO.chev + '</button>' : '') +
+        '</div>' +
+        '<button type="button" class="btn-primary rs-save" id="rs-save"></button>';
+      var range = $('rs-range'), note = $('rs-note');
+      function month(t) {
+        var d = new Date(t), now = new Date();
+        return d.toLocaleDateString('en-GB', d.getFullYear() === now.getFullYear() ? { month: 'long' } : { month: 'long', year: 'numeric' });
+      }
+      function pill(d, text) {
+        var h = $('rs-hist'); if (!h) return;
+        h.className = 'rs-hist' + (d > 0 ? ' up' : d < 0 ? ' down' : '');
+        h.textContent = text;
+      }
       function paint() {
         var v = +range.value;
         $('rs-n').textContent = v;
-        panel.style.setProperty('--rs-c', hue(v));
+        panel.style.setProperty('--rs-c', window.albumColor ? albumColor(v) : hue(v));
         range.style.setProperty('--fill', v + '%');
+        if (range._gs) range._gs.sync();
         $('rs-save').textContent = !prev ? 'Rate ' + v : (v === prev.score ? 'Still ' + v : 'Change to ' + v);
+        if (note) note.placeholder = 'What makes it a ' + v + '?';
+        if (!prev) pill(0, '');
+        else if (v !== prev.score) pill(v - prev.score, (v > prev.score ? '↑ ' : '↓ ') + Math.abs(v - prev.score) + ' from your ' + prev.score);
+        else {
+          var mv = window.scoreMove ? scoreMove(prev) : null;
+          if (mv && mv.delta) pill(mv.delta, (mv.delta > 0 ? '↑ ' : '↓ ') + Math.abs(mv.delta) + ' since you gave it ' + mv.from + ' in ' + month(mv.since));
+          else pill(0, 'You gave it ' + prev.score);
+        }
       }
       range.addEventListener('input', paint);
       paint();
+      panel.querySelectorAll('.rs-step').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var v = Math.max(0, Math.min(100, +range.value + (+b.dataset.d)));
+          if (v === +range.value) { if (window.buzz) buzz('soft'); return; }
+          range.value = v; paint(); if (window.buzz) buzz('select');
+        });
+      });
       panel.querySelector('.rs-x').addEventListener('click', Sheet.close);
+      panel.querySelector('.rs-ok').addEventListener('click', function () { $('rs-save').click(); });
       $('rs-save').addEventListener('click', function () {
         var v = +range.value;
-        try { window.saveAlbum(Sheet.meta, v); } catch (x) { if (window.reportIssue) reportIssue('rs-save', x); return; }
+        var m = note ? Object.assign({}, Sheet.meta, { note: note.value.trim() }) : Sheet.meta;
+        try { window.saveAlbum(m, v); } catch (x) { if (window.reportIssue) reportIssue('rs-save', x); return; }
         if (window.buzz) buzz('good');
         if (window.toast) toast(prev ? 'Updated to ' + v : 'Rated ' + v + ' — ' + Sheet.meta.name);
         Sheet.close();
@@ -452,7 +605,9 @@
         html = '<div class="empty-quiet"><p><b>Start with a record you know by heart.</b></p>' +
           '<p>Search for it above. Your first three ratings unlock the first games in the Arcade.</p></div>';
       }
-      body.innerHTML = html;
+      // Same rows as last time: leave them (1.1). Replacing them re-decoded
+      // every sleeve on each visit to Rate.
+      if (body._html !== html) { body.innerHTML = html; body._html = html; }
     }
   };
   window.RateTab = RateTab;
@@ -618,7 +773,7 @@
     // The day rolls over at midnight; a minute's lag is fine for a count.
     setInterval(function () { if (!document.hidden) refresh(); }, 60000);
     if (window.Cloud && Cloud.ready) Cloud.ready.then(function () { loadClaims(); missions(true); refresh(); });
-    return { set: paint, refresh: refresh, missions: missions, loadClaims: loadClaims, get: function (k) { return counts[k] || 0; } };
+    return { set: paint, refresh: refresh, soon: soon, missions: missions, loadClaims: loadClaims, get: function (k) { return counts[k] || 0; } };
   })();
   window.NavBadges = NavBadges;
 
@@ -634,7 +789,9 @@
       var place = window.navTabFor ? navTabFor(mode) : mode;
       document.body.dataset.place = place;
       if (mode !== 'album-detail' && !(mode === 'profile' && viewingOther())) LAST[place] = mode;
-      NavBadges.refresh();
+      // Debounced (1.1): the profile count walks the whole crate and could
+      // force a layout, synchronously inside every tab switch.
+      NavBadges.soon();
       ensureBars(mode);
       if (PUSHED[mode]) Shell._pushedFrom = Shell._prev; else Shell._pushedFrom = null;
       Shell._prev = mode;
@@ -668,4 +825,37 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
   if (window.Cloud && Cloud.ready) Cloud.ready.then(function () { paintGreeting(); if (window.currentMode === 'profile') profileChrome(); });
+})();
+
+/* The island minimises while you read (assets/nav.css, "THE ISLAND").
+   Down 28px past the first screen tucks it; up 12px, the top, the bottom of
+   the page, a tap on it, or a change of place brings it back. Never on For
+   You (its feed measures the bar), with the player bar up, or with a sheet
+   open. One passive scroll listener, read once per frame. */
+(function () {
+  var nav = document.getElementById('modes');
+  if (!nav || !window.matchMedia) return;
+  var phone = window.matchMedia('(max-width: 699px)');
+  var lastY = window.scrollY, anchor = lastY, lastDir = 0, ticking = false;
+  function set(min) { if (nav.classList.contains('is-min') !== min) nav.classList.toggle('is-min', min); }
+  function blocked() {
+    var b = document.body;
+    return !phone.matches || b.dataset.section === 'foryou' || b.classList.contains('kb-up') ||
+      !!document.querySelector('#player-bar.up, .modal.open');
+  }
+  function onFrame() {
+    ticking = false;
+    var y = window.scrollY, max = document.documentElement.scrollHeight - innerHeight;
+    if (blocked() || y < 80 || y > max - 4) { set(false); anchor = lastY = y; return; }
+    var dir = y > lastY ? 1 : y < lastY ? -1 : 0;
+    if (dir && dir !== lastDir) { anchor = lastY; lastDir = dir; } // turned: measure from here
+    if (dir > 0 && y - anchor > 28) set(true);
+    if (dir < 0 && anchor - y > 12) set(false);
+    lastY = y;
+  }
+  window.addEventListener('scroll', function () { if (!ticking) { ticking = true; requestAnimationFrame(onFrame); } }, { passive: true });
+  nav.addEventListener('pointerdown', function () { set(false); }, true);
+  // A new place starts with the full bar.
+  new MutationObserver(function () { set(false); anchor = lastY = window.scrollY; })
+    .observe(document.body, { attributes: true, attributeFilter: ['data-place', 'data-section'] });
 })();

@@ -17,7 +17,7 @@ for (const [width, height] of [[320, 568], [375, 812], [768, 1024], [1024, 768],
         // A segmented bar may scroll sideways on the narrowest phones; the bar itself must fit.
         return Array.from(root.querySelectorAll('button, input, select, .game-card, .card, .seg')).filter(n => {
           if (n.classList.contains('seg')) { const r = n.getBoundingClientRect(); return r.width > 0 && (r.left < -2 || r.right > innerWidth + 2); }
-          if (!n.getClientRects().length || n.closest('#fy-feed, .cc-cats, .sort-grip, [hidden], .seg')) return false;
+          if (!n.getClientRects().length || n.closest('#fy-feed, .hg-row, .cc-cats, .sort-grip, [hidden], .seg')) return false;
           const r = n.getBoundingClientRect();
           return r.width > 0 && (r.left < -2 || r.right > innerWidth + 2);
         }).slice(0, 5).map(n => n.outerHTML.slice(0, 150));

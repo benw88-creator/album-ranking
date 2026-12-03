@@ -102,10 +102,13 @@ test('Daily Drop gives a clue after each wrong guess, building towards the title
       // Any album that is not today's answer and not yet guessed.
       const rows = [...document.querySelectorAll('.drop-row-name')].map(e => e.textContent);
       const ans = window.__dropAnswer && window.__dropAnswer();
-      return VinalPool.albums.map(r => r[0]).find(n => n !== ans && !rows.includes(n));
+      const r = VinalPool.albums.find(r => r[0] !== ans && !rows.includes(r[0]));
+      return r[0] + ' by ' + r[1];
     });
+    // Typed and submitted; there is no suggestion list any more.
+    await expect(page.locator('#drop-sugg')).toHaveCount(0);
     await input.fill(pick);
-    await page.locator('#drop-sugg .g-sugg-item').filter({ has: page.locator('.g-sugg-name', { hasText: new RegExp('^' + pick.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$') }) }).first().click();
+    await input.press('Enter');
     await expect(page.locator('#drop-hint .drop-clue')).toHaveCount(n);
   }
   await expect(page.locator('#drop-hint .drop-clue').last()).toContainText('The title starts with');

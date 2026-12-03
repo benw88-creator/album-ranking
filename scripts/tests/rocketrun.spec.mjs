@@ -24,8 +24,12 @@ async function mock(page, { signedIn = true, finished = false, remaining = 30000
   await page.route('**/musicbrainz.org/ws/2/**', (route) => {
     const u = new URL(route.request().url()), q = (u.searchParams.get('query') || '').toLowerCase();
     if (u.pathname.includes('/artist')) return route.fulfill({ json: { count: 1, artists: [{ id: ID(7), name: 'Mitski', type: 'Person', country: 'US', score: 100 }] } });
+    // By key ("1997") or by every real word of a title appearing in the query.
     const key = Object.keys(RESULTS).find((k) => q.includes(k));
-    return route.fulfill({ json: { count: 3, 'release-groups': key ? RESULTS[key] : [] } });
+    const all = Object.values(RESULTS).flat();
+    const byTitle = all.filter((rg) => rg.title.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 3).every((w) => q.includes(w)));
+    const list = [...new Set([...(key ? RESULTS[key] : []), ...byTitle])];
+    return route.fulfill({ json: { count: list.length, 'release-groups': list } });
   });
   await page.route('**/api/rocketrun**', async (route) => {
     const r = route.request(), u = new URL(r.url()), body = r.postDataJSON ? r.postDataJSON() : null;
@@ -59,16 +63,10 @@ async function openGame(page) {
   await page.locator('#rocketrun-card').click();
   await expect(page.locator('#rocketrun-sheet.open iframe')).toBeVisible();
 }
-// An exact match is picked by itself (shown in #pick); anything else is chosen from the list.
-async function pick(page, text, choose) {
-  const g = game(page);
-  await g.locator('#answer').fill(text);
-  const auto = g.locator('#pick:not([hidden])', { hasText: choose });
-  const row = g.locator('#suggestions:not([hidden]) .suggestion', { hasText: choose }).first();
-  await expect(auto.or(row)).toBeVisible();
-  if (await auto.count()) return;
-  await row.click();
-  await expect(g.locator('#pick')).toContainText(choose);
+// Answers are typed, never picked: there is no list (2026-11-17). The first
+// argument is what the old suggestion test typed; kept so call sites read the same.
+async function pick(page, _search, answer) {
+  await game(page).locator('#answer').fill(answer);
 }
 async function waitPlay(page, n) {
   await expect(game(page).locator('.card-tab')).toHaveText(`${n} OF 5`, { timeout: 20000 });
@@ -106,14 +104,12 @@ test('a full run: search, rule pre-check, server refusal, pass, results', async 
   await waitPlay(page, 1);
   await expect(g.locator('.question-card h2')).toContainText('1997');
 
-  // Compilations never appear; the list shows artist and year, no artwork.
-  await g.locator('#answer').fill('1997');
-  await expect(g.locator('.suggestion')).toHaveCount(2);
-  await expect(g.locator('.suggestion').first()).toContainText('Radiohead · 1997');
-  await expect(g.locator('.suggestions img')).toHaveCount(0);
+  // Typed and launched; nothing is listed under the box while typing.
+  await g.locator('#answer').fill('homogenic');
+  await page.waitForTimeout(600);
+  await expect(g.locator('.suggestion, #suggestions, #pick')).toHaveCount(0);
 
   // The server's refusal is shown and costs nothing.
-  await g.locator('.suggestion', { hasText: 'Homogenic' }).click();
   await g.locator('#launch-answer').click();
   await expect(g.locator('#answer-error')).toContainText('Try another');
 
@@ -145,7 +141,8 @@ test('a full run: search, rule pre-check, server refusal, pass, results', async 
   await waitPlay(page, 5);
   // No match: an honest message and a way to report it.
   await g.locator('#answer').fill('zzqx unknown');
-  await expect(g.locator('.no-results')).toContainText('No match for');
+  await g.locator('#launch-answer').click();
+  await expect(g.locator('#answer-error')).toContainText('No album called');
   await g.locator('#report-missing').click();
   await expect(g.locator('#notice')).toContainText('noted');
   await pick(page, 'live', 'At Fillmore East');
@@ -229,17 +226,15 @@ test('screens (SHOTS only)', async ({ page }) => {
   await page.screenshot({ path: `${S}/rr-menu.png` });
   await g.locator('#start').click();
   await waitPlay(page, 1);
-  await g.locator('#answer').fill('1997');
-  await expect(g.locator('.suggestion').first()).toBeVisible();
+  await g.locator('#answer').fill('OK Computer');
   await page.screenshot({ path: `${S}/rr-question.png` });
-  await g.locator('.suggestion').first().click();
   await g.locator('#launch-answer').click();
   await expect(g.locator('#rarity-reveal')).toHaveClass(/show/);
   await page.waitForTimeout(500);
   await page.screenshot({ path: `${S}/rr-reveal.png` });
 });
 
-test('the answer box: an exact match is picked and corrected, never sent until Enter', async ({ page }) => {
+test('the answer box: typed, resolved on Enter, forgiving about spelling, never sent while typing', async ({ page }) => {
   const calls = await mock(page);
   await openGame(page);
   const g = game(page);
@@ -248,24 +243,21 @@ test('the answer box: an exact match is picked and corrected, never sent until E
   // Q1 is "an album from 1997": Blonde is wrong, which is the point - the
   // pre-check stops it before any answer is sent.
   await g.locator('#answer').pressSequentially('BLONDE', { delay: 20 });
-  await expect(g.locator('#pick')).toContainText('Blonde');
-  await expect(g.locator('#pick')).toContainText('Frank Ocean');
-  await expect(g.locator('#answer')).toHaveValue('Blonde');            // case corrected
   await page.waitForTimeout(800);
   expect(calls.filter((c) => c.op === 'answer').length).toBe(0);       // typing never submits
-  expect(calls.filter((c) => c.op === 'warm').length).toBe(1);         // looked up ahead
+  await expect(g.locator('.suggestion, #pick')).toHaveCount(0);         // and shows nothing
   await g.locator('#answer').press('Enter');
   await expect(g.locator('#answer-error')).toContainText('Blonde came out in 2016');
-  // Typing again drops the pick; a non-exact search only lists.
-  await g.locator('#answer').fill('kind');
-  await expect(g.locator('.suggestion')).toHaveCount(1);
-  await expect(g.locator('#pick')).toBeHidden();
-  // Enter on a list with nothing chosen highlights the top row, then takes it, then sends.
+  // A typo still names the record (and the rule check still applies).
+  await g.locator('#answer').fill('kind of blu');
   await g.locator('#answer').press('Enter');
-  await expect(g.locator('.suggestion.highlight')).toHaveCount(1);
+  await expect(g.locator('#answer-error')).toContainText('Kind of Blue came out in 1959');
+  // "Title by Artist" works too.
+  await g.locator('#answer').fill('OK Computer by Radiohead');
   await g.locator('#answer').press('Enter');
-  await expect(g.locator('#pick')).toContainText('Kind of Blue');
-  expect(calls.filter((c) => c.op === 'answer').length).toBe(0);
+  await expect(g.locator('#rarity-reveal')).toHaveClass(/show/);
+  expect(calls.filter((c) => c.op === 'answer').at(-1).body.id).toBe(ID(1));
+  expect(calls.filter((c) => c.op === 'warm').length).toBe(0);
 });
 
 test('the clock: shown, server-started, and a pass for 0 m at zero', async ({ page }) => {
@@ -312,8 +304,9 @@ test('a search recovers from a network failure and 503 without typing again', as
     if (n === 2) return route.fulfill({ status: 503, json: { error: 'busy' } });
     return route.fallback();
   });
-  await game(page).locator('#answer').fill('1997');
-  await expect(game(page).locator('.suggestion').first()).toBeVisible({ timeout: 15000 });
+  await game(page).locator('#answer').fill('OK Computer');
+  await game(page).locator('#answer').press('Enter');
+  await expect(game(page).locator('#rarity-reveal')).toHaveClass(/show/, { timeout: 15000 });
   expect(n).toBe(3);
 });
 

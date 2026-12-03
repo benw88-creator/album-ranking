@@ -1,0 +1,579 @@
+/* ================================================================
+   THE APPLE PASS (Lab, 2026-11-20). Loaded LAST, so it wins at equal
+   specificity (trap 1). The reference is the canvas "VINALL, Apple-style":
+   the record is the colour, the chrome is glass, one typeface, one tint.
+
+   - Colours and type come from the default theme's own tokens (:root in
+     index.html, mirrored for the Shop swatch in themes2.css), so a bought
+     theme still repaints everything here. Nothing below hard-codes a theme
+     colour except the iOS fills (rgba(118,118,128,…)), which are neutral.
+   - Phone rules sit in max-width: 699px, where the app is an iPhone app;
+     the desktop strip is left as it was.
+   - Reduced motion: nothing here animates beyond a colour change.
+   ================================================================ */
+
+:root {
+  --ios-fill: rgba(118, 118, 128, .24);   /* iOS tertiary fill: grey buttons, fields, segmented tracks */
+  --ios-fill-2: rgba(118, 118, 128, .16);
+  --ios-sep: rgba(84, 84, 88, .6);        /* iOS separator on black */
+  --ios-glass: color-mix(in srgb, var(--surface-2) 70%, transparent);
+  --ios-glass-edge: inset 0 .5px 0 rgba(255,255,255,.28), inset 0 0 0 .5px rgba(255,255,255,.1);
+}
+
+/* ---- ground: the default theme is plain black; the record brings colour ---- */
+html:not([data-theme]) body, html[data-theme="classic"] body { background-image: none; }
+
+/* ---- buttons: capsules, one solid tint, grey fills for the rest ---------- */
+.btn-primary { background: var(--btn-bg); border-radius: 999px; box-shadow: none; }
+.btn-primary:hover { filter: brightness(1.06); box-shadow: none; }
+.btn-mini, .btn-ghost { background: var(--ios-fill); border-color: transparent; border-radius: 999px; color: var(--text); }
+.btn-mini:hover, .btn-ghost:hover { background: rgba(118, 118, 128, .32); border-color: transparent; }
+
+/* ---- small labels: SF, not mono -----------------------------------------
+   The uppercase kickers were IBM Plex Mono at .2em: a typewriter shouting.
+   Apple's captions are the system face, semibold, barely tracked. */
+html :is(.td-kicker, .ab-kicker, .cz-kicker, .dp-kicker, .pp-kick, .rp-kicker, .rp-card-kind, .ym-kicker,
+  .ts-group, .st-k, .tn-label, .si-own, .rw-week-k, .rw-d, .gc-go, .grp-title, .st-label, .gs-sub) {
+  font-family: var(--font-body); font-weight: 600; letter-spacing: .04em;
+}
+
+/* ---- segmented controls: the iOS control --------------------------------- */
+.seg { background: var(--ios-fill-2); border-color: transparent; border-radius: 12px; }
+.seg button { border-radius: 9px; }
+.seg button.on { background: #636366; color: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+html:not([data-theme]) .seg button.on, html[data-theme="classic"] .seg button.on { background: #636366; }
+.seg button.on::before { display: none; }
+.seg.seg-sub { background: none; }
+.seg.seg-sub button { border-color: transparent; background: var(--ios-fill); }
+.seg.seg-sub button.on { background: var(--text); color: var(--bg); }
+
+/* ---- large titles ------------------------------------------------------ */
+@media (max-width: 699px) {
+  .pg-title { font-size: 34px; font-weight: 700; letter-spacing: -0.025em; line-height: 1.1; }
+  .home-greet .pg-title { font-size: 30px; }
+}
+
+/* ---- the tab bar: a glass capsule, and Rate as its own glass button -------
+   Rate leaves the capsule (absolute, 62px circle on the right) and the other
+   four share it. The capsule is the nav's ::before, so the indicator, the
+   badges and the island's minimise (nav.css) all keep working on the same
+   element. One tint for the place you are in, as iOS does; the per-place
+   hues stay in the app, just not on the bar. */
+@media (max-width: 699px) {
+  html nav.modes {
+    background: transparent; border: 0; box-shadow: none;
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+    padding: 5px 77px 5px 5px; isolation: isolate;
+  }
+  html nav.modes::before {
+    content: ""; position: absolute; z-index: -1; left: 0; top: 0; bottom: 0; right: 72px; border-radius: 999px;
+    background: var(--ios-glass);
+    -webkit-backdrop-filter: blur(26px) saturate(180%); backdrop-filter: blur(26px) saturate(180%);
+    box-shadow: var(--ios-glass-edge), 0 10px 30px rgba(0,0,0,.45);
+  }
+  html nav.modes .nav-indicator { background: rgba(255,255,255,.1); box-shadow: none; }
+  html nav.modes .nav-indicator::before, html nav.modes .nav-indicator::after { display: none; }
+  html nav.modes:has(.nav-rate.active) .nav-indicator { opacity: 0; }
+  html nav.modes button.active { color: var(--accent); }
+  html nav.modes button.active .nav-icon { filter: none; }
+  html nav.modes button:not(.active) .nl { color: var(--text-dim); }
+  html nav.modes button .nav-icon { width: 24px; height: 24px; }
+
+  html nav.modes button.nav-rate {
+    position: absolute; top: 0; right: 0; bottom: 0; width: auto; aspect-ratio: 1; flex: none; padding: 0;
+    border-radius: 999px; color: var(--accent);
+    background: var(--ios-glass);
+    -webkit-backdrop-filter: blur(26px) saturate(180%); backdrop-filter: blur(26px) saturate(180%);
+    box-shadow: var(--ios-glass-edge), 0 10px 30px rgba(0,0,0,.45);
+    display: grid; place-items: center;
+    transition: background-color .25s ease, color .25s ease;
+  }
+  html nav.modes button.nav-rate .nl { display: none; }
+  html nav.modes button.nav-rate .nav-lens { border: 0; width: auto; height: auto; }
+  html nav.modes button.nav-rate .nav-lens::before { display: none; }
+  html nav.modes button.nav-rate .nav-lens .nav-plus { width: 26px; height: 26px; stroke-width: 1.9; }
+  html nav.modes button.nav-rate.active { background: var(--accent); color: var(--accent-ink); }
+  html nav.modes button.nav-rate.active .nav-plus { color: var(--accent-ink); }
+}
+
+/* ---- Arcade: a large title, not a neon marquee ------------------------- */
+#view-games .arc-marquee { background: none; border: 0; padding: 0; overflow: visible; display: flex; align-items: flex-end; }
+#view-games .arc-marquee::before, #view-games .arc-marquee::after { display: none; }
+#view-games .arc-title { font: 700 34px/1.1 var(--font-display); letter-spacing: -0.025em; }
+#view-games .arc-title > span { background: none; -webkit-background-clip: border-box; background-clip: border-box; color: var(--text); filter: none; padding: 0; margin: 0; }
+#view-games .arc-title i { animation: none; }
+@media (min-width: 700px) { #view-games .arc-head { align-items: flex-end; } }
+#games-grid.arcade .arc-label { font: 700 22px/1.2 var(--font-display); letter-spacing: -0.02em; text-transform: none; color: var(--text); }
+
+/* ---- the album page: Apple Music's shape (the canvas's "Album") -----------
+   A wash from the sleeve's colour; round glass back and share buttons; the
+   sleeve centred; title, the artist in the sleeve's colour, a grey line of
+   facts; Preview and Rate side by side; You / Everyone / Following; the
+   tracks as one grouped list, each with its score as a chip that opens the
+   song's slider. The Apple Music badge (required by Apple's terms beside the
+   record) sits under the buttons. */
+@media (max-width: 699px) {
+  #view-album-detail.tinted {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 52%, #000) 0, color-mix(in srgb, var(--accent) 22%, #000) 300px, rgba(0,0,0,0) 580px);
+  }
+  #view-album-detail { --ap-tint: color-mix(in srgb, var(--accent) 62%, #fff); }
+  #view-album-detail .detail-top { position: relative; text-align: center; }
+  #view-album-detail .back-link, #view-album-detail #suggest-album-btn {
+    width: 44px; height: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 50%;
+    display: inline-grid; place-items: center; font-size: 0; color: var(--text);
+    background: var(--ios-glass);
+    -webkit-backdrop-filter: blur(26px) saturate(180%); backdrop-filter: blur(26px) saturate(180%);
+    box-shadow: var(--ios-glass-edge), 0 8px 24px rgba(0,0,0,.35);
+  }
+  #view-album-detail .back-link { margin: 0 0 12px; }
+  #view-album-detail .back-link::before {
+    content: ""; width: 20px; height: 20px; background: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 5l-7 7 7 7'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 5l-7 7 7 7'/%3E%3C/svg%3E") center / contain no-repeat;
+  }
+  /* Recommend is the share button, top right, level with Back. */
+  #view-album-detail #suggest-album-btn { position: absolute; top: -56px; right: 0; }
+  #view-album-detail #suggest-album-btn svg { width: 20px; height: 20px; }
+  #view-album-detail .detail-cover {
+    display: block; width: 68%; max-width: 280px; margin: 0 auto 18px; border-radius: 12px;
+    box-shadow: 0 26px 56px rgba(0,0,0,.45), inset 0 0 0 .5px rgba(255,255,255,.12);
+  }
+  #view-album-detail .detail-info { display: flex; flex-direction: column; align-items: center; }
+  #view-album-detail .detail-info h2 { font-size: 24px; font-weight: 700; letter-spacing: -0.025em; text-align: center; margin: 0; }
+  #view-album-detail .detail-info .d-artist { color: var(--ap-tint); font-size: 20px; margin: 2px 0 0; }
+  #view-album-detail .d-meta { margin-top: 6px; font: 600 13px/1.3 var(--font-body); letter-spacing: .02em; text-transform: uppercase; color: var(--text-dim); }
+  #view-album-detail .d-meta:empty { display: none; }
+  #view-album-detail .detail-album-score { display: none !important; }
+  #view-album-detail .detail-actions {
+    order: 4; width: 100%; margin-top: 22px;
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;
+  }
+  html #view-album-detail #detail-preview, html #view-album-detail #rate-album-btn {
+    position: static; transform: none; left: auto; bottom: auto; width: auto; max-width: none; grid-column: auto;
+    height: 50px; min-height: 50px; padding: 0 12px; border: 0; border-radius: 25px; box-shadow: none;
+    background: rgba(255,255,255,.1); color: var(--ap-tint);
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    font: 600 16px/1 var(--font-body); letter-spacing: -0.01em;
+  }
+  html #view-album-detail #rate-album-btn:active, html #view-album-detail #detail-preview:active { transform: scale(.98); }
+  html #view-album-detail #detail-preview:disabled { opacity: .45; }
+  #view-album-detail #detail-spotify { grid-column: 1 / -1; justify-self: center; }
+  #view-album-detail { padding-bottom: 0; }
+  #view-album-detail .ap-stats {
+    order: 5; width: 100%; margin-top: 14px; height: 84px; box-sizing: border-box;
+    display: flex; align-items: stretch; border-radius: 20px; background: var(--surface);
+  }
+  #view-album-detail .ap-stats[hidden] { display: none; }
+  #view-album-detail .ap-stat { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 0; }
+  #view-album-detail .ap-stat + .ap-stat { box-shadow: -.5px 0 0 var(--ios-sep); }
+  #view-album-detail .ap-stat b { font: 700 24px/1.1 var(--font-display); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  #view-album-detail .ap-stat span { font-size: 12px; color: var(--text-dim); white-space: nowrap; }
+  #view-album-detail #detail-note { order: 6; width: 100%; text-align: left; }
+  #view-album-detail .tracks-head { display: none; }
+
+  #detail-tracks { margin-top: 18px; border-radius: 20px; background: var(--surface); overflow: hidden; }
+  #detail-tracks .song-row {
+    margin: 0; border: 0; border-radius: 0; background: transparent; gap: 14px; padding: 0 16px 0 10px; min-height: 52px;
+    box-shadow: inset 0 -.5px 0 var(--ios-sep);
+  }
+  #detail-tracks .song-row:last-child { box-shadow: none; }
+  #detail-tracks .song-row:hover { background: rgba(255,255,255,.03); }
+  #detail-tracks .song-row .song-meta { flex: 1; min-width: 0; padding: 14px 0; }
+  #detail-tracks .song-row .song-name { font-size: 16px; font-weight: 400; }
+  #detail-tracks .song-row .song-sub.same { display: none; }
+  #detail-tracks .song-row .song-rate { display: none; }
+  #detail-tracks .song-row.open .song-rate { display: flex; flex: 1 0 100%; padding: 0 0 14px 38px; box-sizing: border-box; }
+  #detail-tracks .song-row.open .song-rate .song-slider { flex: 1; width: auto; }
+  #detail-tracks .song-chip {
+    flex: none; min-width: 34px; height: 26px; padding: 0 9px; border: 0; border-radius: 13px;
+    font: 700 13px/26px var(--font-body); font-variant-numeric: tabular-nums; text-align: center;
+    color: var(--c); background: color-mix(in srgb, var(--c) 18%, transparent);
+  }
+  #detail-tracks .song-chip.none { color: var(--text-dim); background: transparent; font-weight: 500; font-size: 15px; padding: 0 2px; }
+}
+/* The chip is the phone's way in; the desktop keeps its sliders as they were. */
+@media (min-width: 700px) {
+  #detail-tracks .song-chip { display: none; }
+  #view-album-detail #detail-stats { display: none; }
+}
+/* A single is a song page: no album buttons or room strip there. */
+#view-album-detail.is-single #detail-preview, #view-album-detail.is-single #detail-stats, #view-album-detail.is-single .d-meta { display: none !important; }
+
+/* ---- sheets: the close button is a grey glass circle, like iOS's -------- */
+.modal-close { background: var(--ios-fill); border-color: transparent; border-radius: 999px; color: var(--text); }
+html :is(.shop-section-title) { font-family: var(--font-body); font-weight: 600; letter-spacing: .04em; }
+
+/* ---- Arcade: the large title sits on the left, as every other place's does */
+#view-games .arc-marquee { justify-content: flex-start; }
+#view-games .arc-title { margin: 0 auto 0 0; text-align: left; }
+
+/* ---- For You: Now Playing chrome ---------------------------------------
+   The reason line in sentence case (it is a sentence: "Because you gave
+   'Nights' a 9"), and the score tray as the same glass as the tab bar. */
+.fy-why { text-transform: none; letter-spacing: 0; font: 600 13px/1.3 var(--font-body); }
+.fy-rate {
+  background: var(--ios-glass); border: 0;
+  -webkit-backdrop-filter: blur(26px) saturate(180%); backdrop-filter: blur(26px) saturate(180%);
+  box-shadow: var(--ios-glass-edge), 0 10px 30px rgba(0,0,0,.35);
+}
+
+/* ---- Arcade cards: Apple's button type, the game keeps its art ----------- */
+#games-grid.arcade .gc-go { font-family: var(--font-body); font-weight: 700; text-transform: none; letter-spacing: -0.005em; font-size: 14px; }
+#games-grid.arcade .gc-feature .gc-go { letter-spacing: -0.005em; padding: 11px 18px; }
+@media (max-width: 699px) { #games-grid.arcade .game-card .gc-go { font-size: 13px; } }
+
+/* Album page, finishing: the share arrow drawn (the icon font's "share" is a
+   house), and track numbers as plain grey figures rather than discs. */
+@media (max-width: 699px) {
+  #view-album-detail #suggest-album-btn > * { display: none; }
+  #view-album-detail #suggest-album-btn::before {
+    content: ""; width: 20px; height: 20px; background: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3.5v11M8 7.5l4-4 4 4M6 11.5v7A1.5 1.5 0 0 0 7.5 20h9a1.5 1.5 0 0 0 1.5-1.5v-7'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3.5v11M8 7.5l4-4 4 4M6 11.5v7A1.5 1.5 0 0 0 7.5 20h9a1.5 1.5 0 0 0 1.5-1.5v-7'/%3E%3C/svg%3E") center / contain no-repeat;
+  }
+  html #detail-tracks .song-row button.idx { background: transparent; color: var(--text-dim); width: 28px; font-size: 15px; font-variant-numeric: tabular-nums; }
+}
+@media (max-width: 699px) {
+  /* The wash runs edge to edge from the top of the screen (as in the canvas),
+     on a layer behind the page rather than as the view's own rounded box. */
+  html #view-album-detail.tinted { background: none; border-radius: 0; position: relative; isolation: isolate; }
+  html #view-album-detail.tinted::before {
+    content: ""; position: absolute; z-index: -1; pointer-events: none;
+    left: 0; right: 0; top: -160px; height: 760px;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 55%, #000) 0, color-mix(in srgb, var(--accent) 30%, #000) 320px, rgba(0,0,0,0) 760px);
+  }
+  /* The artist and the two buttons wear the app's tint, as the canvas does. */
+  #view-album-detail { --ap-tint: var(--gold); }
+  html #view-album-detail.tinted #rate-album-btn { background: rgba(255,255,255,.1); color: var(--ap-tint); }
+}
+
+/* ---- the rate sheet (the canvas's "Rate sheet") ---------------------------
+   A floating sheet inset from the screen edges; ✕ and ✓ either side of the
+   title; the record centred; one 96pt score in its colour with its history
+   under it; the full red-to-green track with ± either side; a grouped list. */
+#rs-modal .rs-panel { padding: 0 16px 22px; background: color-mix(in srgb, var(--surface) 96%, transparent); box-shadow: inset 0 .5px 0 rgba(255,255,255,.16), 0 -10px 40px rgba(0,0,0,.4); }
+@media (max-width: 699px) {
+  #rs-modal { padding: 0 8px calc(8px + env(safe-area-inset-bottom)); }
+  #rs-modal .rs-panel { border-radius: 40px; padding-bottom: 22px; }
+}
+#rs-panel .rs-bar { display: flex; align-items: center; justify-content: space-between; padding: 20px 0 0; }
+#rs-panel .rs-x, #rs-panel .rs-ok {
+  position: static; width: 44px; height: 44px; border-radius: 50%; border: 0; padding: 0;
+  display: grid; place-items: center; font-size: 0;
+}
+#rs-panel .rs-x { background: var(--ios-fill); color: var(--text); }
+#rs-panel .rs-ok { background: var(--accent); color: var(--accent-ink); }
+#rs-panel .rs-h { font: 600 17px/1 var(--font-display); letter-spacing: -0.01em; }
+#rs-panel .rs-rec { display: flex; flex-direction: column; align-items: center; text-align: center; margin-top: 10px; }
+#rs-panel .rs-art { width: 96px; height: 96px; border-radius: 10px; box-shadow: 0 12px 28px rgba(0,0,0,.4), inset 0 0 0 .5px rgba(255,255,255,.14); }
+#rs-panel .rs-rec h3 { margin: 14px 0 0; font: 700 20px/1.2 var(--font-display); letter-spacing: -0.02em; }
+#rs-panel .rs-rec p { margin: 2px 0 0; font-size: 15px; color: var(--text-dim); }
+#rs-panel .rs-score { margin: 22px 0 0; display: flex; align-items: baseline; justify-content: center; gap: 4px; }
+#rs-panel .rs-score span { font: 700 96px/1 var(--font-display); letter-spacing: -0.05em; }
+#rs-panel .rs-score small { font: 600 20px/1 var(--font-body); color: var(--text-dim); margin: 0; }
+#rs-panel .rs-hist { display: table; margin: 12px auto 0; height: 28px; padding: 0 12px; border-radius: 14px; font: 600 13px/28px var(--font-body); color: var(--text-dim); background: var(--ios-fill-2); }
+#rs-panel .rs-hist:empty { display: none; }
+#rs-panel .rs-hist.up { color: #30d158; background: rgba(48,209,88,.16); }
+#rs-panel .rs-hist.down { color: #ff453a; background: rgba(255,69,58,.16); }
+#rs-panel .rs-slide { display: flex; align-items: center; gap: 12px; margin-top: 22px; }
+#rs-panel .rs-step { flex: none; width: 44px; height: 44px; border-radius: 50%; border: 0; display: grid; place-items: center; background: rgba(255,255,255,.1); color: var(--text); }
+#rs-panel .rs-step:active { transform: scale(.94); }
+#rs-panel .rs-range { flex: 1; min-width: 0; }
+#rs-panel .rs-range::-webkit-slider-runnable-track { height: 6px; background: linear-gradient(90deg, #ff453a 0%, #ff9f0a 35%, #ffd60a 60%, #9bd443 80%, #30d158 100%); }
+#rs-panel .rs-range::-webkit-slider-thumb { margin-top: -11px; box-shadow: 0 3px 12px rgba(0,0,0,.45), 0 0 0 4px color-mix(in srgb, var(--rs-c) 25%, transparent); }
+#rs-panel .rs-range::-moz-range-track { height: 6px; background: linear-gradient(90deg, #ff453a 0%, #ff9f0a 35%, #ffd60a 60%, #9bd443 80%, #30d158 100%); }
+#rs-panel .rs-range::-moz-range-progress { background: transparent; }
+#rs-panel .rs-grp { margin-top: 22px; border-radius: 20px; background: var(--ios-fill-2); overflow: hidden; }
+#rs-panel .rs-row {
+  width: 100%; display: flex; align-items: center; gap: 12px; height: 52px; padding: 0 16px; box-sizing: border-box;
+  border: 0; background: none; color: var(--text); font: 400 16px/1 var(--font-body); text-align: left; cursor: pointer;
+}
+#rs-panel .rs-row + .rs-row { position: relative; }
+#rs-panel .rs-row + .rs-row::before { content: ""; position: absolute; left: 58px; right: 0; top: 0; height: .5px; background: var(--ios-sep); }
+#rs-panel .rs-tile { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; color: #fff; flex: none; }
+#rs-panel .rs-rl { flex: none; }
+#rs-panel #rs-note { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font: 400 16px/1 var(--font-body); text-align: right; }
+#rs-panel #rs-note::placeholder { color: var(--text-faint); }
+#rs-panel .rs-chev { margin-left: auto; color: var(--text-faint); }
+#rs-panel .rs-save { margin-top: 22px; height: 54px; border-radius: 27px; font: 700 17px/1 var(--font-display); }
+
+/* ---- For You (the canvas's "For You") --------------------------------------
+   The sleeve centred; under it, left-aligned: the reason, the title in bold,
+   artist · album, with like and comments as glass buttons on the right; then
+   a glass score card ("Your score", the number, Rate) over the slider. */
+.fy-meta { max-width: 340px; text-align: left; }
+.fy-why { color: color-mix(in srgb, var(--fy-tint, #fff) 45%, #fff); text-shadow: none; margin-bottom: 8px; }
+.fy-mrow { display: flex; align-items: center; gap: 12px; }
+.fy-mtext { flex: 1; min-width: 0; }
+.fy-head { justify-content: flex-start; }
+.fy-title { font: 700 26px/1.15 var(--font-display); letter-spacing: -0.025em; text-align: left; text-shadow: none; }
+.fy-sub { font-size: 17px; color: rgba(235,235,245,.62); text-shadow: none; margin-top: 2px; text-align: left; }
+.fy-sub .fy-alb { font: inherit; color: inherit; }
+.fy-acts { display: flex; gap: 8px; flex: none; }
+.fy-acts .fy-like, .fy-acts .fy-cmt {
+  position: relative; inset: auto; right: auto; bottom: auto;
+  width: 44px; height: 44px; min-height: 44px; border-radius: 50%; padding: 0;
+  background: var(--ios-glass); color: #fff;
+  -webkit-backdrop-filter: blur(26px) saturate(180%); backdrop-filter: blur(26px) saturate(180%);
+  box-shadow: var(--ios-glass-edge), 0 8px 24px rgba(0,0,0,.3);
+}
+.fy-acts .fy-cmt-n { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 9px; background: #fff; color: #000; font: 700 10px/18px var(--font-body); text-align: center; margin: 0; }
+.fy-acts .fy-cmt:has(.fy-cmt-n:not(:empty)) { padding: 0; }
+.fy-acts .fy-like.liked { color: var(--gold); }
+
+.fy-rate {
+  flex-direction: column; align-items: stretch; gap: 6px;
+  max-width: 358px; border-radius: 26px; padding: 14px 20px 10px; box-sizing: border-box;
+}
+.fy-rl { display: flex; align-items: center; gap: 8px; }
+.fy-rk { flex: 1; font: 600 15px/1.2 var(--font-body); color: #fff; }
+.fy-rate .fy-rl output { font: 700 20px/1 var(--font-display); min-width: 0; text-shadow: none; color: var(--fy-tint, #fff); }
+.fy-rate .fy-save {
+  height: 30px; padding: 0 14px; border-radius: 15px; font: 600 13px/30px var(--font-body);
+  background: rgba(255,255,255,.14); color: #fff; box-shadow: none;
+}
+.fy-card:not(.fy-unset) .fy-rate .fy-save { background: var(--accent); color: var(--accent-ink); }
+.fy-card.fy-unset .fy-rate .fy-save { opacity: 1; background: transparent; color: rgba(235,235,245,.62); padding: 0; }
+/* The For You slider as the canvas draws it: a thin line with ten dots and a
+   plain white round thumb; the number lives in the header ("Your score 7"). */
+.fy-rate .fy-rk { text-align: left; }
+.fy-rate .gs-fy { height: 34px; }
+.fy-rate .gs-fy .gs-track { height: 4px; overflow: visible; background: rgba(255,255,255,.16); box-shadow: none; border-radius: 2px; }
+.fy-rate .gs-fy .gs-fill, .fy-rate .gs-fy .gs-sparks { display: none; }
+.fy-rate .gs-fy .gs-dots { inset: 0 13px; }
+.fy-rate .gs-fy .gs-dots i { width: 6px; height: 6px; background: rgba(255,255,255,.3); }
+.fy-rate .gs-fy .gs-thumb {
+  width: 30px; min-width: 30px; height: 30px; margin-top: -15px; padding: 0; border-radius: 50%;
+  font-size: 0; color: transparent; background: rgba(255,255,255,.96);
+  box-shadow: 0 4px 14px rgba(0,0,0,.4);
+}
+.fy-rate .gs-fy .gs-thumb::before { display: none; }
+.fy-rate .gs-fy.gs-drag .gs-thumb { box-shadow: 0 0 0 4px color-mix(in srgb, var(--fy-tint, #fff) 35%, transparent), 0 4px 14px rgba(0,0,0,.4); }
+html .fy-rate:has(.gs-fy) .fy-rl output { display: inline; }
+.fy-card.fy-unset .fy-rl output { display: none !important; }
+
+/* ---- Home (the canvas's "Home") -------------------------------------------
+   No brand bar on the phone's Home: the date over a large "Home", with
+   Missions, notifications and your avatar as round buttons on the right
+   (assets/shell.js moves the real controls there). Then Today, the Replay
+   card, Jump back in, and the Spotify import. */
+.home-greet { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding-right: 0; }
+.home-greet .hg-text { min-width: 0; }
+.home-greet .hg-date { margin: 0; font: 600 13px/1.2 var(--font-body); letter-spacing: .02em; text-transform: uppercase; color: var(--text-dim); }
+.home-greet .pg-title { font-size: 34px; margin-top: 2px; }
+.home-greet .hg-hello { display: none; }
+.home-greet .hg-acts { display: flex; align-items: center; gap: 8px; flex: none; margin-bottom: 4px; }
+.home-greet .hg-acts > * { position: relative; }
+#view-home .home-greet #dm-wrap { position: relative; top: auto; right: auto; }
+.home-greet #dm-toggle, .home-greet #notif-toggle, .home-greet .hg-me {
+  width: 38px; height: 38px; min-height: 38px; padding: 0; border: 0; border-radius: 50%;
+  display: grid; place-items: center; font-size: 0; color: var(--text);
+  background: var(--ios-glass);
+  -webkit-backdrop-filter: blur(26px) saturate(180%); backdrop-filter: blur(26px) saturate(180%);
+  box-shadow: var(--ios-glass-edge);
+}
+.home-greet #dm-toggle svg, .home-greet #notif-toggle svg { width: 19px; height: 19px; }
+.home-greet #dm-toggle .dm-badge { position: absolute; top: -3px; right: -3px; font-size: 10px; }
+.home-greet #notif-toggle .dot { position: absolute; top: 6px; right: 7px; }
+.home-greet .hg-me { background: linear-gradient(140deg, #5e5ce6, #bf5af2); font: 700 16px/1 var(--font-display); color: #fff; overflow: hidden; box-shadow: none; }
+.home-greet .hg-me img { width: 100%; height: 100%; object-fit: cover; }
+.home-greet #dm-panel { right: 0; left: auto; top: 46px; }
+@media (max-width: 699px) {
+  body[data-section="home"] .wrap > header { display: none; }
+  body[data-section="home"] .wrap { padding-top: max(14px, env(safe-area-inset-top)); }
+}
+
+/* Today: an iOS section header, and plain grouped cards. */
+.today-block .today-spark, #today-hint { display: none; }
+.today-block .today-titles h2, .today-title h2 { font: 700 22px/1.2 var(--font-display); letter-spacing: -0.02em; }
+.today-block .today-head-right .btn-mini, .today-block .today-auto { height: 32px; min-height: 32px; padding: 0 12px; font-size: 13px; }
+.today-block .td-card, .today-block .td-slot[data-kind]:not([data-kind="any"]):not([data-kind="quiet"]) .td-card {
+  background: var(--surface); border: 0; border-radius: 22px; box-shadow: none; padding: 16px;
+}
+.today-block .td-kicker { font-family: var(--font-body); font-weight: 600; letter-spacing: .04em; color: var(--text-dim); }
+.today-block .td-line { font-size: 15px; color: var(--text-dim); }
+.today-block .td-line b { color: var(--text); }
+.today-block .td-item img { width: 64px; height: 64px; border-radius: 12px; }
+.today-block .td-item-nm { font-size: 17px; font-weight: 600; }
+.today-block .td-row button, .today-block .td-go, .today-block .td-rethink-save, .td-keep, .td-find, .today-block .td-next {
+  border-radius: 999px; min-height: 44px; border: 0; font-weight: 600;
+}
+.today-block .td-next { background: rgba(255,255,255,.1); color: var(--text); }
+.today-block .td-rethink-save { background: var(--accent); color: var(--accent-ink); }
+
+/* The Replay card: a dark card lit by the score colours, the year in large
+   type, and a white play button. */
+#view-home .rp-door:not(.locked) {
+  min-height: 96px; padding: 0 16px; border: 0; border-radius: 22px;
+  background:
+    radial-gradient(60% 120% at 0% 50%, rgba(48,209,88,.28), transparent 70%),
+    radial-gradient(50% 120% at 45% 120%, rgba(255,214,10,.22), transparent 70%),
+    radial-gradient(50% 120% at 100% 0%, rgba(255,69,58,.24), transparent 70%), #141416;
+}
+#view-home .rp-door:not(.locked) .rp-door-ico, #view-home .rp-door:not(.locked) .rp-teaser-sheen { display: none; }
+#view-home .rp-door:not(.locked) .rp-teaser-t { flex: 1; min-width: 0; }
+#view-home .rp-door:not(.locked) .rp-teaser-t::before { content: "VINALL Replay"; display: block; font: 600 13px/1.2 var(--font-body); color: rgba(255,255,255,.7); margin-bottom: 2px; }
+#view-home .rp-door:not(.locked) .rp-teaser-t b { font: 700 20px/1.2 var(--font-display); letter-spacing: -0.02em; }
+#view-home .rp-door:not(.locked) .rp-teaser-t small { display: block; font: 400 13px/1.3 var(--font-body); color: rgba(255,255,255,.7); margin-top: 2px; }
+#view-home .rp-door:not(.locked) .rp-door-go { width: 48px; height: 48px; padding: 0; border-radius: 50%; justify-content: center; background: #fff; color: #000; font-size: 0; letter-spacing: 0; }
+#view-home .rp-door:not(.locked) .rp-door-go i { font-size: 17px; margin-left: 3px; }
+#view-home .rp-door.locked { border: 0; border-radius: 22px; background: var(--surface); min-height: 64px; }
+
+/* Jump back in: a row of your latest records. */
+.hg-jump { margin: 26px 0 8px; }
+.hg-jump[hidden] { display: none; }
+.hg-sh h2 { margin: 0 0 12px; font: 700 22px/1.2 var(--font-display); letter-spacing: -0.02em; }
+.hg-row { display: flex; gap: 12px; overflow-x: auto; margin: 0 calc(var(--gutter) * -1); padding: 0 var(--gutter); scroll-snap-type: x mandatory; scrollbar-width: none; }
+.hg-row::-webkit-scrollbar { display: none; }
+.jb { flex: 0 0 150px; width: 150px; padding: 0; border: 0; background: none; color: var(--text); text-align: left; cursor: pointer; scroll-snap-align: start; }
+.jb img { display: block; width: 150px; height: 150px; border-radius: 10px; object-fit: cover; background: var(--surface-2); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.14); }
+.jb-t { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; font: 600 13px/1.25 var(--font-body); }
+.jb-t b { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jb-t i { font-style: normal; font-variant-numeric: tabular-nums; }
+.jb-a { display: block; margin-top: 1px; font-size: 13px; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#sp-home { margin-top: 18px; }
+/* Today's cards are plain grouped cards: no coloured edge, a grey caption,
+   and the system face for the history line. */
+.today-block .td-slot[data-kind] .td-card::before { display: none; }
+.today-block .td-slot[data-kind] .td-kicker, .today-block .td-kicker {
+  color: var(--text-dim); background: none; animation: none; -webkit-text-fill-color: currentColor;
+  font: 600 12px/1.2 var(--font-body); letter-spacing: .04em; text-transform: uppercase;
+}
+.today-block .td-rethink-hist { font: 400 13px/1.4 var(--font-body); color: var(--text-dim); }
+#view-home .ts-group { color: var(--text-dim); }
+
+/* ---- Arcade (the canvas's "Arcade") -----------------------------------------
+   An eyebrow over the large title, Leaderboards as a round button; RocketRun
+   as the App Store feature card with a white Play; every other game as an App
+   Store list row: its colour as an icon tile, name and line, a grey Play.
+   The game sheets themselves keep their own look. */
+@media (max-width: 699px) {
+  #view-games .arc-head { flex-direction: row; align-items: flex-end; gap: 12px; margin-bottom: 18px; }
+  #view-games .arc-marquee { flex-direction: column; align-items: flex-start; }
+  #view-games .arc-marquee::before {
+    display: block; content: "New games at midnight"; position: static; height: auto; background: none; animation: none; opacity: 1;
+    font: 600 13px/1.2 var(--font-body); letter-spacing: .02em; text-transform: uppercase; color: var(--text-dim); margin-bottom: 2px;
+  }
+  #view-games .arc-lb {
+    flex: none; width: 38px; height: 38px; min-height: 38px; padding: 0; border: 0; border-radius: 50%; margin-bottom: 4px;
+    display: grid; place-items: center; background: var(--ios-glass); box-shadow: var(--ios-glass-edge);
+    -webkit-backdrop-filter: blur(26px) saturate(180%); backdrop-filter: blur(26px) saturate(180%);
+  }
+  #view-games .arc-lb .lb-bar-text, #view-games .arc-lb .lb-bar-go { display: none; }
+  #view-games .arc-lb .lb-bar-icon { margin: 0; color: var(--text); }
+  #view-games .arc-lb .lb-bar-icon svg { width: 19px; height: 19px; }
+}
+
+/* The feature card. */
+#games-grid.arcade #rocketrun-card { border: 0; border-radius: 26px; min-height: 316px; box-shadow: 0 20px 40px rgba(0,0,0,.5); }
+#rocketrun-card .rrh-kicker { font: 700 12px/1.2 var(--font-body); letter-spacing: .06em; color: rgba(255,255,255,.72); margin-bottom: 2px; }
+#rocketrun-card .rrh-word { font: 800 30px/1.1 var(--font-display); letter-spacing: -0.03em; color: #fff; text-shadow: none; }
+#rocketrun-card .rrh-word b { color: inherit; text-shadow: none; }
+#games-grid.arcade #rocketrun-card p { font-size: 15px; color: rgba(255,255,255,.78); margin-top: 2px; max-width: 70%; }
+#games-grid.arcade #rocketrun-card .gc-go {
+  position: absolute; right: 20px; bottom: 20px; z-index: 3; margin: 0;
+  height: 36px; padding: 0 20px; border-radius: 18px; background: #fff; color: #000;
+  display: grid; place-items: center; font-size: 0;
+}
+#games-grid.arcade #rocketrun-card .gc-go::before { content: "Play"; font: 700 15px/1 var(--font-body); }
+
+/* Every other game: a list row. */
+#games-grid.arcade .game-card:not(#rocketrun-card) {
+  grid-column: 1 / -1; min-height: 76px; padding: 8px 0; border: 0; border-radius: 0; background: none; box-shadow: none; transform: none;
+  display: grid; grid-template-columns: 60px minmax(0, 1fr) auto; column-gap: 14px; row-gap: 1px; align-items: center;
+  grid-template-areas: "icon name go" "icon desc go" "icon best go";
+}
+#games-grid.arcade .game-card:not(#rocketrun-card)::before { display: none; }
+#games-grid.arcade .game-card:not(#rocketrun-card) + .game-card:not(#rocketrun-card) { box-shadow: inset 74px .5px 0 -74px var(--ios-sep); }
+#games-grid.arcade .game-card:not(#rocketrun-card) .gc-art,
+#games-grid.arcade .game-card:not(#rocketrun-card) .cz-art,
+#games-grid.arcade .game-card:not(#rocketrun-card) .cz-kicker { display: none; }
+#games-grid.arcade .game-card:not(#rocketrun-card) .gc-emoji {
+  grid-area: icon; width: 60px; height: 60px; border-radius: 14px; display: grid; place-items: center; align-self: center;
+  color: #fff; background: linear-gradient(140deg, color-mix(in srgb, var(--g) 92%, #fff), color-mix(in srgb, var(--g) 70%, #000));
+  box-shadow: inset 0 0 0 .5px rgba(255,255,255,.16);
+}
+#games-grid.arcade .game-card:not(#rocketrun-card) .gc-emoji svg { width: 28px; height: 28px; }
+#games-grid.arcade .game-card:not(#rocketrun-card) h3 { grid-area: name; margin: 0; font: 600 17px/1.25 var(--font-display); letter-spacing: -0.01em; align-self: end; }
+#games-grid.arcade .game-card:not(#rocketrun-card) h3 span { font: inherit; }
+#games-grid.arcade .game-card:not(#rocketrun-card) p {
+  grid-area: desc; display: block; margin: 0; max-width: none; font-size: 13px; line-height: 1.3; color: var(--text-dim);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; align-self: start;
+}
+#games-grid.arcade .game-card:not(#rocketrun-card) .gc-best { grid-area: best; position: static; margin: 0; font: 600 12px/1.3 var(--font-body); }
+#games-grid.arcade .game-card:not(#rocketrun-card) .gc-best:empty { display: none; }
+#games-grid.arcade .game-card:not(#rocketrun-card) .gc-go {
+  grid-area: go; margin: 0; height: 32px; min-width: 72px; padding: 0 16px; border-radius: 16px;
+  display: grid; place-items: center; background: var(--ios-fill); font-size: 0; transform: none;
+}
+#games-grid.arcade .game-card:not(#rocketrun-card) .gc-go::before { content: "Play"; font: 700 15px/1 var(--font-body); color: var(--accent); }
+#games-grid.arcade .game-card:not(#rocketrun-card).locked .gc-lock { grid-area: go; margin: 0; }
+#games-grid.arcade .game-card .gc-go::before { line-height: 1; }
+#games-grid.arcade .game-card:not(#rocketrun-card) .gc-go, #games-grid.arcade #rocketrun-card .gc-go { display: flex; align-items: center; justify-content: center; }
+/* Charades's icon exists only for the list row; its own card art is elsewhere. */
+#charades-card .gc-emoji { display: none; }
+#games-grid.arcade #charades-card .gc-emoji { display: grid; }
+#games-grid.arcade #charades-card h3 { font: 600 17px/1.25 var(--font-display); letter-spacing: -0.01em; margin: 0; }
+#games-grid.arcade #charades-card h3 span { background: none; -webkit-background-clip: border-box; background-clip: border-box; color: inherit; }
+
+/* ---- Profile (the canvas's "Profile") ---------------------------------------
+   Round buttons top right, a centred avatar, name and line, two capsules, the
+   counts in one grouped card, and your sections as an iOS grouped list
+   (shell.js placeProfileList) where the segmented bar was. */
+@media (max-width: 699px) {
+  #view-profile.has-pf > .seg-main { display: none; }
+  #view-profile .prof-tools .pg-title { visibility: hidden; flex: 1; }
+  #view-profile .prof-tools #pt-more, #view-profile .prof-tools #pt-settings {
+    width: 38px; height: 38px; min-height: 38px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center;
+    background: var(--ios-glass); box-shadow: var(--ios-glass-edge); color: var(--text);
+    -webkit-backdrop-filter: blur(26px) saturate(180%); backdrop-filter: blur(26px) saturate(180%);
+  }
+  #view-profile .prof-tools #pt-discs { height: 38px; border: 0; border-radius: 19px; background: var(--ios-glass); box-shadow: var(--ios-glass-edge); }
+
+  #view-profile .prof-head { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 0; }
+  #view-profile .prof-head > div:nth-child(2) { display: contents; }
+  #view-profile .prof-head .pa-wrap { order: 0; margin: 4px 0 14px; }
+  #view-profile .prof-head .prof-avatar { width: 92px; height: 92px; }
+  #view-profile .prof-head .prof-name { order: 1; font: 700 26px/1.15 var(--font-display); letter-spacing: -0.025em; justify-content: center; }
+  #view-profile .prof-head .prof-bio { order: 2; font-size: 15px; color: var(--text-dim); margin-top: 2px; }
+  #view-profile .prof-head > div:last-child:not(.pa-wrap) { order: 3; width: 100%; margin-top: 16px; display: flex; gap: 10px; }
+  #view-profile .prof-head #prof-edit, #view-profile .prof-head #prof-share, #view-profile .prof-head #prof-follow {
+    flex: 1; width: auto; height: 40px; min-height: 40px; padding: 0 12px; border: 0; border-radius: 20px;
+    background: var(--ios-fill); color: var(--text); font: 600 15px/1 var(--font-body); box-shadow: none;
+  }
+  #view-profile .prof-head #prof-share { color: var(--accent); }
+  #view-profile .prof-head .prof-stats {
+    order: 4; width: 100%; margin-top: 16px; height: 70px; gap: 0; border: 0; border-radius: 20px; background: var(--surface);
+  }
+  #view-profile .prof-head .prof-stat { background: none; padding: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; }
+  #view-profile .prof-head .prof-stat b { font: 700 20px/1.1 var(--font-display); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  #view-profile .prof-head .prof-stat span { margin: 1px 0 0; font-size: 12px; text-transform: none; letter-spacing: 0; color: var(--text-dim); }
+  #view-profile .prof-head .prof-stat span::first-letter { text-transform: uppercase; }
+}
+.pf-nav { margin: 20px 0 6px; border-radius: 20px; background: var(--surface); overflow: hidden; }
+.pf-row { width: 100%; height: 48px; display: flex; align-items: center; gap: 12px; padding: 0 16px; border: 0; background: none; color: var(--text); font: 400 16px/1 var(--font-body); text-align: left; cursor: pointer; position: relative; }
+.pf-row + .pf-row::before { content: ""; position: absolute; left: 58px; right: 0; top: 0; height: .5px; background: var(--ios-sep); }
+.pf-row:active { background: rgba(255,255,255,.05); }
+.pf-tile { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; color: #fff; flex: none; }
+.pf-tile svg { width: 17px; height: 17px; stroke-width: 2; }
+.pf-tx { flex: 1; }
+.pf-n { color: var(--text-dim); font-size: 16px; }
+.pf-chev { color: var(--text-faint); flex: none; }
+@media (max-width: 699px) {
+  /* The wrapper carries an inline column; the canvas has the pair side by side. */
+  #view-profile .prof-head > div:last-child:not(.pa-wrap) { flex-direction: row !important; }
+}
+
+/* Home's own record, beside the large title, where the splash lands while the
+   header is hidden on Home (phone). On wider screens the header's mark is it. */
+.home-greet .hg-mark { display: none; }
+.home-greet .hg-text { flex: 1; }
+@media (max-width: 699px) {
+  /* Date across the top, then the record beside "Home", the buttons on the right. */
+  .home-greet { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 10px; align-items: center; }
+  .home-greet .hg-text { display: contents; }
+  .home-greet .hg-date { grid-row: 1; grid-column: 1 / 3; }
+  .home-greet .hg-mark { display: block; grid-row: 2; grid-column: 1; width: 32px; height: 32px; }
+  .home-greet .pg-title { grid-row: 2; grid-column: 2; }
+  .home-greet .hg-acts { grid-row: 1 / 3; grid-column: 3; align-self: end; }
+}

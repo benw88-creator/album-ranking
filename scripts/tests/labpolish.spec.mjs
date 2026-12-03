@@ -64,9 +64,9 @@ test('badges: Arcade counts unplayed dailies that are unlocked; none at zero', a
     NavBadges.refresh();
   });
   await expect(page.locator('#modes [data-mode="games"] .nav-badge')).toHaveText('2');
-  // A fresh crate: the gated two do not count.
+  // A fresh crate: Earworm and Cover Fire are open on day one since 1.1, so they still count.
   await page.evaluate(() => { localStorage.setItem('crate_albums_v1', '{}'); window.EarwormDaily.done = () => false; window.Blitz.dailyDone = () => null; NavBadges.refresh(); });
-  await expect(page.locator('#modes [data-mode="games"] .nav-badge')).toHaveText('2');
+  await expect(page.locator('#modes [data-mode="games"] .nav-badge')).toHaveText('4');
 });
 
 test('badges: Profile counts unclaimed milestones and drops on claim; Home counts claimable missions', async ({ page }) => {
@@ -145,11 +145,10 @@ test('Profile: Account / Ratings / Records / About You / Shop, and the More menu
   await start(page, { seeded: true });
   await settle(page);
   await page.locator('#modes button[data-mode="profile"]').click();
-  const segs = await page.locator('#view-profile .seg-main button').allTextContents();
-  expect(segs).toEqual(['Account', 'Ratings', 'Records', 'About You', 'Shop']);
-  // All five fit without scrolling at 375px.
-  const fits = await page.evaluate(() => { const s = document.querySelector('#view-profile .seg-main'); return s.scrollWidth <= s.clientWidth + 1; });
-  expect(fits).toBe(true);
+  // The Apple pass: signed in, the sections are a grouped list under the header
+  // (the segmented bar stays on the sub-pages and for a signed-out profile).
+  await expect(page.locator('#view-profile .pf-row .pf-tx')).toHaveText(['Ratings', 'Records', 'About You', 'Shop', 'Replay', 'Music Passport']);
+  await expect(page.locator('#view-profile > .seg-main')).toBeHidden();
   await page.locator('#pt-more').click();
   const m = page.locator('#pt-menu');
   await expect(m).toBeVisible();
@@ -165,7 +164,7 @@ test('Profile: Account / Ratings / Records / About You / Shop, and the More menu
   await page.keyboard.press('Escape');
   await expect(m).toBeHidden();
   await page.locator('#pt-more').click();
-  await page.mouse.click(20, 500);
+  await page.locator('#view-profile .prof-head').click({ position: { x: 4, y: 4 } });
   await expect(m).toBeHidden();
   await page.locator('#pt-more').click();
   await page.locator('#pt-menu [data-more="achievements"]').click();
@@ -173,7 +172,7 @@ test('Profile: Account / Ratings / Records / About You / Shop, and the More menu
   // Back is the screen it was opened from: the Profile.
   await page.locator('#view-achievements .back-btn').click();
   await expect(page.locator('#view-profile')).toBeVisible();
-  await page.locator('#view-profile .seg-main [data-seg-go="rewards"]').click();
+  await page.locator('#view-profile .pf-row[data-pf="rewards"]').click();
   await expect(page.locator('#view-rewards')).toBeVisible();
   await expect(page.locator('#view-rewards .back-bar')).toHaveCount(0);
   await expect(page.locator('#view-rewards [data-seg-go="passport"]')).toHaveCount(1);

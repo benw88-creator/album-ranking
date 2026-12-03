@@ -346,7 +346,8 @@
 
     var hero = '<header class="pp-hero"><div class="pp-cover" aria-hidden="true"><span class="pp-crest"><i></i></span><b>PASSPORT</b><small>VINALL · MUSIC</small></div>' +
       '<div class="pp-hero-t"><span class="pp-kick">Music Passport' + (me ? ' · ' + esc(me) : '') + '</span><h1 class="pp-title">Your world<br>in music</h1>' +
-      '<p class="pp-sub">' + n(nC) + ' ' + (nC === 1 ? 'country' : 'countries') + ' on ' + nCt + ' of 6 continents, through ' + n(w.placedArtists) + ' artist' + (w.placedArtists === 1 ? '' : 's') + '.' + (newest && newest.when ? ' Latest stamp: ' + flag(newest.cc) + ' ' + esc(newest.n) + ', ' + month(newest.when) + '.' : '') + '</p></div></header>';
+      '<p class="pp-sub">' + (nC ? n(nC) + ' ' + (nC === 1 ? 'country' : 'countries') + ' on ' + nCt + ' of 6 continents, through ' + n(w.placedArtists) + ' artist' + (w.placedArtists === 1 ? '' : 's') + '.'
+        : 'No stamps yet. Each artist you rate is placed on the map by where they’re from.') + (newest && newest.when ? ' Latest stamp: ' + flag(newest.cc) + ' ' + esc(newest.n) + ', ' + month(newest.when) + '.' : '') + '</p></div></header>';
 
     var map = '<section class="pp-mapcard"><div class="pp-map" id="pp-map">' + mapSvg(_W, w) + '<div class="pp-tip" hidden></div>' +
       '<div class="pp-zoom"><button data-pp="zin" aria-label="Zoom in">+</button><button data-pp="zout" aria-label="Zoom out">−</button><button class="pp-reset" data-pp="reset" aria-label="Show the whole world">World</button></div></div>' +
@@ -357,7 +358,8 @@
     var stats = '<section class="pp-stats">' +
       statTile('Countries', nC, '<i class="pp-ring" style="--p:' + Math.min(100, nC / UN_TOTAL * 100).toFixed(1) + '%"></i>', 'of ' + UN_TOTAL) +
       statTile('Continents', nCt, '<span class="pp-ct-dots">' + P.CONTINENTS.map(function (ct) { return '<i style="--ink:' + INK[ct] + '" class="' + (w.continents[ct] ? 'on' : '') + '" title="' + ct + '"></i>'; }).join('') + '</span>', 'of 6') +
-      statTile('Artists placed', w.placedArtists, '', w.unplaced.length ? w.unplaced.length + ' unplaced' : 'all placed') +
+      // "all placed" while artists are still queued for MusicBrainz was a contradiction.
+      statTile('Artists placed', w.placedArtists, '', w.unplaced.length ? w.unplaced.length + ' unplaced' : Q.length ? Q.length + ' still to look up' : 'all placed') +
       (furthest ? '<button class="pp-stat pp-stat-far" data-cc="' + furthest.cc + '"><small>Furthest find</small><b>' + flag(furthest.cc) + ' ' + esc(furthest.n) + '</b><span>' + P.TIERS[furthest.rarity] + ' · via ' + esc(furthest.artists[0].name) + '</span></button>' : '') + '</section>';
 
     var panel = '<section class="pp-country" id="pp-country" hidden></section>';

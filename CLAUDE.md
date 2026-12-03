@@ -1,5 +1,264 @@
 # VINALL
 
+## The Apple pass (Lab only, 2026-11-20)
+
+Reference: the design canvas "VINALL, Apple-style" (six iPhone screens). The
+record is the colour, the chrome is glass, one typeface, one tint.
+
+- **Tokens** (default theme = `:root`, mirrored by `.sw-th[data-theme="classic"]`
+  in themes2.css): true black, iOS greys (`#1c1c1e`/`#2c2c2e`/…), iOS labels,
+  `--gold #FFB340`, iOS system red/yellow/green as the score scale (also in
+  `albumColor`, `songColor` and the rating track gradient). Fonts are the
+  system stack: SF Pro / SF Mono on iPhone, the self-hosted faces only as the
+  fallback elsewhere. `--font-display` is still defined once (trap).
+- **`assets/ios.css`, loaded last**: capsule buttons, iOS segmented controls,
+  SF captions instead of Plex Mono kickers, 34px large titles, the tab bar as
+  a glass capsule with **Rate as its own glass circle** (absolute, inside
+  `nav.modes`, so the indicator, badges and island minimise still work; the
+  pill hides while Rate is active and the circle fills with the tint), the
+  Arcade's large title instead of the neon marquee, Apple Music's album page
+  (centred sleeve, artist in the tint, tracks as one grouped list), glass For
+  You tray. Colours come from tokens, so bought themes still repaint it.
+- **Second pass: the layouts, not just the colours.** Each screen is rebuilt
+  to the canvas, everything underneath kept working:
+  - **Home** (`homeChrome`/`paintGreeting`/`paintJump` in shell.js): date over
+    a large "Home", Missions + bell (the REAL nodes, moved) + `.hg-me` as glass
+    circles; order Today → Replay card → "Jump back in" (10 latest rated,
+    `#hg-jump`, hidden under 3) → Spotify import. The phone header is hidden
+    on Home, so Home has its own `.brand-mark.hg-mark` beside the title and
+    the splash flies to whichever `.brand-mark` has a box (else the fade).
+  - **For You** (`cardHtml`): title/artist left, like + comments as glass
+    circles beside them (`.fy-mrow`/`.fy-acts`, off the art); the rate tray is
+    a glass card, "Your score" + the number in its header, a thin dotted line
+    slider.
+  - **Album page**: `.d-meta` (YEAR · N SONGS), Preview + ★ Rate grey pills,
+    `#detail-stats` (You / Everyone / Following, `paintAlbumStats`, fed by the
+    Reviews rows), tracks with a score chip that opens the row's slider (one
+    open at a time). Grey sleeves now get a wash too.
+  - **Rate sheet** (`RateSheet.open`): ✕ / Rate / ✓ bar, centred record, big
+    score, a history pill (`scoreMove`), ± steppers, grouped Note / Open album
+    / Save for later. Save labels unchanged ("Still N"). The note is saved.
+  - **Arcade**: RocketRun card, then every game as a list row with a gradient
+    icon tile and a grey Play pill.
+  - **Profile** (`profileChrome` → `placeProfileList`): centred header, stats
+    card, grouped `.pf-nav` (Ratings, Records, About You, Shop, Replay, Music
+    Passport) replacing the segmented bar on your own profile (`.has-pf`); the
+    sub-pages keep their bars.
+  - Kept on purpose, not on the canvas: the Apple Music badge (Apple's terms),
+    For You's second row and People, Today's progress and Auto/Refresh, the
+    favourite-artist strip, the Discs chip and ··· menu. No fake "Share with
+    followers" switch.
+- Look check: `LOOK=<dir> npx playwright test tests/ios-look.spec.mjs
+  --project=webkit` (screenshots; skipped without LOOK). `ios-setup.mjs` is
+  the shared signed-in Apple-build setup for it and `ios-audit.spec.mjs`.
+  On Windows, WebKit has no SF Pro, so screenshots show the fallback face.
+
+## Lab 1.1 pass (Lab only, branches `lab-premium` = `lab-1.1`, 2026-11-19)
+
+Everything stays in Lab; Lab is the iOS build, better. Nothing here is on
+`dev/1.1` or `main`.
+
+- **For You** (the `ForYou` module):
+  - *Best song first*: `bestFirst()` orders an album's tracks by Deezer's
+    `rank` (the web `/api/preview` now passes `rank` and `n`), else by the
+    artist's songs in Apple's popularity order (`Rights.topSongs` in
+    apple.js: answers from cache only, fetches at low priority, never
+    awaited), else track one drops behind the next four.
+  - *Spacing*: never one artist twice running, nor three in any ten
+    (`_lastArtist`, `_recent`, `seenTwice`), while anybody else is queued.
+    Chart artists give their two newest records (`cap: 2` in `landFirst`);
+    only the newest says "Big right now".
+  - *Session learning*: `taste()` moves an artist up (a rating) or down (a
+    low rating, a skip inside 2.5s) the Discovery and Wander queues; a
+    boosted card says "Because you gave X a 9". Session-only, never stored.
+  - *Seen when reached* (`markSeen` in `settle`), not when dealt.
+  - *No pre-filled score*: cards start `.fy-unset` ("Drag to score");
+    letting go of the slider files the rating (glow.js `onRelease`); Enter
+    on a blank card does nothing. A card with no clip moves on by itself
+    (stops after three in a row).
+  - Tests: `scripts/tests/foryou-variety.spec.mjs`.
+- **The membership card is alive** (pro.css "the membership, alive"): it
+  floats, tilts toward a finger and springs back through registered
+  `--rx/--ry/--gx/--gy`; foil, glare and the name follow the tilt; a spectrum
+  hairline circles the edge. Ribbons carry beads of light (`.rb-g`) and draw
+  in on reveal. `#pro-act`'s card and its flight target stay flat (the flight
+  measures the target). Test in `pro.spec.mjs`.
+- **Cover Fire**: song rounds outside build 1/2 matches skip songs filed
+  under a same-named album and fold decoy names (`songFix`). Head-to-heads
+  move over when `blitz_matches.build_v` defaults to 3 (not done: a database
+  change). Names-only choices hide the artist until the reveal.
+- **18 SONG_ROWS** now carry their real album and track (fields only, no rows
+  added, so no seeded schedule moved). Higher or Lower (streams) deals each
+  run 25 of your records (`DECK`), so the board is fair across crate sizes.
+- **Share text** reads `Native.host`; review links `'https://' + Native.host`.
+- Earworm, Tracklist and Cover Fire are open on day one.
+- **iPhone audit**: `scripts/tests/ios-audit.spec.mjs` (WebKit, Apple build,
+  375x667 / 390x844 / 430x932; `SHOTS=<dir>` for screenshots). A native
+  `<select>` must be `appearance: none` (WebKit draws it as a white box).
+
+## Premium pass (Lab, branch `lab-premium`, 2026-11-17)
+
+- **Never style a bare `header`.** The app bar is `.wrap > header`. Bare
+  `header` rules (padding, the safe-area top in the last block, the For You
+  hide, the artist-hero transition) also hit every `<header>` inside a view —
+  the Arcade's `.arc-head` got the app bar's padding plus a second
+  safe-area inset on iPhone (~90px of gap). Same family as the `.pp-hero`
+  and Pro "wrap in a div" notes.
+- **Typed answers, no suggestion lists**, in Daily Drop and RocketRun.
+  Drop: `resolve()` in the Drop module matches against today's closed list
+  (case, accents, punctuation, "the", edition tails, one/two/three typos by
+  length, "Title by Artist", "Artist - Title"); a miss or a tie between two
+  different records spends nothing and says so ("Add the artist").
+  RocketRun: `resolveAnswer(text, facts, prompt)` in the rules file
+  (self-checked): exact (article optional, title+artist, aliases) > typo
+  (5+ letters, numbers agree) > prefix (6+ letters, half the title).
+  Namesakes go to the one the prompt accepts, then MusicBrainz popularity;
+  two different names equally close come back `ambiguous` and the box asks
+  "Did you mean A or B?". The search still runs silently behind the typing
+  (one MusicBrainz request a second), so LAUNCH usually finds it waiting.
+  `rankAnswers` is kept (self-checked) but no longer drives any UI; `warm`
+  is no longer called.
+- **Today's question library was rewritten** (61 questions, one decision
+  each, distinct options that survive the receipt). `node
+  scripts/today.selfcheck.mjs` (in `npm run check`) enforces ids, 3–5
+  options, lengths, banned words (aux, vibe, banger…), no emoji, and that
+  every `OPT_FX` key is a real option. Changed meaning = new id.
+- **The nav island** (`assets/nav.css` "THE ISLAND", scroll logic at the end
+  of `assets/shell.js`): smoked glass with a hairline rim, the active pill
+  carries faint record grooves in the place's hue (`--nav-glow`, written by
+  `positionNavIndicator`), and the bar minimises (labels away, 10px lower,
+  94%) while scrolling down. Never on For You, with the player bar or a
+  sheet up, or with the keyboard; a new place always starts full. Only
+  padding/opacity/scale/translate move, so the pill is never re-measured.
+- Tests: `scripts/tests/premium.spec.mjs`; `rocketrun.spec.mjs` and the Drop
+  test in `features.spec.mjs` now type and submit. Run Chrome specs here with
+  `CHROME_PATH="C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"`.
+
+## VINALL Pro (Lab only, 2026-11-16)
+
+Reference: `VINALL_PRO_MONETISATION_STRATEGY.md` (in the `vinal` checkout,
+untracked). Pro ships in a LATER iOS version; nothing here may reach
+production until the current build is approved and the strategy's Phase 0
+blockers (Vercel Pro, NC MusicBrainz ratings, RevenueCat) are closed.
+
+- **Files.** `assets/pro-core.js` (pure arithmetic, `node scripts/pro.selfcheck.mjs`,
+  in `npm run check`), `assets/pro.js` (`window.Pro`: `view-pro`, paywall
+  `#pro-pay`, Pro looks, `decorateProfile`), `assets/pro.css`,
+  `assets/pro-artists.json` (5.6k artist signatures, Wikidata CC0, built by
+  `node scripts/pro/artists.mjs`; Wikidata keeps many names only as the `mul`
+  label — query both). Tests: `scripts/tests/pro.spec.mjs`.
+- **Licence rules, enforced in code and the spec:** no `<img>` of artwork on
+  any Pro surface or the paywall (records are text, images are drawn CSS);
+  analysis never reads the catalogue `genre` field (Apple metadata) — genre
+  comes from Wikidata families; `Pro.surface()` is the app or the Lab host, so
+  production web renders nothing; 13-17 accounts get no teaser; Pro grants no
+  Discs/spins/picks.
+- **Entitlement.** `20261116120000_pro_foundation.sql` (**applied to Lab
+  only**): `pro_entitlements` (read own, no write policy, guarded), `is_pro()`
+  (NULL → false), `pro_state()`, pinned `profiles.pro_until` and `pro_look`
+  (`pin_pro_profile`: equip only while Pro, taking off always allowed).
+  `supabase/lab/pro-mock.sql` adds `pro_mock_set(on, days)` — Lab only, the
+  paywall's "Start Lab trial" button. Check: `scripts/sql-checks/pro-foundation.sql`.
+- **Taste Type** axes are z-scores against FIXED priors (`ProCore.PRIOR`) —
+  re-centre from real accounts once ~300 have 20+ albums. Signal uses
+  community gaps (8+ records with 3+ raters) else Wikidata reach, and says
+  which. Score history is SETTLED first (rows <30 min apart are one sitting:
+  a slider drag writes a row per step).
+- **Which artist** = genre .45 / era .25 / reach .15 / origin .15 minus half
+  the similarity to the whole set's centroid; artists you rated 3+ records
+  by are excluded. No fan-taste block yet (cold start, the card says so).
+- **Monthly Pressing** is computed live from history (scores as they stood at
+  month end), so past issues are repeatable. Not yet: stored snapshots,
+  the 1st-of-month notification.
+- **Design (redone 2026-11-17, owner's blue/purple direction; the brass
+  stamp is gone).** Deep navy ground (`--px-0..3`) and ONE spectrum
+  (`--px-iri`, blue → violet → orchid → ice) used for exactly four things:
+  the silk ribbon (`ribbon()`, thin lines woven between two curves, ends
+  masked), the PRO chip in the lockup (`lockup()`), the call to action,
+  and the taste shape. Never on body text or as a card fill. The member's
+  object is the membership card (`mcard()`); the taste shape (`print()`)
+  is eight spokes, one per pole, drawn from `tt.axes` only; Taste Type
+  progress is twenty ticks, one per album (`progress()`). Wrap Pro markup
+  in `<div>`, never `<header>` (the global app-bar rule). Benefits are
+  exactly three, said once in `BENEFITS`: Music DNA, Deeper stats, Profile
+  perks. **Pro minigames are not built and must not be advertised** (the
+  spec fails on "minigame" in the pitch) — that includes RocketRun, Bid
+  Wars and the other free games, which stay free.
+- **Purchase → activation.** `buy()`: a light crosses the button, then
+  `purchase()` (the Lab mock; StoreKit/RevenueCat goes there and must
+  resolve `{ok}` only after Apple confirms, `{cancelled}` or `{error}`),
+  then `load(true)`; only `pro_state().pro === true` starts `activate()`.
+  Failed or unconfirmed: a message, nothing charged, no celebration.
+  `activate()` (Web Animations, ~4.7s, Skip/Escape/Continue): dim → a point
+  of light → the silk draws → lockup → line → the card rises, then FLIES
+  into `.pm-top .px-mcard` on the Pro page, which is rendered under the dim
+  (swapped only once the screen is dark). Reduced motion: fades in place.
+  A 9s guard always removes the overlay. Plays once per purchase, never on
+  opening the page; Restore never celebrates. Lab test controls (the "no
+  payment" note, End it) only with `?lab=1`; `Pro._endLab()` for tests.
+  `RECORD=<dir>` in pro.spec.mjs writes 30fps frames of the whole sequence
+  (virtual timers, stepped animations: live recording drops frames).
+- **Where Pro appears:** `view-pro` (free = landing from your own data,
+  member = card + DNA / Stats / Looks tabs + membership), `#pro-pay`,
+  `#pro-act` (the activation), PRO badge and a spectrum ring (`pro-ring`,
+  only with no vinyl look and no Shop frame) on profiles, PRO MEMBER in
+  place of the tagline in the Home brand header (`paintBrand`), `#set-pro`
+  in Settings (a small card: plan, renewal, manage, restore), the Music DNA
+  entry on About You, `#pro-shelf` in the Shop, and
+  two Discover prompts (inside Discover's caps). Members never see an
+  upgrade prompt; 13-17 accounts never see promotion. `Pro.onView(mode)` is
+  called from setMode. Replay's free archetype scene was renamed from
+  "Music DNA" to "Your archetype" so the paid name is not ambiguous.
+- **One Taste Type everywhere:** `typeNow()` (Wikidata set + community
+  scores, cached per crate state); `quickType()` reads the cache. Never
+  compute a type with different inputs on another surface.
+- **Next phases:** (2) Compatibility+, identity card (canvas, no sleeves),
+  Pressing snapshots + local notification; (3) RevenueCat + Edge Function
+  webhook replacing the mock, Restore, deletion warning, Terms/Privacy v2;
+  (4) Rarity Index, fan-taste block, Read My Mind / Six Degrees.
+## 1.1 sprint (`dev/1.1`, from the submitted 1.0 (2) source, 2026-11-17)
+
+Branched from `origin/main` (build 1.0 (2) + the Apple artwork fix), NOT from
+`lab`: Lab carries VINALL Pro (mock entitlements, some uncommitted) and lacks
+the last release fixes. Nothing here is pushed or deployed.
+
+- **For You never re-deals a rated song.** `isRated()` in the ForYou module
+  checks three keys — the old `norm(artist)|norm(title)`, the folded title +
+  first artist (`likedFold`, which now also drops an unbracketed "feat." tail
+  and a leading "The"), and the track id — and rebuilds its set whenever
+  `loadSongs()` returns a new object, so ratings made elsewhere count at once.
+  The old check missed every feature/duet (album pages store the full credit)
+  and every pre-catalogue-move title. `v11.spec` seeds that case.
+- **Rate "+" lens**: the fill is a `::before` (opacity + scale), the plus turns
+  on `rotate`, the pill under Rate changes only `box-shadow`. A background swap
+  cannot interpolate and the phone rule had replaced the lens's transition list.
+- **Home**: with the favourite-artist strip showing, `header` drops its own
+  status-bar padding (`artist.css`); it was ~59pt of nothing on a notched phone.
+- **Apple footer credit** gets its own centred line (`apple.js`).
+- **RocketRun**: v2 prompts from `ANCHOR` (day 2512); earlier days keep v1 and
+  are frozen in `rr_days` anyway. 25 templates, tiers easy→hard, chained days
+  (no template two days running, one concept per day, no family twice in a
+  row), self-checked over ten years; `rocketrun.answerable.mjs` passes against
+  live MusicBrainz. Flight is 2.4–3.1s ease-out (was 8.6–14.6s smoothstep).
+  "Early estimate" is gone: under 30 other players the reveal says nothing.
+  Ligatures off in the pixel font ("first" drew as "Arst"). The answer list
+  narrows locally while MusicBrainz answers.
+- **Responsiveness**: Community keeps a feed under 5 min and refreshes behind
+  it; own profile persists (`crate_prof_cache_v1`) and re-reads after 30s, a
+  follow no longer wipes it; lore and Your listening paint before re-reading;
+  Home's artist strip reuses the profile copy; the games' Popular chart is a
+  3-day device cache warmed on Arcade entry; badge counts are debounced off
+  the tab switch; Rate tab skips identical rebuilds.
+- **Referrals**: invite/share links are built on www (the apex never opened the
+  app: it 308s and iOS ignores redirects for universal links), the AASA claims
+  `?ref`, `?album`, `?u`, `?groove` (takes effect for installed builds once
+  www is deployed), and Reach takes a code by hand in an account's first 14
+  days — `referral_claim` already validates it. Deferred deep linking through
+  an App Store install is not possible without a third party; not attempted.
+- `20261117120000_challenge_respects_blocks.sql` (**NOT APPLIED**): a Bid War or
+  Cover Fire challenge cannot reach somebody who blocked you. Checked on Lab in
+  a rolled-back transaction: `scripts/sql-checks/challenge-blocks.sql`.
+
 ## The Apple build — `Rights.ON` (Lab, 2026-11-13)
 
 App Review rejected 1.0 (5.2.3, 5.2.1, 2.5.4). Status and the open items are in

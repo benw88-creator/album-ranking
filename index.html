@@ -37,17 +37,20 @@
 
 /* ---- TOKENS ---- */
 :root {
-  --bg:           #0a0908;
-  --surface:      #131210;
-  --surface-2:    #1c1a18;
-  --surface-3:    #252320;
-  --surface-4:    #2e2b28;
-  --text:         #f0ede8;
-  --text-dim:     #8a8680;
-  --text-faint:   #504d4a;
-  --border:       rgba(255,245,235,0.06);
-  --border-strong:rgba(255,245,235,0.13);
-  --gold:         #F5C842;
+  /* The Apple pass (Lab, 2026-11-20): true black and iOS's own dark greys
+     and labels, so the record's colour is the colour on screen. Mirrored by
+     .sw-th[data-theme="classic"] in assets/themes2.css. */
+  --bg:           #000000;
+  --surface:      #1c1c1e;
+  --surface-2:    #2c2c2e;
+  --surface-3:    #3a3a3c;
+  --surface-4:    #48484a;
+  --text:         #ffffff;
+  --text-dim:     #98989f;
+  --text-faint:   #636366;
+  --border:       rgba(255,255,255,0.07);
+  --border-strong:rgba(255,255,255,0.14);
+  --gold:         #FFB340;
   --gold-glow:    color-mix(in srgb, var(--gold) 18%, transparent);
   --gold-dim:     color-mix(in srgb, var(--gold) 10%, transparent);
   /* Secondary accent. Every theme sets its own; used wherever a single
@@ -57,9 +60,9 @@
      colour movement instead of one hue on grey. */
   --accent-2:     #ff7a4d;
   --accent-2-dim: color-mix(in srgb, var(--accent-2) 12%, transparent);
-  --red:          #e24b4a;
-  --yellow:       #efb927;
-  --green:        #4fb477;
+  --red:          #ff453a;
+  --yellow:       #ffd60a;
+  --green:        #30d158;
 
   /* ---- the hue set ----------------------------------------------------
      The app had exactly two accents — gold and one warm secondary — on a
@@ -123,9 +126,11 @@
      whatever page it happens to be on. */
   --section:      var(--gold);
   --section-dim:  var(--gold-dim);
-  --font-display: 'Instrument Sans', sans-serif;
-  --font-body:    'IBM Plex Sans', sans-serif;
-  --font-mono:    'IBM Plex Mono', ui-monospace, Consolas, monospace;
+  /* SF Pro and SF Mono on Apple devices (the app is iPhone-first); the
+     self-hosted faces are only the fallback elsewhere. */
+  --font-display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Instrument Sans', system-ui, sans-serif;
+  --font-body:    -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'IBM Plex Sans', system-ui, sans-serif;
+  --font-mono:    ui-monospace, 'SF Mono', SFMono-Regular, 'IBM Plex Mono', Menlo, Consolas, monospace;
   --radius:       18px;
   --radius-sm:    10px;
   --radius-xs:    7px;
@@ -563,7 +568,7 @@ body[data-section="profile"]      { --section: var(--c-pink);    --section-dim: 
    make that swap read as a considered fade across the whole page instead
    of a jarring snap. Scoped to container-level surfaces, not everything,
    so it doesn't fight the existing hover/press transitions on cards etc. */
-header, nav.modes, .stats, .stat, .modal-panel, .gate, .game-card, .shop-item,
+.wrap > header, nav.modes, .stats, .stat, .modal-panel, .gate, .game-card, .shop-item,
 .search-field, select.ctrl-select, .seg {
   transition: background-color 0.5s ease, border-color 0.5s ease, color 0.4s ease;
 }
@@ -596,7 +601,10 @@ a { color: inherit; text-decoration: none; }
    nothing the title does not, and they said it on every screen), and what is
    left is a name and the controls. The full brand comes back at 700px, where
    there is room for it to be the flourish it was meant to be. */
-header {
+/* `.wrap > header`, never a bare `header`: the bare selector also styled
+   every <header> inside a view (Arcade, Choice, reviews) as an app bar, and
+   on iPhone gave each one a second safe-area inset under the .wrap's own. */
+.wrap > header {
   padding: var(--s3) 0 var(--s2);
   display: flex;
   align-items: center;
@@ -647,7 +655,7 @@ header {
 }
 
 @media (min-width: 700px) {
-  header { padding: var(--s6) 0 var(--s5); gap: var(--s4); flex-wrap: wrap; }
+  .wrap > header { padding: var(--s6) 0 var(--s5); gap: var(--s4); flex-wrap: wrap; }
   .head-actions { gap: 10px; }
 }
 
@@ -1395,7 +1403,10 @@ html[data-motion="none"] .view.enter { animation: none; }
 @keyframes dropClueIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .drop-clue.fresh { animation: none; } }
 
-.drop-search { position: relative; margin-bottom: 16px; }
+.drop-search { position: relative; margin-bottom: 16px; display: flex; gap: 8px; }
+.drop-search .g-input { flex: 1 1 auto; min-width: 0; margin: 0; }
+.drop-go { flex: 0 0 auto; min-height: 44px; padding: 0 18px; border-radius: 12px; }
+.drop-go:disabled { opacity: .45; }
 /* A repeat guess is refused rather than spent — say so on the input
    itself, where the player is already looking. */
 @keyframes dropBump {
@@ -1404,8 +1415,6 @@ html[data-motion="none"] .view.enter { animation: none; }
   75% { transform: translateX(5px); }
 }
 .drop-bump { animation: dropBump 0.32s var(--ease); }
-#drop-sugg .g-sugg-item.used { opacity: 0.45; }
-#drop-sugg .g-sugg-empty { padding: 14px; font-size: 13px; color: var(--text-dim); }
 
 .drop-rows { display: flex; flex-direction: column; gap: 8px; }
 .drop-row {
@@ -2433,12 +2442,12 @@ button.idx.loading { opacity: 0.6; }
 }
 .song-slider::-webkit-slider-runnable-track {
   height: 7px; border-radius: 999px;
-  background: linear-gradient(90deg, #e24b4a 0%, #e08a3c 28%, #efb927 50%, #a8c24a 72%, #4fb477 100%);
+  background: linear-gradient(90deg, #ff453a 0%, #ff9f0a 28%, #ffd60a 50%, #9bd443 72%, #30d158 100%);
   box-shadow: inset 0 0 0 1px rgba(255,255,255,.1);
 }
 .song-slider::-moz-range-track {
   height: 7px; border-radius: 999px;
-  background: linear-gradient(90deg, #e24b4a 0%, #e08a3c 28%, #efb927 50%, #a8c24a 72%, #4fb477 100%);
+  background: linear-gradient(90deg, #ff453a 0%, #ff9f0a 28%, #ffd60a 50%, #9bd443 72%, #30d158 100%);
   box-shadow: inset 0 0 0 1px rgba(255,255,255,.1);
 }
 .song-slider::-webkit-slider-thumb {
@@ -2734,6 +2743,12 @@ select.ctrl-select {
   padding: 9px 14px; border-radius: var(--radius-sm); cursor: pointer;
 }
 select.ctrl-select:focus { outline: none; border-color: var(--gold); }
+/* WebKit draws a native select as a white system box and ignores the
+   background above, which is how the Albums and Songs sort controls looked
+   on iPhone. Drawn by us instead, with our own chevron. */
+select.ctrl-select { -webkit-appearance: none; appearance: none; color-scheme: dark; padding-right: 32px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23a8a3b8' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 11px center; background-size: 11px 8px; }
 .seg {
   display: inline-flex;
   background: var(--surface);
@@ -3569,6 +3584,23 @@ input[type="checkbox"]:checked::after {
 }
 input[type="checkbox"]:focus-visible { outline: 2px solid var(--section, var(--text)); outline-offset: 2px; }
 html[data-motion="none"] input[type="checkbox"] { transition: none; }
+/* A setting that is on or off is a SWITCH (Settings rows). The tick box
+   stays for choosing items in a list. Sits after the global rule so it wins. */
+.set-row > input[type="checkbox"] {
+  width: 51px; height: 31px; border-radius: 999px; border: 0; vertical-align: middle;
+  background: var(--surface-3); box-shadow: inset 0 0 0 1px var(--border-strong);
+  transition: background-color .22s ease, box-shadow .22s ease;
+}
+.set-row > input[type="checkbox"]::after {
+  content: ''; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px;
+  border: 0; border-radius: 50%; transform: none; background: #fff;
+  box-shadow: 0 2px 6px rgba(0,0,0,.35); transition: translate .26s cubic-bezier(.3, 1.3, .5, 1);
+}
+.set-row > input[type="checkbox"]:checked { background: var(--green); box-shadow: none; }
+.set-row > input[type="checkbox"]:checked::after { left: 2px; top: 2px; width: 27px; height: 27px; border: 0; transform: none; translate: 20px 0; }
+.set-row > input[type="checkbox"]:disabled { opacity: .45; cursor: default; }
+html[data-motion="none"] .set-row > input[type="checkbox"]::after { transition: none; }
+@media (max-width: 520px) { .set-row:has(> input[type="checkbox"]) { flex-direction: row; align-items: center; } }
 .comp-toggle { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--text-dim); cursor: pointer; user-select: none; }
 .comp-missing { font-size: 13px; color: var(--text-dim); margin-top: 10px; }
 .comp-missing b { color: var(--text); font-weight: 600; }
@@ -7395,7 +7427,13 @@ button.rw-day {
    thin line around them: the HUD is one row, the clock is 4px, and the prompt
    is one sentence. A quiz that needs reading is not a fast game. */
 .blitz-modal .modal-panel { max-width: 560px; }
-.bl-lobby-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.bl-lobby-top { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 10px; }
+/* One primary across the top, the two others an equal pair under it: in a
+   wrapping flex row they were three heights and "Challenge a mate" fell onto
+   a line of its own at 375px. */
+.bl-lobby-top #blitz-daily { grid-column: 1 / -1; }
+.bl-lobby-top #blitz-solo, .bl-lobby-top #blitz-challenge { min-height: 44px; width: 100%; }
+.bl-lobby-top .bl-best { grid-column: 1 / -1; justify-self: end; }
 /* Today's Blitz is one go, so the button spends itself. Without this it
    stays a full-strength primary button that silently does nothing when
    pressed — the same failure as a tile that keeps glowing after a tap. */
@@ -7509,6 +7547,9 @@ button.rw-day {
 .bl-grid.hide-names .bl-pick:not(.no-art) .bl-pick-ar {
   display: none;
 }
+/* Names-only choices (the Apple build, or a sleeve that failed): the artist is
+   the answer to "Which one is by X?", so it waits for the reveal too. */
+.bl-grid.hide-names .bl-pick.no-art .bl-pick-ar { visibility: hidden; }
 .bl-pick.no-art img { visibility: hidden; height: 0; aspect-ratio: auto; }
 .bl-pick.no-art { min-height: 96px; display: flex; flex-direction: column; justify-content: center; }
 
@@ -8574,7 +8615,7 @@ body.is-sorting, body.is-sorting * {
    below the record. fitFeed() measures the feed's own top and bottom at
    runtime (see the JS), so hiding these is enough on its own — the feed
    grows to fill exactly what they gave back, nothing hardcoded here. */
-body[data-section="foryou"] header,
+body[data-section="foryou"] .wrap > header,
 body[data-section="foryou"] .search-block,
 body[data-section="foryou"] .site-foot {
   display: none;
@@ -9359,6 +9400,13 @@ html[data-motion="none"] .dm-toggle.ready .dm-ico-core { animation: none; }
    Its own block rather than reusing the Shop's rows: a code is a thing to be
    READ OFF A SCREEN and typed into another phone, so it gets monospace,
    letter-spacing and size, and none of those belong on a shop row. */
+.reach-claim { margin: 0 0 var(--s4); padding: var(--s3) var(--s4); border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+.reach-claim label { display: block; font-size: 14px; color: var(--text-dim); margin-bottom: var(--s2); }
+.reach-claim-row { display: flex; gap: var(--s2); }
+.reach-claim-row input { flex: 1; min-width: 0; font: 600 16px/1.2 var(--font-mono, monospace); letter-spacing: .12em; text-transform: uppercase;
+  padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border-strong, var(--border)); background: var(--surface-2); color: var(--text); }
+.reach-claim-msg { min-height: 1.3em; margin: var(--s2) 0 0; font-size: 13px; color: var(--text-dim); }
+.reach-claim-msg:empty { display: none; }
 .reach-code-box {
   border: 1px solid var(--border-strong); border-radius: 14px;
   background: var(--surface-2); padding: var(--s4); text-align: center;
@@ -9542,7 +9590,7 @@ input, textarea, select, [contenteditable="true"],
      page is not tucked right against it. */
   body { padding-bottom: calc(var(--nav-h) + var(--s2) + var(--s6) + env(safe-area-inset-bottom, 0px)); }
   @media (min-width: 700px) { body { padding-bottom: env(safe-area-inset-bottom); } }
-  header { padding-top: max(32px, calc(env(safe-area-inset-top) + 12px)); }
+  .wrap > header { padding-top: max(32px, calc(env(safe-area-inset-top) + 12px)); }
   .activity { padding-top: env(safe-area-inset-top); }
   .splash-content { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
   .modal-panel { margin-bottom: env(safe-area-inset-bottom); }
@@ -9554,27 +9602,31 @@ input, textarea, select, [contenteditable="true"],
 <link rel="stylesheet" href="/assets/games.css?v=8">
 <link rel="stylesheet" href="/assets/store.css?v=4">
 <link rel="stylesheet" href="/assets/glow.css?v=7">
-<link rel="stylesheet" href="/assets/themes2.css?v=2">
+<link rel="stylesheet" href="/assets/themes2.css?v=3">
 <link rel="stylesheet" href="/assets/play.css?v=2">
 <link rel="stylesheet" href="/assets/cards.css?v=1">
-<link rel="stylesheet" href="/assets/foryou.css?v=3">
+<link rel="stylesheet" href="/assets/foryou.css?v=4">
 <link rel="stylesheet" href="/assets/comments.css?v=2">
-<link rel="stylesheet" href="/assets/boards.css?v=2">
+<link rel="stylesheet" href="/assets/boards.css?v=3">
 <link rel="stylesheet" href="/assets/ladder.css?v=3">
 <link rel="stylesheet" href="/assets/profile2.css?v=3">
 <link rel="stylesheet" href="/assets/today.css?v=2">
 <link rel="stylesheet" href="/assets/home2.css?v=1">
 <link rel="stylesheet" href="/assets/charades.css?v=3">
 <link rel="stylesheet" href="/assets/passport.css?v=1">
-<link rel="stylesheet" href="/assets/artist.css?v=4">
+<link rel="stylesheet" href="/assets/artist.css?v=6">
 <link rel="stylesheet" href="/assets/discover.css?v=5">
 <link rel="stylesheet" href="/assets/liked.css?v=1">
 <link rel="stylesheet" href="/assets/crate.css?v=2">
 <link rel="stylesheet" href="/assets/polish.css?v=2">
 <link rel="stylesheet" href="/assets/albumpage.css?v=2">
 <link rel="stylesheet" href="/assets/shell.css?v=2">
-<link rel="stylesheet" href="/assets/nav.css?v=1">
-<link rel="stylesheet" href="/assets/rocketrun-host.css?v=3">
+<link rel="stylesheet" href="/assets/nav.css?v=3">
+<link rel="stylesheet" href="/assets/rocketrun-host.css?v=4">
+<link rel="stylesheet" href="/assets/pro.css?v=7">
+<link rel="stylesheet" href="/assets/ios.css?v=17">
+<link rel="stylesheet" href="/assets/listened.css?v=1">
+<link rel="stylesheet" href="/assets/customsong.css?v=1">
 <!-- Vendored, not fetched. This tag is synchronous and sits in <head>, so a
      remote copy blocks the FIRST PAINT on a round trip to somebody else's
      CDN: measured as several seconds of black screen on a cold launch of
@@ -9779,7 +9831,14 @@ if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.is
     hand: on ? 'Share' : 'Copy',
     /* What a link handed to another person has to say. On the web this is
        what the code already built by hand. */
-    site: on ? 'https://vinall.xyz/' : (location.origin + location.pathname),
+    /* www in the app (1.1), not the apex: the apex 308s to www and iOS never
+       follows a redirect for a universal link, so a link the app handed out
+       could only ever open the website. www is the associated domain. */
+    site: on ? 'https://www.vinall.xyz/' : (location.origin + location.pathname),
+    /* The bare host printed under every game's share text. Written here and
+       nowhere else, so moving code between Lab and production cannot ship a
+       share line that names the other site. */
+    host: on ? 'www.vinall.xyz' : location.host,
     /* Resolves true only when the sheet actually handed the text somewhere.
        The plugin REJECTS when somebody backs out, which is the only way to
        tell that from a share — and a button saying Shared over a cancelled
@@ -9819,7 +9878,7 @@ if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.is
 })();
 </script>
 
-<script src="/assets/apple.js?v=8"></script>
+<script src="/assets/apple.js?v=10"></script>
 
 <!-- ================================================================
      MINIMUM APP VERSION — the only lever over builds already installed.
@@ -10218,6 +10277,7 @@ window.ICONS = {
   sparkle: '<svg class="ui-icon" viewBox="0 0 16 16" fill="currentColor" stroke="none" aria-hidden="true"><path d="M8 1.4c.3 2.4 1 3.9 3.4 4.6-2.4.7-3.1 2.2-3.4 4.6-.3-2.4-1-3.9-3.4-4.6C7 5.3 7.7 3.8 8 1.4Z"/><path d="M12.6 9.6c.2 1.3.6 2 1.9 2.4-1.3.4-1.7 1.1-1.9 2.4-.2-1.3-.6-2-1.9-2.4 1.3-.4 1.7-1.1 1.9-2.4Z"/></svg>',
   lock: '<svg class="ui-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><rect x="3.4" y="7.2" width="9.2" height="7" rx="1.4"/><path d="M5.4 7.2V5a2.6 2.6 0 0 1 5.2 0v2.2"/></svg>',
   key: '<svg class="ui-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><circle cx="5" cy="8" r="3"/><path d="M7.6 8h6.4M11.4 8v2.4M13 8v1.6"/></svg>',
+  gear: '<svg class="ui-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="2.1"/><path d="M8 1.9v1.6M8 12.5v1.6M3.7 3.7l1.1 1.1M11.2 11.2l1.1 1.1M1.9 8h1.6M12.5 8h1.6M3.7 12.3l1.1-1.1M11.2 4.8l1.1-1.1"/></svg>',
   edit: '<svg class="ui-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" aria-hidden="true"><path d="M10.6 2.4 13.6 5.4 5.6 13.4 2 14l.6-3.6Z"/><path d="M9.2 3.8 12.2 6.8"/></svg>',
   groove: '<svg class="ui-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><circle cx="8" cy="8" r="6.3"/><circle cx="8" cy="8" r="4"/><circle cx="8" cy="8" r="1.6" fill="currentColor" stroke="none"/></svg>',
   mic: '<svg class="ui-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><rect x="5.8" y="1.6" width="4.4" height="7.4" rx="2.2"/><path d="M3.6 7.6a4.4 4.4 0 0 0 8.8 0M8 12v2.4M6 14.4h4"/></svg>',
@@ -10545,7 +10605,7 @@ window.discAmt = function (n) {
   <section id="view-foryou" class="view" style="display:none; position:relative;">
     <div class="fy-tabs">
       <div class="fy-seg" id="fy-seg">
-        <button data-feed="you" class="active">For You</button>
+        <button data-feed="you" class="active">Your mix</button>
         <button data-feed="pushed">Suggestions</button>
       </div>
       <button class="fy-refresh-btn" id="fy-refresh" type="button" aria-label="Refresh">
@@ -10790,6 +10850,7 @@ window.discAmt = function (n) {
       <h3 class="arc-label"><span>Party</span></h3>
       <div class="game-card" id="charades-card">
         <div class="cz-art" aria-hidden="true"><span class="cz-art-name">Queen</span><i class="cz-art-ring"></i><b>60</b><span class="cz-art-team"><i></i><i></i><i></i><i></i></span></div>
+        <div class="gc-emoji" data-icon="people"></div>
         <span class="cz-kicker">Pass the phone &middot; 4+ players</span>
         <h3><span>Artist</span> Charades</h3>
         <p>No words. No humming.</p>
@@ -10989,6 +11050,7 @@ window.discAmt = function (n) {
     <div id="lore-list"></div>
     <div id="listening-import"></div>
     <div id="admin-stats"></div>
+    <div id="prof-account"></div>
   </section>
 
   <!-- ============================ PEOPLE ============================ -->
@@ -11021,6 +11083,8 @@ window.discAmt = function (n) {
   <!-- MUSIC PASSPORT — assets/passport.js. Every artist you rate or play pins
        a country, placed by MusicBrainz; never guessed. -->
   <section id="view-passport" class="view" style="display:none;"><div id="pp-body" class="pp"></div></section>
+  <!-- VINALL PRO (Lab) — assets/pro.js. App and Lab only; never drawn on the website. -->
+  <section id="view-pro" class="view" style="display:none;"><div id="pro-body" class="pro"></div></section>
 
   <section id="view-replay" class="view" style="display:none;">
     <div id="rp-home" class="rp-home"></div>
@@ -11034,14 +11098,16 @@ window.discAmt = function (n) {
 
   <!-- ============================ ALBUM DETAIL ============================ -->
   <section id="view-album-detail" class="view">
-    <button class="back-link" id="detail-back">&#8592; Back</button>
+    <button class="back-link" id="detail-back" aria-label="Back">&#8592; Back</button>
     <div class="detail-top">
       <img class="detail-cover" id="detail-cover" alt="">
       <div class="detail-info">
         <h2 id="detail-name"></h2>
         <div class="d-artist" id="detail-artist"></div>
+        <div class="d-meta" id="detail-meta"></div>
         <div id="detail-current-score" class="detail-album-score" style="display:none;"></div>
         <div class="detail-actions">
+          <button class="btn-mini" id="detail-preview" type="button" disabled><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M7 4.8v14.4c0 .8.9 1.3 1.6.8l11-7.2c.6-.4.6-1.2 0-1.6l-11-7.2C7.9 3.5 7 4 7 4.8z" fill="currentColor"/></svg>Preview</button>
           <button class="btn-primary" id="rate-album-btn">&#9733; Rate Album</button>
           <button class="btn-mini" id="suggest-album-btn"><span data-icon="share"></span> Recommend</button>
           <!-- Required, not decorative: metadata and cover art must link back
@@ -11049,6 +11115,7 @@ window.discAmt = function (n) {
                strings their guidelines permit here. -->
           <a class="sp-link" id="detail-spotify" target="_blank" rel="noopener" href="https://www.deezer.com"><img src="/assets/deezer-mark.png" alt="" width="16" height="16">Open in Deezer</a>
         </div>
+        <div class="ap-stats" id="detail-stats" hidden></div>
         <div id="detail-note"></div>
       </div>
     </div>
@@ -11083,7 +11150,6 @@ window.discAmt = function (n) {
          stale, it is what Policy II calls misleading use. The Spotify mark
          survives only on the two controls that link TO Spotify, which is
          what a mark is for. -->
-    <span>&middot;</span>
     <a class="foot-note dz-credit" href="https://www.deezer.com" target="_blank" rel="noopener">
       Powered by <img class="dz-wordmark" src="/assets/deezer-logo.png" alt="Deezer" width="72" height="20"></a>
   </footer>
@@ -11113,7 +11179,7 @@ window.discAmt = function (n) {
         <button data-gmode="popular" style="flex:1;">Popular</button>
       </div>
       <div id="g-mode-artist">
-        <label class="g-label" for="g-artist-input">Pick an artist to be tested on</label>
+        <label class="g-label" for="g-artist-input">Whose records?</label>
         <div class="g-field">
           <input id="g-artist-input" class="g-input" type="text" placeholder="Type an artist&hellip;" autocomplete="off">
           <div class="g-spinner" id="g-artist-spinner"></div>
@@ -11188,16 +11254,15 @@ window.discAmt = function (n) {
       <span><b class="lg-hit"></b>exact</span>
       <span><b class="lg-near"></b>close</span>
       <span><b class="lg-miss"></b>no</span>
-      <span>&uarr; answer is higher</span>
-      <span>&darr; answer is lower</span>
+      <span>&uarr;&thinsp;higher</span>
+      <span>&darr;&thinsp;lower</span>
     </div>
 
-    <div class="drop-search" id="drop-search">
-      <input id="drop-input" class="g-input" type="text" placeholder="Guess an album&hellip;"
-             autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
-             role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="drop-sugg">
-      <div class="g-sugg" id="drop-sugg" role="listbox"></div>
-    </div>
+    <form class="drop-search" id="drop-search" autocomplete="off">
+      <input id="drop-input" class="g-input" type="text" placeholder="Guess an album&hellip;" enterkeyhint="go"
+             autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Your guess">
+      <button class="btn-primary drop-go" id="drop-go" type="submit" disabled>Guess</button>
+    </form>
 
     <div class="drop-rows" id="drop-rows"></div>
     <div id="drop-result"></div>
@@ -11531,7 +11596,7 @@ window.discAmt = function (n) {
 <div class="modal" id="settings-modal">
   <div class="modal-panel" style="max-width:520px;">
     <button class="modal-close" id="settings-close" aria-label="Close">&times;</button>
-    <div class="modal-head"><span class="mh-emoji" data-icon="edit"></span>
+    <div class="modal-head"><span class="mh-emoji" data-icon="gear"></span>
       <div><h2>Settings</h2></div></div>
 
     <div class="set-group">
@@ -12479,7 +12544,12 @@ async function openAlbum(meta, fromHistory) {
   coverEl.crossOrigin = 'anonymous';
   coverEl.src = meta.art || '';
   document.getElementById('detail-name').textContent = meta.name;
-  document.getElementById('detail-artist').textContent = meta.artist + (meta.year ? ' · ' + meta.year : '');
+  /* The Apple pass: the artist on its own line (in the sleeve's colour) and
+     the facts under it in grey, as Apple Music sets an album. */
+  document.getElementById('detail-artist').textContent = meta.artist || '';
+  paintAlbumMeta(meta.genre || '', meta.year, null);
+  _apRoom = null;
+  var pvBtn = document.getElementById('detail-preview'); if (pvBtn) pvBtn.disabled = true;
   document.getElementById('detail-tracks').innerHTML = '<div class="sugg-empty ld-line">Loading tracks…</div>';
   applyAlbumTint(null); // reset while new art loads
   if (meta.art) {
@@ -12516,8 +12586,13 @@ async function openAlbum(meta, fromHistory) {
   if (existing && existing.genre) currentAlbum.genre = existing.genre;
   if (existing && existing.note) currentAlbum.note = existing.note;
   if (existing) updateDetailScore(existing.score);
-  else { const el = document.getElementById('detail-current-score'); if (el) el.style.display = 'none'; }
+  else {
+    const el = document.getElementById('detail-current-score'); if (el) el.style.display = 'none';
+    const rb = document.getElementById('rate-album-btn'); if (rb) rb.innerHTML = '&#9733; Rate';
+    paintAlbumStats();
+  }
   showDetailNote(existing ? existing.note : '');
+  if (window.Listened) try { Listened.paintButton(); } catch (e) {}
   if (window.Reviews) try { Reviews.open(currentAlbum); } catch (e) {}
   // Certification. Fires and forgets: it is a panel under the tracks and a
   // slow round trip for it must never hold up the page above it.
@@ -12540,6 +12615,8 @@ async function openAlbum(meta, fromHistory) {
     const tracks = (data.tracks && data.tracks.items) || [];
     if (data.genres && data.genres.length) currentAlbum.genre = data.genres[0];
     renderTracks(tracks, meta);
+    paintAlbumMeta(currentAlbum.genre, currentAlbum.year || (data.release_date ? String(data.release_date).slice(0, 4) : ''), tracks.length);
+    if (pvBtn) pvBtn.disabled = !tracks.length;
     if (isSingle(data, tracks)) { paintSingle(tracks, meta); return; }
     compUnratedOnly = true;      // every album page opens showing what is left
     primeCompletion(currentAlbum);
@@ -12623,7 +12700,11 @@ function renderTracks(tracks, meta) {
         // row costs three empty spans and nothing else.
         '<span class="eq" aria-hidden="true"><i></i><i></i><i></i></span></button>' +
       '<div class="song-meta"><div class="song-name">' + esc(t.name) + '</div>' +
-      '<div class="song-sub">' + esc((t.artists || []).map(function (a) { return a.name; }).join(', ')) + '</div></div>' +
+      (function () { var who = (t.artists || []).map(function (a) { return a.name; }).join(', ');
+        // Shown only when it differs from the album's artist: a feature, a split.
+        return '<div class="song-sub' + (meta && who === meta.artist ? ' same' : '') + '">' + esc(who) + '</div>'; })() + '</div>' +
+      // The score as a chip (the Apple pass); tapping it opens the slider below.
+      '<button type="button" class="song-chip' + (val ? '' : ' none') + '" data-chip="' + i + '" style="--c:' + songColor(val) + '" aria-expanded="false" aria-label="' + (val ? 'Your score ' + val + ', change it' : 'Rate ' + esc(t.name)) + '">' + (val || 'Rate') + '</button>' +
       '<div class="song-rate">' +
         '<input type="range" class="song-slider" min="0" max="10" step="1" value="' + val + '" data-track="' + t.id + '">' +
         '<div class="song-score">' + val + '</div>' +
@@ -12643,8 +12724,19 @@ function renderTracks(tracks, meta) {
       const row = sl.closest('.song-row');
       row.style.setProperty('--score', songColor(v));
       row.querySelector('.song-score').textContent = v;
+      const chip = row.querySelector('.song-chip');
+      if (chip) { chip.textContent = v || 'Rate'; chip.classList.toggle('none', !v); chip.style.setProperty('--c', songColor(v)); }
       const t = tracks.find(function (x) { return x.id === sl.dataset.track; });
       saveSong(t, v, meta);
+    });
+  });
+  host.querySelectorAll('.song-chip').forEach(function (b) {
+    b.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      const row = b.closest('.song-row'), open = !row.classList.contains('open');
+      host.querySelectorAll('.song-row.open').forEach(function (r) { if (r !== row) { r.classList.remove('open'); var c = r.querySelector('.song-chip'); if (c) c.setAttribute('aria-expanded', 'false'); } });
+      row.classList.toggle('open', open); b.setAttribute('aria-expanded', String(open));
+      if (window.buzz) buzz('tap');
     });
   });
   host.querySelectorAll('.song-like').forEach(function (b) {
@@ -12665,7 +12757,45 @@ const rateView = document.getElementById('rate-view');
 const rateSlider = document.getElementById('rate-slider');
 const rateScoreEl = document.getElementById('rate-score');
 
+/* The grey line under the artist: genre, year, song count (Apple Music's). */
+function paintAlbumMeta(genre, year, n) {
+  const el = document.getElementById('detail-meta'); if (!el) return;
+  el.textContent = [genre, year, n ? n + (n === 1 ? ' song' : ' songs') : ''].filter(Boolean).join(' · ');
+}
+/* You / Everyone / Following, under the two buttons. "Everyone" and
+   "Following" come from the Reviews module's rows (crate_feed), handed over
+   each time it paints, so the strip costs no request of its own. */
+var _apRoom = null;
+function paintAlbumStats(room) {
+  if (room !== undefined) _apRoom = room;
+  const host = document.getElementById('detail-stats');
+  if (!host || !currentAlbum) return;
+  if (_apRoom && _apRoom.albumId && _apRoom.albumId !== currentAlbum.id) _apRoom = null;
+  const mine = findAlbumRec(loadAlbums(), currentAlbum);
+  const avg = function (rs) { return Math.round(rs.reduce(function (a, r) { return a + r.score; }, 0) / rs.length); };
+  const cols = [];
+  if (mine && mine.score != null) {
+    const mv = scoreMove(mine);
+    cols.push({ n: mine.score, k: 'You' + (mv && mv.delta ? ' · ' + (mv.delta > 0 ? '↑' : '↓') + Math.abs(mv.delta) : '') });
+  }
+  const rows = (_apRoom && _apRoom.rows) || [];
+  if (rows.length) cols.push({ n: avg(rows), k: 'Everyone · ' + rows.length });
+  const f = _apRoom && _apRoom.following;
+  if (f && f.length) {
+    const fr = rows.filter(function (r) { return f.indexOf(r.user_id) >= 0; });
+    if (fr.length) cols.push({ n: avg(fr), k: 'Following · ' + fr.length });
+  }
+  host.hidden = !cols.length;
+  host.innerHTML = cols.map(function (c) {
+    return '<div class="ap-stat"><b style="color:' + albumColor(c.n) + '">' + c.n + '</b><span>' + esc(c.k) + '</span></div>';
+  }).join('');
+}
+window.paintAlbumStats = paintAlbumStats;
 function updateDetailScore(v) {
+  if (window.Listened) try { Listened.paintButton(); } catch (e) {}
+  const rb = document.getElementById('rate-album-btn');
+  if (rb) rb.innerHTML = '&#9733; Rated ' + v;
+  paintAlbumStats();
   const el = document.getElementById('detail-current-score');
   if (!el) return;
   el.style.display = 'block';
@@ -12770,6 +12900,11 @@ document.getElementById('detail-back').addEventListener('click', function () {
   var root = window.navTabFor ? window.navTabFor('album-detail') : lastListMode;
   if (window.navBack) navBack(root); else setMode(root, true);
 });
+/* Preview: the first track with a clip, through the same player as the rows. */
+document.getElementById('detail-preview').addEventListener('click', function () {
+  var b = document.querySelector('#detail-tracks .idx:not(.nopv)');
+  if (b) b.click();
+});
 
 /* ================================================================
    4. STORAGE
@@ -12826,7 +12961,7 @@ function findSongRec(songs, track, albumMeta) {
   if (track.id && songs[track.id]) return songs[track.id];
   var title = track.name;
   var art = ((track.artists || []).map(function (a) { return a.name; })[0]) || (albumMeta && albumMeta.artist) || '';
-  var byAlbum = albumMeta ? _ratingKey(albumMeta.name, title) : null;
+  var byAlbum = (albumMeta && !albumMeta.custom) ? _ratingKey(albumMeta.name, title) : null;
   var byArtist = _ratingKey(art, title);
   var loose = null;
   for (var k in songs) {
@@ -12964,7 +13099,8 @@ function loadLikedSongs() {
    title + first artist, the rule trap 4 asks for. */
 function likedFold(name, artist) {
   const f = function (s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
-    .replace(/\s*[\(\[][^\)\]]*[\)\]]\s*/g, ' ').replace(/\s+-\s+.*$/, '').replace(/[^a-z0-9]/g, ''); };
+    .replace(/\s*[\(\[][^\)\]]*[\)\]]\s*/g, ' ').replace(/\s+-\s+.*$/, '').replace(/\s+(feat|ft|featuring)\.?\s.*$/, '')
+    .replace(/^the\s+/, '').replace(/[^a-z0-9]/g, ''); };
   const a = String(artist || '').split(/,|&| feat\.? | x /i)[0];
   return f(name) + '|' + f(a);
 }
@@ -13084,6 +13220,7 @@ function saveSong(track, score, albumMeta) {
       artist: (track.artists || []).map(function (a) { return a.name; }).join(', '),
       artistId: (track.artists && track.artists[0] && track.artists[0].id) || '',
       albumId: albumMeta.id, albumName: albumMeta.name, art: albumMeta.art, score: score,
+      custom: albumMeta.custom ? true : undefined,
       // `found`, not songs[track.id] — when the id has moved, songs[track.id]
       // is undefined and this would quietly drop the first-heard date and the
       // whole score history, which is the one thing in this app that can only
@@ -14175,8 +14312,23 @@ async function renderArtistHero() {
     hideArtistHero(hero); _heroBuilt = false; _heroArtistKey = null; return;
   }
   const me = Cloud.getUser();
+  /* Home used to re-read the whole profile on every entry and after every
+     rating, only for fav_artist (1.1). The profile copy the Profile page
+     keeps is enough while it is under five minutes old; anything that
+     changes the favourite (saveProfile) drops that copy, so this falls
+     through to a real read whenever it might be wrong. */
+  if (window.profWrapCloud) profWrapCloud();
+  const own = renderArtistHero._prof && renderArtistHero._prof.id === me.id ? { prof: renderArtistHero._prof } : null;
+  const pcHit = (window._profCache && _profCache[me.id]) || own;
+  if (_heroBuilt && pcHit && pcHit.prof && pcHit.prof.fav_artist && pcHit.prof.fav_artist.id === _heroArtistKey
+      && Date.now() - (renderArtistHero._at || 0) < 300000) {
+    showArtistHero(hero);
+    try { paintArtistHeroDetail(hero, pcHit.prof.fav_artist); } catch (e) {}
+    return;
+  }
   let prof = null;
   try { prof = await Cloud.fetchProfile(me.id); } catch (e) {}
+  renderArtistHero._at = Date.now(); renderArtistHero._prof = prof;
   const fav = prof && prof.fav_artist;
 
   if (!fav || !fav.id) { hideArtistHero(hero); _heroBuilt = false; _heroArtistKey = null; return; }
@@ -14498,9 +14650,8 @@ function extractDominantColor(imgEl, callback) {
     }
     if (!n) { callback(null); return; }
     r = Math.round(r / n); g = Math.round(g / n); b = Math.round(b / n);
-    // boost saturation a touch so muddy averages still look like a colour
-    const max = Math.max(r, g, b), min = Math.min(r, g, b);
-    if (max - min < 18 && max < 200) { callback(null); return; } // too grey, skip tinting
+    // A grey sleeve gets a grey wash (the Apple pass): Apple Music takes the
+    // artwork's colour whatever it is, and skipping greys left Blonde bare.
     callback({ r: r, g: g, b: b });
   } catch (e) {
     callback(null); // canvas tainted by CORS — fail silently, no tint
@@ -14543,6 +14694,7 @@ const views = {
   about: document.getElementById('view-about'),
   yourmusic: document.getElementById('view-yourmusic'),
   passport: document.getElementById('view-passport'),
+  pro: document.getElementById('view-pro'),
   'album-detail': document.getElementById('view-album-detail')
 };
 let lastListMode = 'home';
@@ -14709,6 +14861,7 @@ function setMode(mode, fromCode) {
   // Repaint on entry so a gate passed while rating is announced the next time
   // you look at the grid, rather than silently being open.
   if (mode === 'games' && window.paintUnlocks) window.paintUnlocks(true);
+  if (mode === 'games' && window.warmPopular) setTimeout(window.warmPopular, 800);
   if (mode === 'wars' && window.renderWars) window.renderWars();
   if (mode === 'achievements' && window.renderAchievements) window.renderAchievements();
   if (mode === 'profile' && window.renderProfile) window.renderProfile();
@@ -14723,6 +14876,8 @@ function setMode(mode, fromCode) {
   if (mode === 'about' && window.YouUI) YouUI.renderAbout();
   if (mode === 'yourmusic' && window.YouUI) YouUI.renderYourMusic();
   if (mode === 'passport' && window.Passport) Passport.render();
+  if (mode === 'pro' && window.Pro) Pro.render();
+  if (window.Pro) Pro.onView(mode);
   if (mode === 'home' && window.Replay) window.Replay.renderHomeCard();
   if (mode === 'home' && _changed && window.HomeStats) window.HomeStats.enter();
   if (_changed) restoreViewScroll(mode, _restoreY);
@@ -14879,8 +15034,11 @@ function positionNavIndicator() {
      mapped here — the map lives in one place, in the CSS beside the buttons,
      and a second copy of it in JS is a second copy to drift. Empty on a build
      where those properties are gone, and the CSS fallback covers that. */
-  const hue = getComputedStyle(active).getPropertyValue('--nav-c-dim').trim();
+  const cs = getComputedStyle(active);
+  const hue = cs.getPropertyValue('--nav-c-dim').trim();
   indicator.style.setProperty('--nav-ind', hue || '');
+  // The bright hue too: the pill's rim and the groove sheen (assets/nav.css).
+  indicator.style.setProperty('--nav-glow', cs.getPropertyValue('--nav-c').trim() || '');
 }
 window.positionNavIndicator = positionNavIndicator;
 window.addEventListener('resize', positionNavIndicator);
@@ -14950,14 +15108,15 @@ window.renderArtistHero = renderArtistHero;
    7. RENDER PANELS + COLOUR + INIT HELPERS
    ================================================================ */
 function albumColor(s) {
-  const stops=[{p:0,c:[226,75,74]},{p:50,c:[239,185,39]},{p:100,c:[79,180,119]}];
+  // iOS system red, yellow and green (the Apple pass, 2026-11-20).
+  const stops=[{p:0,c:[255,69,58]},{p:50,c:[255,214,10]},{p:100,c:[48,209,88]}];
   let lo=stops[0],hi2=stops[stops.length-1];
   for(let i=0;i<stops.length-1;i++){if(s>=stops[i].p&&s<=stops[i+1].p){lo=stops[i];hi2=stops[i+1];break;}}
   const t=(s-lo.p)/(hi2.p-lo.p||1);
   const c=lo.c.map(function(v,i){return Math.round(v+(hi2.c[i]-v)*t);});
   return 'rgb('+c[0]+','+c[1]+','+c[2]+')';
 }
-function songColor(v){v=+v;if(v<=0)return '#504d4a';if(v<=3)return '#e24b4a';if(v<=6)return '#efb927';return '#4fb477';}
+function songColor(v){v=+v;if(v<=0)return '#636366';if(v<=3)return '#ff453a';if(v<=6)return '#ffd60a';return '#30d158';}
 
 const SIZE_MAP={s:'150px',m:'200px',l:'280px'};
 /* Minimal is a gallery: no card body below the sleeve, so the same size buys
@@ -15262,7 +15421,7 @@ function renderSongs(){
   const mode=(document.getElementById('songs-sort')||{}).value||'score';
   const songs=sortSongList(filtered,mode);
   const html=songs.map(function(s,i){
-    return '<div class="song-row" style="--score:'+songColor(s.score)+';">'+
+    return '<div class="song-row"'+(s.custom?' data-custom="1"':'')+' style="--score:'+songColor(s.score)+';">'+
       '<div class="idx">'+(i+1)+'</div>'+
       '<img src="'+thumb(s.art,160)+'" alt="" decoding="async" onerror="this.style.visibility=\'hidden\'">'+
       '<div class="song-meta"><div class="song-name">'+esc(s.name)+'</div>'+
@@ -15558,10 +15717,10 @@ function renderAuthArea(connected){
 (function(){
   const ROUNDS=5;
   const META={
-    cover:{emoji:'\u{1F4F7}',title:'Guess the Cover',sub:'Name the album from its cover.'},
-    coverx:{emoji:'\u{1F525}',title:'Cover EXTREME',sub:'Just the middle square.'},
-    tracklist:{emoji:'\u{1F3B5}',title:'Guess from Tracklist',sub:'Which album are these songs from?'},
-    year:{emoji:'\u{1F4C5}',title:'Guess the Year',sub:'Guess the release year (within 1).'}
+    cover:{emoji:'\u{1F4F7}',icon:'camera',title:'Guess the Cover',sub:'Name the album from its cover.'},
+    coverx:{emoji:'\u{1F525}',icon:'fire',title:'Cover EXTREME',sub:'Just the middle square.'},
+    tracklist:{emoji:'\u{1F3B5}',icon:'note',title:'Guess from Tracklist',sub:'Which album are these songs from?'},
+    year:{emoji:'\u{1F4C5}',icon:'yearreel',title:'Guess the Year',sub:'Name the year. One out still scores.'}
   };
   const modal=document.getElementById('game');
   const vStart=document.getElementById('g-view-start');
@@ -15615,7 +15774,8 @@ function renderAuthArea(connected){
   function openGame(type){
     if(window.Rights&&Rights.gameOff(type))return;   // held back in the Apple build
     gameType=type;
-    emojiEl.textContent=META[type].emoji;titleEl.textContent=META[type].title;subEl.textContent=META[type].sub;
+    // The card's own line icon, not the platform's emoji: one drawing per game.
+    if(window.ICONS&&ICONS[META[type].icon])emojiEl.innerHTML=ICONS[META[type].icon];else emojiEl.textContent=META[type].emoji;titleEl.textContent=META[type].title;subEl.textContent=META[type].sub;
     modal.classList.add('open');showV('start');
     errEl.textContent='';artistInput.value='';selectedArtistId=null;closeArt();
     setPoolMode(poolMode);
@@ -15696,18 +15856,37 @@ function renderAuthArea(connected){
 
      Fetched once per session. A chart is not worth a round trip every time
      somebody flips to the tab, and it does not move inside an afternoon. */
+  /* 1.1: kept on the device (public chart, no account), painted at once from
+     any copy under three days old and re-read behind it after six hours, and
+     warmed when the Arcade opens — it used to show "Loading…" on the first
+     open of every launch. Keyed per build: the Apple and Deezer charts differ. */
   var _popular = null, _popularAt = 0;
+  function popKey(){ return 'g_pop_v1:'+((window.Rights&&Rights.ON)?'am':'dz'); }
+  function popRead(){ try{ const c=JSON.parse(localStorage.getItem(popKey())||'null'); if(c&&c.a&&c.a.length&&Date.now()-c.at<259200000)return c; }catch(e){} return null; }
+  var _popFetch=null;
+  function popFetch(){
+    if(_popFetch)return _popFetch;
+    _popFetch=fetch(Native.api+'/api/catalogue?path=chart-artists&limit=24')
+      .then(function(r){ if(!r.ok)throw new Error('http '+r.status); return r.json(); })
+      .then(function(j){ const a=(j.items||[]).map(function(x){return {id:x.id,name:x.name,images:x.images};});
+        if(a.length){ _popular=a;_popularAt=Date.now(); try{localStorage.setItem(popKey(),JSON.stringify({at:_popularAt,a:a}));}catch(e){} }
+        return a; })
+      .finally(function(){ _popFetch=null; });
+    return _popFetch;
+  }
+  window.warmPopular=function(){ const c=popRead(); if(!c||Date.now()-c.at>21600000)popFetch().catch(function(){}); };
   async function loadPopular(){
     const host=document.getElementById('g-popular');
     if(!host)return;
-    if(_popular&&Date.now()-_popularAt<1800000){paintPopular(_popular);return;}
+    if(!_popular){ const c=popRead(); if(c){_popular=c.a;_popularAt=c.at;} }
+    if(_popular){
+      paintPopular(_popular);
+      if(Date.now()-_popularAt>21600000)popFetch().then(function(a){ if(a.length&&host.isConnected)paintPopular(a); }).catch(function(){});
+      return;
+    }
     host.innerHTML='<div class="g-pop-note ld-line">Loading\u2026</div>';
     try{
-      const r=await fetch(Native.api+'/api/catalogue?path=chart-artists&limit=24');
-      if(!r.ok)throw new Error('http '+r.status);
-      const j=await r.json();
-      _popular=(j.items||[]);_popularAt=Date.now();
-      paintPopular(_popular);
+      paintPopular(await popFetch());
     }catch(e){
       /* A dead chart is not a dead game — typing a name still works, so this
          says so and points at the thing that does rather than leaving an
@@ -18626,10 +18805,30 @@ var _profCache = {};
 function profWrapCloud(){
   if(!window.Cloud||Cloud._profWrapped)return;
   Cloud._profWrapped=true;
-  ['saveProfile','follow','unfollow','saveList','deleteList'].forEach(function(k){
+  /* An edit to your own profile or lists drops everything, so it is never
+     shown stale. A follow only drops the person followed (their button and
+     counts must be right at once) and marks the rest for a quiet re-read: it
+     used to wipe your own page too, so following somebody from People put
+     "Loading your profile…" back (1.1). */
+  ['saveProfile','saveList','deleteList'].forEach(function(k){
     const f=Cloud[k]; if(typeof f!=='function')return;
-    Cloud[k]=function(){ _profCache={}; return f.apply(this,arguments); };
+    Cloud[k]=function(){ _profCache={}; profStore(null); if(window.renderArtistHero){renderArtistHero._at=0;renderArtistHero._prof=null;} return f.apply(this,arguments); };
   });
+  ['follow','unfollow'].forEach(function(k){
+    const f=Cloud[k]; if(typeof f!=='function')return;
+    Cloud[k]=function(id){ if(id)delete _profCache[id]; Object.keys(_profCache).forEach(function(u){_profCache[u].at=0;}); return f.apply(this,arguments); };
+  });
+}
+/* Your own profile survives a relaunch, so the first open after a cold start
+   paints at once and re-reads behind (1.1). crate_ prefix: claimLocalState
+   wipes it on an account switch, and the user id is checked as well. */
+var PROF_LS='crate_prof_cache_v1';
+function profStore(entry){
+  try{ if(!entry){localStorage.removeItem(PROF_LS);return;} localStorage.setItem(PROF_LS,JSON.stringify(entry)); }catch(e){}
+}
+function profRestore(uid){
+  try{ const e=JSON.parse(localStorage.getItem(PROF_LS)||'null'); if(e&&e.u===uid&&e.prof&&e.jobs&&e.prof.id===uid) return {prof:e.prof,jobs:e.jobs,at:0}; }catch(e){}
+  return null;
 }
 async function renderProfile(){
   const profileTok = ++_profileRenderTok;
@@ -18650,6 +18849,7 @@ async function renderProfile(){
     host.innerHTML='<div class="empty"><span class="emoji">'+ICONS.person+'</span><h3>Your profile</h3><p>Log in to create a public profile.</p><button class="btn-primary" id="prof-login" style="margin-top:8px;">Log in / Sign up</button></div>';
     const b=document.getElementById('prof-login');if(b)b.addEventListener('click',function(){Cloud.openAuth();});return;
   }
+  if(!_profCache[me.id]){ const saved=profRestore(me.id); if(saved)_profCache[me.id]=saved; }
   const pc=_profCache[me.id];
   if(!pc)host.innerHTML='<p class="reco-note ld-line">Loading your profile\u2026</p>';
   let prof=pc?pc.prof:await Cloud.fetchProfile(me.id);
@@ -18912,13 +19112,15 @@ async function drawProfile(host,prof,isOwner,profileTok){
   if(profileTok!==_profileRenderTok)return;
   if(!pc||pc.prof!==prof){
     _profCache[prof.id]={prof:prof,jobs:net,at:Date.now()};
-  }else if(Date.now()-pc.at>3000){
+    if(isOwner&&me)profStore({u:me.id,prof:prof,jobs:net});
+  }else if(Date.now()-pc.at>30000){
     // Painted from the session copy: read again behind it, redraw only on a change.
     pc.at=Date.now();
     Promise.all([Cloud.fetchProfile(prof.id),fetchJobs(prof)]).then(function(r){
       if(!r[0]||_profCache[prof.id]!==pc)return;
       if(JSON.stringify(r)===JSON.stringify([pc.prof,pc.jobs]))return;
       _profCache[prof.id]={prof:r[0],jobs:r[1],at:Date.now()};
+      if(isOwner&&me)profStore({u:me.id,prof:r[0],jobs:r[1]});
       if(profileTok===_profileRenderTok&&host.isConnected&&document.body.dataset.section==='profile')renderProfile();
     }).catch(function(){});
   }
@@ -19227,6 +19429,7 @@ async function drawProfile(host,prof,isOwner,profileTok){
           '<div class="prof-stat clickable" id="stat-following"><b>'+counts.following+'</b><span>following</span></div>'+
           '<div class="prof-stat"><b>'+nAlbums+'</b><span>albums</span></div>'+
           '<div class="prof-stat"><b>'+nSongs+'</b><span>songs</span></div>'+
+          (window.Listened?'<div class="prof-stat" id="prof-listened-stat"><b>'+nAlbums+'</b><span>listened</span></div>':'')+
           // avg and level both gone: an average of your own scores stops
           // moving past fifty ratings, and level was a rendering of lifetime
           // Discs sitting two lines above lifetime Discs.
@@ -19239,6 +19442,7 @@ async function drawProfile(host,prof,isOwner,profileTok){
     tasteMatchHtml(taste,prof.username||'they')+
     '<div class="prof-section-title">Top 3 albums</div>'+
     '<div class="top3" id="prof-top3">'+slots+'</div>'+
+    (window.Listened?Listened.profileHtml():'')+
     listsHtml+
     (!isOwner?'<div class="prof-section-title">'+esc(prof.username)+'\u2019s ranked albums</div>'+
       (nAlbums?'<div class="grid" id="prof-rankings"></div>':
@@ -19248,6 +19452,7 @@ async function drawProfile(host,prof,isOwner,profileTok){
           '<div class="reco-note">'+esc(prof.username)+'\u2019s rankings are friends-only \u2014 you both need to follow each other.</div>':
           '<div class="reco-note">No rankings yet.</div>')):'');
 
+  if(window.Pro)try{Pro.decorateProfile(host,prof);}catch(e){}
   if(taste&&window.YouUI)YouUI.enhanceTaste(host,taste);
   if(taste&&taste.unheard&&taste.unheard.length){
     const byId={};taste.unheard.forEach(function(r){byId[r.id]=r;});
@@ -19381,6 +19586,7 @@ async function drawProfile(host,prof,isOwner,profileTok){
       grid.querySelectorAll('.card').forEach(function(el){el.addEventListener('click',function(){const a=albumsObj[el.dataset.pid];if(a)openFriendAlbum(a,songsObj,prof.username);});});
     }
   }
+  if(window.Listened)Listened.paintProfile(host,prof,isOwner,albumsArr).catch(function(){});
   drawSafety(host, prof, isOwner);
 }
 
@@ -21036,16 +21242,26 @@ window.handleGrooveLink=handleGrooveLink;
   }
 
   /* ---------- main render ---------- */
-  async function renderCrate(refresh){
+  /* `quiet`: a revisit refreshes BEHIND the cards already on screen and swaps
+     them only when the new page lands, instead of blanking to shimmers and
+     four round trips every time Community was opened (1.1). */
+  let _feedAt=0;
+  async function renderCrate(refresh,quiet){
     if(_loading)return;
     _loading=true;
-    if(refresh){_feedCache=[];_offset=0;feedEl.innerHTML='';if(emptyEl)emptyEl.style.display='none';}
-    if(_offset===0)showShimmers(4);
+    try{ await renderCrateInner(refresh,quiet&&!!feedEl.children.length); }
+    finally{ _loading=false; }
+  }
+  async function renderCrateInner(refresh,quiet){
+    if(refresh){_offset=0;if(!quiet){_feedCache=[];feedEl.innerHTML='';if(emptyEl)emptyEl.style.display='none';}}
+    if(_offset===0&&!quiet)showShimmers(4);
     await (window.loadBlocks?loadBlocks():Promise.resolve());
     const posts=(await (window.Cloud?Cloud.fetchFeed({limit:PAGE,offset:_offset}):[]))
       .filter(function(p){return !(window.isBlocked&&isBlocked(p.user_id));});
-    if(_offset===0){feedEl.innerHTML='';}
-    if(!posts.length&&_offset===0){if(emptyEl)emptyEl.style.display='block';_loading=false;return;}
+    if(_offset===0&&quiet&&posts.length&&_feedCache.length&&posts.map(function(p){return p.id;}).join()===_feedCache.slice(0,posts.length).map(function(p){return p.id;}).join()){_offset=_feedCache.length;_feedAt=Date.now();return;}
+    if(_offset===0){feedEl.innerHTML='';_feedCache=[];}
+    _feedAt=Date.now();
+    if(!posts.length&&_offset===0){if(emptyEl)emptyEl.style.display='block';return;}
  /* Every score the room has given the records on this page, in one trip.
        Unlike the likes it replaced this does not need a session: the spread is
        worth seeing logged out, and it is the only thing on a card that says
@@ -21142,7 +21358,12 @@ window.handleGrooveLink=handleGrooveLink;
   if(refreshBtn)refreshBtn.addEventListener('click',function(){renderCrate(true);});
   if(loadMoreBtn)loadMoreBtn.addEventListener('click',function(){renderCrate(false);});
 
-  window.renderCrate=function(refresh){return renderCrate(refresh!==false);};
+  window.renderCrate=function(refresh){
+    // No argument = entering Community: keep a feed under five minutes old as
+    // it is, refresh an older one behind the cards (1.1).
+    if(refresh===undefined){ if(_feedCache.length&&Date.now()-_feedAt<300000)return; return renderCrate(true,true); }
+    return renderCrate(refresh!==false);
+  };
 })();
 
 /* ================================================================
@@ -25364,7 +25585,7 @@ document.querySelectorAll('[data-icon]').forEach(function (el) {
   }
   /* THE URL IS PART OF THE SHARE, NOT PART OF THE RESULT. The screen shows
      the grid and the clipboard gets the link, with one definition of each. */
-  function ewShareText() { return ewShareGrid() + '\nvinall.xyz'; }
+  function ewShareText() { return ewShareGrid() + '\n' + Native.host; }
 
   /* Today's result on the Arcade card. */
   function ewCardStatus() {
@@ -25651,7 +25872,9 @@ function playDismissAnimation(gateEl, callback) {
 
   var disc = document.getElementById('splash-disc');
   var vinyl = disc && disc.querySelector('.sd-vinyl');
-  var mark = document.querySelector('.brand-mark');
+  // The record lands on whichever mark is on screen: the header's, or Home's
+  // own beside its large title (the Apple pass hides the header on Home).
+  var mark = [].slice.call(document.querySelectorAll('.brand-mark')).filter(function (m) { return m.offsetWidth; })[0] || document.querySelector('.brand-mark');
 
   // No record or no header to fly it to — fall back to the fade rather than
   // leaving somebody looking at a splash that will not go away. A mark with no
@@ -26073,7 +26296,7 @@ function playDismissAnimation(gateEl, callback) {
     ['Stairway to Heaven', 'Led Zeppelin', 1971, 'Rock', 483, 4, 'Led Zeppelin IV', 'https://cdn-images.dzcdn.net/images/cover/2047754dc07232def42ec26a9a854544/1000x1000-000000-80-0-0.jpg'],
     ['Sweet Child O’ Mine', 'Guns N’ Roses', 1987, 'Rock', 356, 9, 'Appetite For Destruction', 'https://cdn-images.dzcdn.net/images/cover/75c0f08e23dca1c8e25b298ee67a41d1/1000x1000-000000-80-0-0.jpg'],
     ['Wonderwall', 'Oasis', 1995, 'Rock', 259, 3, '(What\'s The Story) Morning Glory?', 'https://cdn-images.dzcdn.net/images/cover/ddb062c517401ee74d8a4df6f895d75e/1000x1000-000000-80-0-0.jpg'],
-    ['Creep', 'Radiohead', 1992, 'Alternative', 239, 1, 'Creep', 'https://cdn-images.dzcdn.net/images/cover/56b47d494d450cae677f30e78653c521/1000x1000-000000-80-0-0.jpg'],
+    ['Creep', 'Radiohead', 1992, 'Alternative', 239, 2, 'Pablo Honey', 'https://cdn-images.dzcdn.net/images/cover/56b47d494d450cae677f30e78653c521/1000x1000-000000-80-0-0.jpg'],
     ['Karma Police', 'Radiohead', 1997, 'Alternative', 264, 6, 'OK Computer', 'https://cdn-images.dzcdn.net/images/cover/05a186e0a859a36f9cd51cdae2158fe1/1000x1000-000000-80-0-0.jpg'],
     ['Losing My Religion', 'R.E.M.', 1991, 'Alternative', 268, 2, 'Out Of Time', 'https://cdn-images.dzcdn.net/images/cover/a968ed3814acb2ef8f3929b1bebcb42d/1000x1000-000000-80-0-0.jpg'],
     ['Under the Bridge', 'Red Hot Chili Peppers', 1991, 'Rock', 264, 11, 'Blood Sugar Sex Magik', 'https://cdn-images.dzcdn.net/images/cover/5d7af03204d679ef877b9033d279d8bd/1000x1000-000000-80-0-0.jpg'],
@@ -26093,29 +26316,29 @@ function playDismissAnimation(gateEl, callback) {
     ['This Charming Man', 'The Smiths', 1984, 'Alternative', 164, 4, 'Hatful of Hollow', 'https://cdn-images.dzcdn.net/images/cover/75ba5f16ccf6284d129a7fe837220e5a/1000x1000-000000-80-0-0.jpg'],
     ['Just Like Heaven', 'The Cure', 1987, 'Alternative', 213, 8, 'Kiss Me Kiss Me Kiss Me', 'https://cdn-images.dzcdn.net/images/cover/9bdadabf6bbb9f59f326b6516d698acb/1000x1000-000000-80-0-0.jpg'],
     ['Where Is My Mind?', 'Pixies', 1988, 'Alternative', 235, 7, 'Surfer Rosa', 'https://cdn-images.dzcdn.net/images/cover/562e91cb88484ac64fbdd41ffcfe0324/1000x1000-000000-80-0-0.jpg'],
-    ['Loser', 'Beck', 1993, 'Alternative', 236, 1, 'Loser', 'https://cdn-images.dzcdn.net/images/cover/24fd711d3bdafb20989d2e87db22512e/1000x1000-000000-80-0-0.jpg'],
+    ['Loser', 'Beck', 1993, 'Alternative', 236, 1, 'Mellow Gold', 'https://cdn-images.dzcdn.net/images/cover/24fd711d3bdafb20989d2e87db22512e/1000x1000-000000-80-0-0.jpg'],
     ['No Scrubs', 'TLC', 1999, 'R&B/Soul', 216, 1, 'No Scrubs', 'https://cdn-images.dzcdn.net/images/cover/6799769287ffd21571f23459f71e8e1e/1000x1000-000000-80-0-0.jpg'],
     ['Waterfalls', 'TLC', 1994, 'R&B/Soul', 280, 8, 'Crazysexycool', 'https://cdn-images.dzcdn.net/images/cover/3134fd3fba883b4e6c8df8dc1487dbef/1000x1000-000000-80-0-0.jpg'],
     ['Say My Name', 'Destiny\'s Child', 1999, 'R&B/Soul', 271, 12, 'The Writing\'s On The Wall', 'https://cdn-images.dzcdn.net/images/cover/73da200f9335f752d2f7cb5ed8933cef/1000x1000-000000-80-0-0.jpg'],
     ['Crazy In Love', 'Beyonce', 2003, 'Pop', 236, 1, 'Dangerously In Love', 'https://cdn-images.dzcdn.net/images/cover/1ea1a631aa5235bbd0063643beb96fa8/1000x1000-000000-80-0-0.jpg'],
     ['Single Ladies (Put a Ring on It)', 'Beyonce', 2008, 'Pop', 193, 1, 'I AM...SASHA FIERCE', 'https://cdn-images.dzcdn.net/images/cover/1f0450a010b5a825194d7ca00b3067ab/1000x1000-000000-80-0-0.jpg'],
     ['Umbrella', 'Rihanna', 2007, 'Pop', 276, 1, 'Good Girl Gone Bad: Reloaded', 'https://cdn-images.dzcdn.net/images/cover/91276466fbc876d96be9e6926060af60/1000x1000-000000-80-0-0.jpg'],
-    ['We Found Love', 'Rihanna', 2011, 'Pop', 390, 4, 'We Found Love', 'https://cdn-images.dzcdn.net/images/cover/b2d33854897ccaa05aa37bf8007d738c/1000x1000-000000-80-0-0.jpg'],
-    ['Rolling in the Deep', 'Adele', 2011, 'Pop', 228, 1, 'Rolling in the Deep', 'https://cdn-images.dzcdn.net/images/cover/d66197eb2ff199a77b8c6b9387fa1143/1000x1000-000000-80-0-0.jpg'],
+    ['We Found Love', 'Rihanna', 2011, 'Pop', 390, 3, 'Talk That Talk', 'https://cdn-images.dzcdn.net/images/cover/b2d33854897ccaa05aa37bf8007d738c/1000x1000-000000-80-0-0.jpg'],
+    ['Rolling in the Deep', 'Adele', 2011, 'Pop', 228, 1, '21', 'https://cdn-images.dzcdn.net/images/cover/dc1ce848d830ecc93521be5a78350364/1000x1000-000000-80-0-0.jpg'],
     ['Someone Like You', 'Adele', 2011, 'Pop', 285, 11, '21', 'https://cdn-images.dzcdn.net/images/cover/dc1ce848d830ecc93521be5a78350364/1000x1000-000000-80-0-0.jpg'],
-    ['Hello', 'Adele', 2015, 'Pop', 296, 1, 'Hello', 'https://cdn-images.dzcdn.net/images/cover/938059115e8f91ed8f3454d6edc29e54/1000x1000-000000-80-0-0.jpg'],
+    ['Hello', 'Adele', 2015, 'Pop', 296, 1, '25', 'https://cdn-images.dzcdn.net/images/cover/eaeadce7932a97533fe495881d2fcd7a/1000x1000-000000-80-0-0.jpg'],
     ['Shape of You', 'Ed Sheeran', 2017, 'Pop', 234, 4, '÷', 'https://cdn-images.dzcdn.net/images/cover/82f1bc61739e54407f05674256747ae4/1000x1000-000000-80-0-0.jpg'],
     ['Blinding Lights', 'The Weeknd', 2020, 'R&B/Soul', 200, 9, 'After Hours', 'https://cdn-images.dzcdn.net/images/cover/f520bf0be2e3cfc476824e75d20a164a/1000x1000-000000-80-0-0.jpg'],
     ['Save Your Tears', 'The Weeknd', 2020, 'R&B/Soul', 216, 11, 'After Hours', 'https://cdn-images.dzcdn.net/images/cover/f520bf0be2e3cfc476824e75d20a164a/1000x1000-000000-80-0-0.jpg'],
     ['Starboy', 'The Weeknd', 2016, 'R&B/Soul', 230, 1, 'Starboy', 'https://cdn-images.dzcdn.net/images/cover/134778e4c4f19ea71c82408300925a9a/1000x1000-000000-80-0-0.jpg'],
     ['Uptown Funk', 'Mark Ronson', 2015, 'Pop', 270, 4, 'Uptown Special', 'https://cdn-images.dzcdn.net/images/cover/3734366a73152d0367a83a4b09fd163f/1000x1000-000000-80-0-0.jpg'],
     ['Get Lucky', 'Daft Punk', 2013, 'Electronic', 370, 8, 'Random Access Memories', 'https://cdn-images.dzcdn.net/images/cover/311bba0fc112d15f72c8b5a65f0456c1/1000x1000-000000-80-0-0.jpg'],
-    ['One More Time', 'Daft Punk', 2000, 'Electronic', 320, 2, 'One More Time', 'https://cdn-images.dzcdn.net/images/cover/07d17f7608a4cbcb60d701faa3c257c8/1000x1000-000000-80-0-0.jpg'],
+    ['One More Time', 'Daft Punk', 2000, 'Electronic', 320, 1, 'Discovery', 'https://cdn-images.dzcdn.net/images/cover/5718f7c81c27e0b2417e2a4c45224f8a/1000x1000-000000-80-0-0.jpg'],
     ['Levitating', 'Dua Lipa', 2020, 'Pop', 204, 5, 'Future Nostalgia', 'https://cdn-images.dzcdn.net/images/cover/f8364f090ba04f1b19b381ec0390f3e4/1000x1000-000000-80-0-0.jpg'],
-    ['Don\'t Start Now', 'Dua Lipa', 2019, 'Pop', 183, 1, 'Don\'t Start Now', 'https://cdn-images.dzcdn.net/images/cover/e034bed266f42c0c68f8da3966a6abbc/1000x1000-000000-80-0-0.jpg'],
+    ['Don\'t Start Now', 'Dua Lipa', 2019, 'Pop', 183, 2, 'Future Nostalgia', 'https://cdn-images.dzcdn.net/images/cover/f8364f090ba04f1b19b381ec0390f3e4/1000x1000-000000-80-0-0.jpg'],
     ['bad guy', 'Billie Eilish', 2019, 'Pop', 194, 2, 'WHEN WE ALL FALL ASLEEP, WHERE DO WE GO?', 'https://cdn-images.dzcdn.net/images/cover/6630083f454d48eadb6a9b53f035d734/1000x1000-000000-80-0-0.jpg'],
     ['Happier Than Ever', 'Billie Eilish', 2021, 'Pop', 299, 15, 'Happier Than Ever', 'https://cdn-images.dzcdn.net/images/cover/9955047483278bd0f93420951226ac44/1000x1000-000000-80-0-0.jpg'],
-    ['drivers license', 'Olivia Rodrigo', 2021, 'Pop', 242, 1, 'drivers license', 'https://cdn-images.dzcdn.net/images/cover/e68da86fd7976135c2d2d1715afaef7c/1000x1000-000000-80-0-0.jpg'],
+    ['drivers license', 'Olivia Rodrigo', 2021, 'Pop', 242, 3, 'SOUR', 'https://cdn-images.dzcdn.net/images/cover/e68da86fd7976135c2d2d1715afaef7c/1000x1000-000000-80-0-0.jpg'],
     ['good 4 u', 'Olivia Rodrigo', 2021, 'Pop', 178, 6, 'SOUR', 'https://cdn-images.dzcdn.net/images/cover/e68da86fd7976135c2d2d1715afaef7c/1000x1000-000000-80-0-0.jpg'],
     ['Anti-Hero', 'Taylor Swift', 2022, 'Pop', 201, 3, 'Midnights', 'https://cdn-images.dzcdn.net/images/cover/5cd9afe3078d7916dcbc566dbb979b97/1000x1000-000000-80-0-0.jpg'],
     ['Blank Space', 'Taylor Swift', 2014, 'Pop', 232, 2, '1989', 'https://cdn-images.dzcdn.net/images/cover/8c39b232a5edecdf5fffc14f551fa42b/1000x1000-000000-80-0-0.jpg'],
@@ -26128,23 +26351,23 @@ function playDismissAnimation(gateEl, callback) {
     ['HUMBLE.', 'Kendrick Lamar', 2017, 'Hip-Hop', 177, 8, 'DAMN.', 'https://cdn-images.dzcdn.net/images/cover/7ce6b8452fae425557067db6e6a1cad5/1000x1000-000000-80-0-0.jpg'],
     ['Alright', 'Kendrick Lamar', 2015, 'Hip-Hop', 219, 7, 'To Pimp A Butterfly', 'https://cdn-images.dzcdn.net/images/cover/00dd0da365a94b1829302d6b7fec70e6/1000x1000-000000-80-0-0.jpg'],
     ['Money Trees', 'Kendrick Lamar', 2012, 'Hip-Hop', 387, 5, 'good kid, m.A.A.d city', 'https://cdn-images.dzcdn.net/images/cover/beaffccb372735044f4b8252b0cd9c2b/1000x1000-000000-80-0-0.jpg'],
-    ['Stronger', 'Kanye West', 2007, 'Hip-Hop', 312, 1, 'Stronger', 'https://cdn-images.dzcdn.net/images/cover/15012d974c6263aec95e52e6d86cba23/1000x1000-000000-80-0-0.jpg'],
+    ['Stronger', 'Kanye West', 2007, 'Hip-Hop', 312, 3, 'Graduation', 'https://cdn-images.dzcdn.net/images/cover/8c6578a2099561992fb7544e6826f767/1000x1000-000000-80-0-0.jpg'],
     ['Gold Digger', 'Kanye West', 2005, 'Hip-Hop', 208, 4, 'Late Registration', 'https://cdn-images.dzcdn.net/images/cover/6a7aaa21c3b7802745448c33c4affbd1/1000x1000-000000-80-0-0.jpg'],
     ['Runaway', 'Kanye West', 2010, 'Hip-Hop', 548, 9, 'My Beautiful Dark Twisted Fantasy', 'https://cdn-images.dzcdn.net/images/cover/742aba8510ba803bea51d304cf2ca786/1000x1000-000000-80-0-0.jpg'],
     ['Lose Yourself', 'Eminem', 2002, 'Hip-Hop', 320, 1, '8 Mile', 'https://cdn-images.dzcdn.net/images/cover/e2b36a9fda865cb2e9ed1476b6291a7d/1000x1000-000000-80-0-0.jpg'],
     ['Stan', 'Eminem', 2000, 'Hip-Hop', 404, 3, 'The Marshall Mathers LP', 'https://cdn-images.dzcdn.net/images/cover/941c2d3c366affdc662956559e078a4e/1000x1000-000000-80-0-0.jpg'],
     ['Without Me', 'Eminem', 2002, 'Hip-Hop', 290, 10, 'The Eminem Show', 'https://cdn-images.dzcdn.net/images/cover/ec3c8ed67427064c70f67e5815b74cef/1000x1000-000000-80-0-0.jpg'],
-    ['In Da Club', '50 Cent', 2003, 'Hip-Hop', 228, 1, 'In Da Club', 'https://cdn-images.dzcdn.net/images/cover/c668cb68e4f938cf98e13ced0f788d1d/1000x1000-000000-80-0-0.jpg'],
+    ['In Da Club', '50 Cent', 2003, 'Hip-Hop', 228, 5, 'Get Rich or Die Tryin\'', 'https://cdn-images.dzcdn.net/images/cover/c668cb68e4f938cf98e13ced0f788d1d/1000x1000-000000-80-0-0.jpg'],
     ['Juicy', 'The Notorious B.I.G.', 1994, 'Hip-Hop', 286, 10, 'Ready to Die', 'https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/f8/6a/3d/f86a3db0-d518-cd49-c0c9-25e767ae0a6d/075679456861.jpg/300x300bb.jpg'],
     ['California Love', '2Pac', 1996, 'Hip-Hop', 384, 12, 'All Eyez On Me', 'https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/55/e5/7c/55e57cf2-8325-a088-7d54-3aeedad1143f/21UM1IM16263.rgb.jpg/300x300bb.jpg'],
-    ['Ms. Jackson', 'OutKast', 2000, 'Hip-Hop', 271, 1, 'Ms. Jackson', 'https://cdn-images.dzcdn.net/images/cover/646d6414a24faaccf67c1d7e01f7d095/1000x1000-000000-80-0-0.jpg'],
+    ['Ms. Jackson', 'OutKast', 2000, 'Hip-Hop', 271, 5, 'Stankonia', 'https://cdn-images.dzcdn.net/images/cover/646d6414a24faaccf67c1d7e01f7d095/1000x1000-000000-80-0-0.jpg'],
     ['Hey Ya!', 'OutKast', 2003, 'Hip-Hop', 235, 9, 'Speakerboxxx/The Love Below', 'https://cdn-images.dzcdn.net/images/cover/f81783b6cc6030733cd475f820855562/1000x1000-000000-80-0-0.jpg'],
     ['Seven Nation Army', 'The White Stripes', 2003, 'Rock', 232, 1, 'Elephant', 'https://cdn-images.dzcdn.net/images/cover/370483b6b448fafeeff053a1556467da/1000x1000-000000-80-0-0.jpg'],
     ['Last Nite', 'The Strokes', 2001, 'Alternative', 194, 7, 'Is This It', 'https://cdn-images.dzcdn.net/images/cover/700f0375d5ac8570f16a2c7eb128303f/1000x1000-000000-80-0-0.jpg'],
     ['Mr. Brightside', 'The Killers', 2004, 'Alternative', 223, 2, 'Hot Fuss', 'https://cdn-images.dzcdn.net/images/cover/8d9fdd5ce1f7e5a4a3774697df0347f3/1000x1000-000000-80-0-0.jpg'],
     ['Somebody Told Me', 'The Killers', 2004, 'Alternative', 197, 4, 'Hot Fuss', 'https://cdn-images.dzcdn.net/images/cover/8d9fdd5ce1f7e5a4a3774697df0347f3/1000x1000-000000-80-0-0.jpg'],
-    ['Take Me Out', 'Franz Ferdinand', 2004, 'Alternative', 247, 1, 'Take Me Out', 'https://cdn-images.dzcdn.net/images/cover/60ad68e21fdd04e99f74433129a0768e/1000x1000-000000-80-0-0.jpg'],
-    ['Do I Wanna Know?', 'Arctic Monkeys', 2013, 'Alternative', 273, 1, 'Do I Wanna Know?', 'https://cdn-images.dzcdn.net/images/cover/d959ffc5b586e7f7591b1c06abd440d5/1000x1000-000000-80-0-0.jpg'],
+    ['Take Me Out', 'Franz Ferdinand', 2004, 'Alternative', 247, 3, 'Franz Ferdinand', 'https://cdn-images.dzcdn.net/images/cover/60ad68e21fdd04e99f74433129a0768e/1000x1000-000000-80-0-0.jpg'],
+    ['Do I Wanna Know?', 'Arctic Monkeys', 2013, 'Alternative', 273, 1, 'AM', 'https://cdn-images.dzcdn.net/images/cover/64e54e307bd5e2bdb27ffeb662fd910d/1000x1000-000000-80-0-0.jpg'],
     ['R U Mine?', 'Arctic Monkeys', 2012, 'Alternative', 200, 1, 'R U Mine? / Electricity', 'https://cdn-images.dzcdn.net/images/cover/fc5f8a3e97f5fd7d1bac1cd68bedfca6/1000x1000-000000-80-0-0.jpg'],
     ['505', 'Arctic Monkeys', 2007, 'Alternative', 254, 12, 'Favourite Worst Nightmare', 'https://cdn-images.dzcdn.net/images/cover/d7a4f9f1af8736457de34f28d50ef496/1000x1000-000000-80-0-0.jpg'],
     ['The Less I Know The Better', 'Tame Impala', 2015, 'Alternative', 216, 7, 'Currents', 'https://cdn-images.dzcdn.net/images/cover/de5b9b704cd4ec36f8bf49beb3e17ba2/1000x1000-000000-80-0-0.jpg'],
@@ -26153,8 +26376,8 @@ function playDismissAnimation(gateEl, callback) {
     ['Pyramids', 'Frank Ocean', 2012, 'R&B/Soul', 593, 10, 'channel ORANGE', 'https://cdn-images.dzcdn.net/images/cover/519400e29d268f449cf00af879e71af6/1000x1000-000000-80-0-0.jpg'],
     ['Nikes', 'Frank Ocean', 2016, 'R&B/Soul', 314, 1, 'Blonde', 'https://cdn-images.dzcdn.net/images/cover/aa7e6de00b0810f5051aa60b489f58d8/1000x1000-000000-80-0-0.jpg'],
     ['Nights', 'Frank Ocean', 2016, 'R&B/Soul', 307, 9, 'Blonde', 'https://cdn-images.dzcdn.net/images/cover/aa7e6de00b0810f5051aa60b489f58d8/1000x1000-000000-80-0-0.jpg'],
-    ['The Scientist', 'Coldplay', 2002, 'Alternative', 311, 1, 'The Scientist', 'https://cdn-images.dzcdn.net/images/cover/5b70f22d3aab1d5c9cb61a2174eea147/1000x1000-000000-80-0-0.jpg'],
-    ['Yellow', 'Coldplay', 2000, 'Alternative', 267, 1, 'Yellow', 'https://cdn-images.dzcdn.net/images/cover/6501bd06032fbd397bc1ad06233f5392/1000x1000-000000-80-0-0.jpg'],
+    ['The Scientist', 'Coldplay', 2002, 'Alternative', 311, 4, 'A Rush of Blood to the Head', 'https://cdn-images.dzcdn.net/images/cover/5ba1787e1ec36dbbca38ff01fea8fb21/1000x1000-000000-80-0-0.jpg'],
+    ['Yellow', 'Coldplay', 2000, 'Alternative', 267, 5, 'Parachutes', 'https://cdn-images.dzcdn.net/images/cover/970dce98eeea6729244c0ae71707a83d/1000x1000-000000-80-0-0.jpg'],
     ['Fix You', 'Coldplay', 2005, 'Alternative', 296, 4, 'X&Y', 'https://cdn-images.dzcdn.net/images/cover/8a1a3e7c5e46b5f763328d95431ac19a/1000x1000-000000-80-0-0.jpg'],
     ['Viva La Vida', 'Coldplay', 2008, 'Alternative', 242, 7, 'Viva La Vida or Death and All His Friends', 'https://cdn-images.dzcdn.net/images/cover/eede3cd0dc3a5a87c7a5b1085b022e2d/1000x1000-000000-80-0-0.jpg'],
     ['Clocks', 'Coldplay', 2002, 'Alternative', 308, 5, 'A Rush of Blood to the Head', 'https://cdn-images.dzcdn.net/images/cover/5ba1787e1ec36dbbca38ff01fea8fb21/1000x1000-000000-80-0-0.jpg'],
@@ -26162,20 +26385,20 @@ function playDismissAnimation(gateEl, callback) {
     ['Don\'t Look Back in Anger', 'Oasis', 1995, 'Rock', 288, 4, '(What\'s The Story) Morning Glory?', 'https://cdn-images.dzcdn.net/images/cover/ddb062c517401ee74d8a4df6f895d75e/1000x1000-000000-80-0-0.jpg'],
     ['Zombie', 'The Cranberries', 1994, 'Alternative', 306, 4, 'No Need to Argue', 'https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/a3/77/a3/a377a309-8e52-f787-2250-2b34d320bf7b/25UMGIM64146.rgb.jpg/300x300bb.jpg'],
     ['Basket Case', 'Green Day', 1994, 'Punk', 182, 7, 'Dookie', 'https://cdn-images.dzcdn.net/images/cover/1e17054b7bfa6576f64ea867b71ef479/1000x1000-000000-80-0-0.jpg'],
-    ['Boulevard of Broken Dreams', 'Green Day', 2004, 'Punk', 261, 1, 'Boulevard of Broken Dreams', 'https://cdn-images.dzcdn.net/images/cover/4a2497e819405074b107b3bce1d95cf9/1000x1000-000000-80-0-0.jpg'],
+    ['Boulevard of Broken Dreams', 'Green Day', 2004, 'Punk', 261, 4, 'American Idiot', 'https://cdn-images.dzcdn.net/images/cover/c14f698c45f445a5ba9dba395f26d642/1000x1000-000000-80-0-0.jpg'],
     ['In the End', 'Linkin Park', 2000, 'Rock', 217, 8, 'Hybrid Theory', 'https://cdn-images.dzcdn.net/images/cover/033a271b5ec10842c287827c39244fb5/1000x1000-000000-80-0-0.jpg'],
     ['Numb', 'Linkin Park', 2003, 'Rock', 188, 13, 'Meteora', 'https://cdn-images.dzcdn.net/images/cover/882448ab63952aa16e502c82db2df160/1000x1000-000000-80-0-0.jpg'],
     ['Chop Suey!', 'System Of A Down', 2001, 'Metal', 210, 6, 'Toxicity', 'https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/ba/e7/84/bae7844a-4b22-eb21-51f7-68930c5d3437/888880467751.jpg/300x300bb.jpg'],
     ['Toxic', 'Britney Spears', 2003, 'Pop', 199, 6, 'In The Zone', 'https://cdn-images.dzcdn.net/images/cover/8a2b95cda407d004d829831d20e2e20b/1000x1000-000000-80-0-0.jpg'],
     ['Since U Been Gone', 'Kelly Clarkson', 2004, 'Pop', 189, 2, 'Breakaway', 'https://cdn-images.dzcdn.net/images/cover/ce2a4077de90c1b5c9ce0f46321611a8/1000x1000-000000-80-0-0.jpg'],
-    ['Bad Romance', 'Lady Gaga', 2009, 'Pop', 295, 1, 'Bad Romance', 'https://cdn-images.dzcdn.net/images/cover/113b8636fb6571bd9d6a50a5fe9b37ff/1000x1000-000000-80-0-0.jpg'],
+    ['Bad Romance', 'Lady Gaga', 2009, 'Pop', 295, 1, 'The Fame Monster', 'https://cdn-images.dzcdn.net/images/cover/113b8636fb6571bd9d6a50a5fe9b37ff/1000x1000-000000-80-0-0.jpg'],
     ['Poker Face', 'Lady Gaga', 2008, 'Pop', 237, 4, 'The Fame', 'https://cdn-images.dzcdn.net/images/cover/cc24d60a998e1a296f0c22efa8ddffd2/1000x1000-000000-80-0-0.jpg'],
     ['Rehab', 'Amy Winehouse', 2006, 'R&B/Soul', 214, 1, 'Back To Black', 'https://cdn-images.dzcdn.net/images/cover/5772b495f0dcdf660d0fc88c4c38a3fa/1000x1000-000000-80-0-0.jpg'],
     ['Valerie', 'Mark Ronson', 2007, 'Pop', 219, 5, 'Version', 'https://cdn-images.dzcdn.net/images/cover/aa17bc2f15022dd727fd21922e90c9c9/1000x1000-000000-80-0-0.jpg'],
     ['Royals', 'Lorde', 2013, 'Pop', 190, 3, 'Pure Heroine', 'https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/96/a5/09/96a50916-169b-724c-b722-b8c474406352/13UAAIM68691.rgb.jpg/300x300bb.jpg'],
     ['Green Light', 'Lorde', 2017, 'Pop', 235, 1, 'Melodrama', 'https://cdn-images.dzcdn.net/images/cover/0c424dbe627530cd06a6fd408baba3f3/1000x1000-000000-80-0-0.jpg'],
     ['Kill Bill', 'SZA', 2022, 'R&B/Soul', 154, 2, 'SOS', 'https://cdn-images.dzcdn.net/images/cover/a3c3b409f0d5bd781821ec0fd79d5b15/1000x1000-000000-80-0-0.jpg'],
-    ['Good Days', 'SZA', 2020, 'R&B/Soul', 279, 1, 'Good Days', 'https://cdn-images.dzcdn.net/images/cover/8aafccd5fc82acdebc88372bd1bef371/1000x1000-000000-80-0-0.jpg'],
+    ['Good Days', 'SZA', 2020, 'R&B/Soul', 279, 22, 'SOS', 'https://cdn-images.dzcdn.net/images/cover/a3c3b409f0d5bd781821ec0fd79d5b15/1000x1000-000000-80-0-0.jpg'],
     ['Heat Waves', 'Glass Animals', 2020, 'Alternative', 239, 14, 'Dreamland', 'https://cdn-images.dzcdn.net/images/cover/04ea51c6eb90a6208f2e47da861cf1a5/1000x1000-000000-80-0-0.jpg'],
     ['Electric Feel', 'MGMT', 2007, 'Alternative', 230, 4, 'Oracular Spectacular', 'https://cdn-images.dzcdn.net/images/cover/751372bcbd63a38e6ec6ef8bd448d687/1000x1000-000000-80-0-0.jpg'],
     ['Kids', 'MGMT', 2007, 'Alternative', 303, 5, 'Oracular Spectacular', 'https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/72/f3/ed/72f3edba-cbb0-4887-bb89-4aedf97ecd12/888880287779.jpg/300x300bb.jpg'],
@@ -26378,7 +26601,7 @@ function playDismissAnimation(gateEl, callback) {
 
   /* --- game state -------------------------------------------------------- */
   var mode = 'album', answer = null, rows = [];
-  var elModal, elRows, elInput, elSugg, elLeft, elHint, elResult, elDate, elCount;
+  var elModal, elRows, elInput, elGo, elLeft, elHint, elResult, elDate, elCount;
 
   function setMode(m) {
     mode = m;
@@ -26396,8 +26619,7 @@ function playDismissAnimation(gateEl, callback) {
   function render() {
     answer = answerFor(mode);
     var st = loadState(mode);
-    closeSugg();
-    elDate.textContent = todayKey();
+    elDate.textContent = new Date().toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
     // The song board's wide column is Length, the album's is Runtime, and
     // they sit in different places; the class picks the right column widths.
     elRows.className = 'drop-rows' + (mode === 'song' ? ' song' : '');
@@ -26414,6 +26636,7 @@ function playDismissAnimation(gateEl, callback) {
     st.g.forEach(function (gi) { addRow(POOL[mode][gi], true); });
     elInput.disabled = st.done;
     elInput.value = '';
+    elGo.disabled = true;
     refreshStatus();
     if (st.done) showResult(st.won);
     updateCardStatus();
@@ -26605,7 +26828,7 @@ function playDismissAnimation(gateEl, callback) {
     elInput.classList.add('drop-bump');
     elCount.textContent = msg;
     clearTimeout(bumpTimer);
-    bumpTimer = setTimeout(refreshStatus, 1300);
+    bumpTimer = setTimeout(refreshStatus, msg.length > 16 ? 2800 : 1300); // a sentence needs time to be read
   }
 
   function shareGrid() {
@@ -26621,7 +26844,7 @@ function playDismissAnimation(gateEl, callback) {
   }
   // Same split as Earworm: the grid is what goes on screen, the link is what
   // goes on the clipboard. One definition of each.
-  function shareText() { return shareGrid() + '\nvinall.xyz'; }
+  function shareText() { return shareGrid() + '\n' + Native.host; }
 
   function showResult(won) {
     var sub = answer.artist + ' · ' + (answer.year || '') + (answer.genre ? ' · ' + answer.genre : '');
@@ -26658,75 +26881,90 @@ function playDismissAnimation(gateEl, callback) {
     el.textContent = bits.join(' · ');
   }
 
-  /* --- guess autocomplete, over the list and nothing else -----------------
-     Local, so it answers on the keystroke rather than after a round trip,
-     and it can only ever offer a record that could actually be today's. */
-  var suggestItems = [], suggestActive = -1;
-  function closeSugg() {
-    elSugg.classList.remove('open');
-    elSugg.innerHTML = '';
-    suggestItems = [];
-    suggestActive = -1;
-    elInput.setAttribute('aria-expanded', 'false');
+  /* --- typed guesses, resolved against the list -------------------------
+     No suggestions (2026-11-17): a dropdown over the answer pool was a list
+     of every possible answer. You type a record and press Guess; resolve()
+     decides which record in today's list you meant. It is forgiving about
+     HOW it is written (case, accents, punctuation, "the", an edition tail,
+     a typo or two, "Title by Artist" / "Artist - Title") and never about
+     WHICH record: a miss spends nothing and says so, and two records that
+     answer equally well ask for the artist rather than guessing for you.
+     Drop.resolve is exported for scripts/tests/premium.spec.mjs. */
+  function rkey(s) {
+    return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+      .replace(/['’ʼ`]/g, '').replace(/&/g, ' and ')
+      .replace(/\(.*?\)|\[.*?\]/g, ' ').replace(/\bfeat\.?\s.*$/, ' ')
+      .replace(/[^a-z0-9]+/g, ' ').replace(/\bthe\b/g, ' ').replace(/\s+/g, ' ').trim();
   }
-
-  function searchPool(q) {
-    var n = flat(q);
-    if (!n) return [];
-    var st = loadState(mode), out = [];
-    POOL[mode].forEach(function (r) {
-      var name = flat(r.name), artist = flat(r.artist), both = name + ' ' + artist;
-      var rank = -1;
-      if (name.indexOf(n) === 0) rank = 0;
-      else if (artist.indexOf(n) === 0) rank = 1;
-      else if (name.indexOf(n) !== -1) rank = 2;
-      else if (both.indexOf(n) !== -1) rank = 3;
-      if (rank === -1) return;
-      out.push({ r: r, rank: rank, used: st.g.indexOf(r.i) !== -1 });
-    });
-    out.sort(function (a, b) {
-      if (a.used !== b.used) return a.used ? 1 : -1;
-      if (a.rank !== b.rank) return a.rank - b.rank;
-      return a.r.name.localeCompare(b.r.name);
-    });
-    return out.slice(0, 8);
-  }
-
-  function runSuggest(q) {
-    var items = searchPool(q);
-    suggestItems = items;
-    suggestActive = -1;
-    if (!items.length) {
-      elSugg.innerHTML = '<div class="g-sugg-empty">Nothing in today’s list matches “' + esc(q) + '”.</div>';
-      elSugg.classList.add('open');
-      elInput.setAttribute('aria-expanded', 'true');
-      return;
+  function rlev(a, b, max) {
+    if (Math.abs(a.length - b.length) > max) return max + 1;
+    var prev = [], cur, i, j;
+    for (j = 0; j <= b.length; j++) prev[j] = j;
+    for (i = 1; i <= a.length; i++) {
+      cur = [i];
+      for (j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = cur;
     }
-    elSugg.innerHTML = items.map(function (it, i) {
-      return '<div class="g-sugg-item' + (it.used ? ' used' : '') + '" role="option" data-i="' + i + '">' +
-        '<img src="' + thumb(esc(it.r.art || ''),320) + '" alt="" decoding="async" loading="lazy" onerror="this.style.visibility=\'hidden\'">' +
-        '<div><div class="g-sugg-name">' + esc(it.r.name) + '</div>' +
-        '<div class="g-sugg-genre">' + esc(it.r.artist) + (it.used ? ' · already guessed' : '') + '</div></div></div>';
-    }).join('');
-    elSugg.classList.add('open');
-    elInput.setAttribute('aria-expanded', 'true');
-    elSugg.querySelectorAll('.g-sugg-item').forEach(function (el) {
-      el.addEventListener('click', function () { choose(+el.dataset.i); });
+    return prev[b.length];
+  }
+  function digitsOf(s) { return (s.match(/\d+/g) || []).join(','); }
+  // One typo up to 7 letters, two up to 15, three beyond. Numbers must agree.
+  function close(g, t) {
+    if (!g || !t || digitsOf(g) !== digitsOf(t)) return false;
+    var tol = t.length >= 16 ? 3 : t.length >= 8 ? 2 : t.length >= 4 ? 1 : 0;
+    return rlev(g, t, tol) <= tol;
+  }
+  function artistOk(g, artist) {
+    var a = rkey(artist); g = rkey(g);
+    return !!g && (g === a || close(g, a) || (g.length >= 3 && (a.indexOf(g) === 0 || a.split(' and ')[0] === g)));
+  }
+  // 100 exact, 90 the title before a subtitle or edition, 70 a typo; 0 no.
+  function titleScore(g, title) {
+    var k = rkey(g), t = rkey(title);
+    if (!k) return 0;
+    if (k === t) return 100;
+    var base = rkey(window.VinalTitles ? VinalTitles.albumBase(title) : title);
+    var head = rkey(String(title).split(/\s*[:,(\[–—]\s*|\s+-\s+/)[0]);
+    if (k === base || (head.length >= 3 && k === head)) return 90;
+    if (close(k, t) || close(k, base)) return 70;
+    return 0;
+  }
+  function resolve(q, list) {
+    var raw = String(q || '').trim();
+    list = list || POOL[mode];
+    if (!rkey(raw)) return { status: 'empty' };
+    var reads = [{ t: raw, a: '' }];
+    var by = raw.split(/\s+by\s+/i), dash = raw.split(/\s+[-–—]\s+/);
+    if (by.length === 2) reads.push({ t: by[0], a: by[1] });
+    if (dash.length === 2) reads.push({ t: dash[1], a: dash[0] }, { t: dash[0], a: dash[1] });
+    var best = [], top = 0;
+    list.forEach(function (r) {
+      var s = 0;
+      reads.forEach(function (p) {
+        if (p.a && !artistOk(p.a, r.artist)) return;
+        var sc = titleScore(p.t, r.name);
+        if (sc && p.a) sc += 5;           // naming the artist breaks a tie
+        if (sc > s) s = sc;
+      });
+      if (!s) return;
+      if (s > top) { top = s; best = [r]; } else if (s === top) best.push(r);
     });
+    if (!best.length) return { status: 'none' };
+    var first = best[0];
+    if (best.every(function (r) { return sameRecord(r, first); })) return { status: 'ok', record: first };
+    return { status: 'ambiguous', records: best };
   }
 
-  function choose(i) {
-    var it = suggestItems[i];
-    if (!it) return;
-    closeSugg();
-    elInput.value = '';
-    submitGuess(it.r);
-  }
-  function highlight() {
-    elSugg.querySelectorAll('.g-sugg-item').forEach(function (el, i) {
-      el.classList.toggle('active', i === suggestActive);
-      if (i === suggestActive && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
-    });
+  function submitTyped() {
+    var st = loadState(mode);
+    if (st.done || !answer) return;
+    var res = resolve(elInput.value);
+    if (res.status === 'empty') { elInput.focus(); return; }
+    if (res.status === 'none') { bumpInput('Not in today’s list. Check the spelling.'); return; }
+    if (res.status === 'ambiguous') { bumpInput('More than one record has that name. Add the artist.'); return; }
+    if (st.g.indexOf(res.record.i) !== -1) { bumpInput('Already guessed'); return; }
+    elInput.value = ''; elGo.disabled = true;
+    submitGuess(res.record);
   }
 
   /* --- wiring ------------------------------------------------------------ */
@@ -26734,14 +26972,14 @@ function playDismissAnimation(gateEl, callback) {
     elModal.classList.add('open');
     render();
   }
-  function closeDrop() { elModal.classList.remove('open'); closeSugg(); }
+  function closeDrop() { elModal.classList.remove('open'); }
 
   function init() {
     elModal = document.getElementById('drop-modal');
     if (!elModal) return;
     elRows = document.getElementById('drop-rows');
     elInput = document.getElementById('drop-input');
-    elSugg = document.getElementById('drop-sugg');
+    elGo = document.getElementById('drop-go');
     elLeft = document.getElementById('drop-left');
     elCount = document.getElementById('drop-count');
     elHint = document.getElementById('drop-hint');
@@ -26754,18 +26992,9 @@ function playDismissAnimation(gateEl, callback) {
       b.addEventListener('click', function () { if (b.dataset.dropMode !== mode) setMode(b.dataset.dropMode); });
     });
 
-    elInput.addEventListener('input', function () { runSuggest(elInput.value.trim()); });
-    elInput.addEventListener('focus', function () { if (elInput.value.trim()) runSuggest(elInput.value.trim()); });
-    elInput.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') { closeSugg(); return; }
-      if (!suggestItems.length) return;
-      if (e.key === 'ArrowDown') { e.preventDefault(); suggestActive = (suggestActive + 1) % suggestItems.length; highlight(); }
-      else if (e.key === 'ArrowUp') { e.preventDefault(); suggestActive = (suggestActive - 1 + suggestItems.length) % suggestItems.length; highlight(); }
-      else if (e.key === 'Enter') { e.preventDefault(); choose(suggestActive === -1 ? 0 : suggestActive); }
-    });
-    document.addEventListener('click', function (e) {
-      if (!elSugg.contains(e.target) && e.target !== elInput) closeSugg();
-    });
+    // Enter or the button; the form never submits itself as you type.
+    document.getElementById('drop-search').addEventListener('submit', function (e) { e.preventDefault(); submitTyped(); });
+    elInput.addEventListener('input', function () { elGo.disabled = !elInput.value.trim(); });
 
     var card = document.getElementById('drop-card');
     if (card) card.addEventListener('click', openDrop);
@@ -26777,6 +27006,7 @@ function playDismissAnimation(gateEl, callback) {
       window.__dropAnswerOn = function (m, day) { var r = answerFor(m, day); return r && r.name; };
       window.__dropRaw = function (m) { var r = rawAnswerFor(m); return r && r.i; };
       window.__dropPool = function (m) { return POOL[m].map(function (r) { return r.name; }); };
+      window.__dropResolve = function (q, m) { var r = resolve(q, POOL[m || mode]); return { status: r.status, name: r.record && r.record.name }; };
     }
     window.paintDropCard = updateCardStatus;
     // Read by the Arcade nav badge: both of today's puzzles finished.
@@ -27736,7 +27966,11 @@ function drawSafety(host, prof, isOwner) {
         '<button class="btn-mini" id="user-block">' + (isBlocked(prof.id) ? 'Unblock' : 'Block') + '</button>' +
       '</div>';
   }
-  host.appendChild(box);
+  /* Your own Account box goes to the foot of the page (#prof-account, after
+     Lore), not halfway down above it. Settings has the same delete. */
+  const foot = document.getElementById('prof-account');
+  if (foot) foot.innerHTML = '';
+  (isOwner && foot ? foot : host).appendChild(box);
 
   const del = box.querySelector('#acct-delete');
   if (del) del.addEventListener('click', function () { openDeleteAccount(); });
@@ -29722,9 +29956,9 @@ window.renderAdminStats = renderAdminStats;
        somebody who has rated nothing come back tomorrow, which is precisely
        the wrong thing to put behind a gate. */
     'recall-card':      { need: 0,  label: 'Recall' },
-    'ew-card':          { need: 3,  label: 'Earworm' },
+    'ew-card':          { need: 0,  label: 'Earworm' },          // static pool: open day one (1.1)
     'cover':            { need: 5,  label: 'Guess the Cover' },
-    'tracklist':        { need: 10, label: 'Guess from Tracklist' },
+    'tracklist':        { need: 0,  label: 'Guess from Tracklist' }, // any artist, no crate needed (1.1)
     'year':             { need: 12, label: 'Guess the Year' },
     'coverx':           { need: 20, label: 'Cover EXTREME' },
     'war-card':         { need: 25, label: 'Bid Wars' },
@@ -29733,9 +29967,9 @@ window.renderAdminStats = renderAdminStats;
     // pool ran out inside a single run. It sits with Bid Wars now.
     'hl-card':          { need: 25, label: 'Higher or Lower' },
     // Blitz asks about records everybody knows rather than yours, so it needs
-    // no crate at all — but a game grid where everything is open on day one is
-    // a wall again. Five is one sitting.
-    'blitz-card':       { need: 5,  label: 'Cover Fire' }
+    // no crate at all. Open on day one since 1.1: it is one of the two games the
+    // advert shows, and a stranger met it behind a padlock.
+    'blitz-card':       { need: 0,  label: 'Cover Fire' }           // static pool: open day one (1.1)
   };
   var SEEN_KEY = 'crate_unlocks_seen';
   // Held-back games (assets/apple.js) have no gate to announce.
@@ -30087,6 +30321,7 @@ window.renderAdminStats = renderAdminStats;
     return f(name) + '|' + f(artist);
   }
   function isRatedForMarket(albumId, name, artist) {
+    if (window.Listened && Listened.has(albumId, name, artist)) return true;
     var all = window.loadAlbums ? loadAlbums() : {};
     if (all[albumId] && typeof all[albumId].score === 'number') return true;
     if (!_ratedIdx) {
@@ -30524,7 +30759,7 @@ window.renderAdminStats = renderAdminStats;
       // is what stops somebody reaching for a record they cannot actually buy.
       var rated = isRatedForMarket(a.album_id, a.name, a.artist);
       action = !rated
-        ? '<span class="btn-mini col-buy" title="Rate this record first">Rate to unlock</span>'
+        ? '<span class="btn-mini col-buy" title="Rate it, or mark it listened, first">Listen to unlock</span>'
         /* The shelf could not be read, so whether you already own this is
            unknown. Offering Buy on a guess is how owned records grew Buy
            buttons; the server would refuse, but the card should not ask. */
@@ -32203,6 +32438,11 @@ window.renderAdminStats = renderAdminStats;
   var BATCH        = 12;  // what one /api/album-streams request will value
   var MAX_BATCHES  = 4;   // ceiling on the fetching a single run may do
   var MIN_PLAYABLE = 6;   // below this there is no game worth starting
+  /* ONE DECK SIZE FOR EVERYBODY. A run draws from 25 of your records (the
+     unlock size), picked fresh each run, so the longest run possible is the
+     same whether the crate holds 25 records or 900 and the streams board
+     compares like with like. A bigger crate buys variety, not a longer run. */
+  var DECK = 25;
   var MIN_RATED    = 25;  // the unlock gate, mirrored in GATES
   var DAILY_RUNS   = 3;   // runs a day, and it is the runs that are capped
   var BEST_KEY = 'crate_hl_best';
@@ -32341,7 +32581,7 @@ window.renderAdminStats = renderAdminStats;
   function paintStart() {
     var n = rated().length, scored = scoredAlbums().length;
     el('hl-blurb').textContent = mode === 'streams'
-      ? 'Which of your records has the higher VINALL Value? Drawn from the ' + n + ' album' + (n === 1 ? '' : 's') + ' in your crate.'
+      ? 'Which of your records has the higher VINALL Value? Each run deals 25 of the ' + n + ' album' + (n === 1 ? '' : 's') + ' in your crate.'
       : 'Which did you score higher? ' + scored + ' of your albums have a rating.';
     el('hl-best').textContent = best();
 
@@ -32442,6 +32682,7 @@ window.renderAdminStats = renderAdminStats;
   async function buildPool() {
     pool = []; used = new Set(); batches = 0; topPromise = null;
     queue = shuffle(rated());
+    if (mode === 'streams') queue = queue.slice(0, DECK);
 
     if (mode === 'rating') {
       // Everything needed is already on the device.
@@ -32723,7 +32964,7 @@ window.renderAdminStats = renderAdminStats;
     show('hl-over');
     el('hl-over-score').textContent = points;
     el('hl-over-sub').textContent = exhausted
-      ? 'That is your whole crate — ' + score + ' in a row, and nothing left to ask you about.'
+      ? (mode === 'streams' ? 'That is the whole deck — ' + score + ' in a row, and nothing left to ask you about.' : 'That is your whole crate — ' + score + ' in a row, and nothing left to ask you about.')
       : score === 0
         ? 'Straight out. It happens.'
         : score + ' in a row, up to ×' + multFor(Math.max(score - 1, 0)) + '. ' +
@@ -32869,6 +33110,17 @@ window.renderAdminStats = renderAdminStats;
   var MAX_SCORE = 4200;
   var BUILD_V = 2;             // mirrored by blitz_matches.build_v
   var BEST_KEY = 'crate_blitz_best';
+  /* Song rounds, outside build 1/2 matches (so: daily, solo, and any match whose
+     row says 3+). A song filed under an album of its own name ("Stronger" off
+     "Stronger") is never asked: its real album is in the pool as a decoy and was
+     being marked wrong. Decoys are compared folded, so "A Night at the Opera" and
+     "A Night At The Opera" are one record. Build 1/2 matches keep the old rules
+     so both players are dealt the same ten; head-to-heads move over when the
+     blitz_matches.build_v default goes to 3 (and BUILD_V with it). */
+  var songFix = true;
+  function fold(x) { return String(x || '').normalize('NFD').toLowerCase().replace(/[^a-z0-9]+/g, ''); }
+  function songOk(s) { return !songFix || fold(s[0]) !== fold(s[6]); }
+  function notAlbum(a, song) { return songFix ? fold(a[0]) !== fold(song[6]) : a[0] !== song[6]; }
 
   // round index -> choices, seconds, and how close the comparisons may get
   function shape(i) {
@@ -32974,13 +33226,13 @@ window.renderAdminStats = renderAdminStats;
   // The song-to-album round. SONG_ROWS carries the album's own artwork, so the
   // answer is a real sleeve rather than a line of text.
   function qFromSong(r, sh) {
-    var ss = songs().filter(function (s) { return s[6] && s[7]; });
+    var ss = songs().filter(function (s) { return s[6] && s[7] && songOk(s); });
     var pool = albums();
     if (!ss.length || pool.length < sh.n + 2) return null;
     for (var attempt = 0; attempt < 40; attempt++) {
       var song = pick(r, ss);
       var right = { name: song[6], artist: song[1], art: song[7] };
-      var others = pool.filter(function (a) { return a[0] !== song[6]; });
+      var others = pool.filter(function (a) { return notAlbum(a, song); });
       if (sh.tight >= 1) {
         // Decoys by the same artist where possible: knowing the band is not
         // the same as knowing which record the song is off.
@@ -33092,13 +33344,13 @@ window.renderAdminStats = renderAdminStats;
      track one, which is a different thing to know: an opener is the track
      people actually recognise a sleeve by. */
   function qOpener(r, sh) {
-    var ss = songs().filter(function (x) { return x[5] === 1 && x[6] && x[7]; });
+    var ss = songs().filter(function (x) { return x[5] === 1 && x[6] && x[7] && songOk(x); });
     var pool = albums();
     if (!ss.length || pool.length < sh.n + 2) return null;
     for (var attempt = 0; attempt < 40; attempt++) {
       var song = pick(r, ss);
       var right = { name: song[6], artist: song[1], art: song[7] };
-      var others = pool.filter(function (a) { return a[0] !== song[6]; });
+      var others = pool.filter(function (a) { return notAlbum(a, song); });
       if (sh.tight >= 1) {
         var same = others.filter(function (a) { return a[1] === song[1]; });
         if (same.length >= sh.n - 1) others = same;
@@ -33190,6 +33442,7 @@ window.renderAdminStats = renderAdminStats;
        how many random numbers `shuffled` draws, so an entry that never
        produces anything would still move every other question along. */
     var kinds = (opts.v === 1 ? KINDS_V1 : KINDS_V2);
+    songFix = !(opts.v === 1 || opts.v === 2);
     if (opts.personal) {
       var extra = PERSONAL.filter(function (f) { return f.ready(); });
       if (extra.length) kinds = kinds.concat(extra);
@@ -33254,7 +33507,7 @@ window.renderAdminStats = renderAdminStats;
   function shareText(rec) {
     var marks = (rec.marks || []).map(function (ok) { return ok ? '\u25cf' : '\u25cb'; }).join('');
     return NAME + ' #' + rec.day + ' \u2014 ' + (rec.score || 0).toLocaleString('en-GB') + '\n' +
-      marks + '  ' + (rec.correct || 0) + '/' + ROUNDS + '\n' + 'vinall.xyz';
+      marks + '  ' + (rec.correct || 0) + '/' + ROUNDS + '\n' + Native.host;
   }
 
   window.Blitz = {
@@ -34561,12 +34814,12 @@ window.renderAdminStats = renderAdminStats;
       return { title: 'RECALL — Endless', lines: [
         rec.songs + ' song' + (rec.songs === 1 ? '' : 's') + ' · ' + (rec.score || 0).toLocaleString('en-GB') + ' points',
         'best streak ' + (rec.bestStreak || 0) + ' · average reveal ' + (rec.avgReveal || 0).toFixed(1) + 's'
-      ], url: 'vinall.xyz' };
+      ], url: Native.host };
     }
     return { title: 'RECALL #' + rec.day, lines: [
       marks + '  ' + (rec.correct ? (STEPS[rec.step] + '.0s') : 'missed'),
       (rec.score || 0).toLocaleString('en-GB') + ' points'
-    ], url: 'vinall.xyz' };
+    ], url: Native.host };
   }
   function shareText(rec) {
     var c = shareCard(rec);
@@ -35866,17 +36119,18 @@ window.renderAdminStats = renderAdminStats;
   async function renderListeningImport() {
     var host = document.getElementById('listening-import');
     if (!host) return;
-    host.innerHTML = '';
-    if (!on()) return;
+    // The old panel stays up until the new one is ready (1.1): clearing first
+    // made the section vanish and come back, moving the page, on every visit.
+    if (!on()) { host.innerHTML = ''; return; }
 
     // Your listening history is yours; it is never drawn on somebody else's
     // profile page, which is the same view.
     var viewing = new URLSearchParams(location.search).get('u');
-    if (viewing && viewing !== uid()) return;
-    if (!(await available())) return;                 // migration not applied yet
+    if (viewing && viewing !== uid()) { host.innerHTML = ''; return; }
+    if (!(await available())) { host.innerHTML = ''; return; }   // migration not applied yet
 
-    var mine = await listeningPlays(true);
-    var total = await countRows();
+    var both = await Promise.all([listeningPlays(true), countRows()]);
+    var mine = both[0], total = both[1];
     var totalPlays = mine.reduce(function (s, r) { return s + (r.plays || 0); }, 0);
 
     host.innerHTML =
@@ -35891,7 +36145,9 @@ window.renderAdminStats = renderAdminStats;
         : '<p class="reco-note">Bring in your Spotify — listening, liked songs and playlists in one drop. ' +
           '<button class="btn-mini" id="lh-spotify" style="margin-left:6px;">Bring in Spotify</button></p>') +
       '<div class="g-field" style="max-width:460px;">' +
-        '<input type="file" id="lh-file" accept=".json,application/json" multiple>' +
+        // The app's own drop target, not the browser's "Choose Files / No file chosen".
+        '<label class="imp-drop" style="position:relative;"><input type="file" id="lh-file" accept=".json,application/json" multiple>' +
+        '<span>Choose listening files</span><small>StreamingHistory or Extended history .json, from your Spotify data</small></label>' +
       '</div>' +
       '<div id="lh-out" style="margin-top:8px;"></div>' +
       (mine.length
@@ -36339,8 +36595,8 @@ window.renderAdminStats = renderAdminStats;
      The rule now: **put somebody in a situation and make them take a side.**
      Not one question here has a personality. The app never nudges you, never
      says "be honest", never assumes what you are thinking. It states a
-     scenario flatly and the options do all the work. "Someone puts this on the
-     aux." carries more than any amount of voice, because the answer is a
+     scenario flatly and the options do all the work. "A mate puts this on in
+     the car." carries more than any amount of voice, because the answer is a
      verdict and a verdict is quotable.
 
      Three tests every entry passes:
@@ -36351,7 +36607,7 @@ window.renderAdminStats = renderAdminStats;
        * Every option survives the receipt. `findReceipt` quotes answers back
          verbatim as `You said "X" about <record>` 45 days later, so an option
          that cannot finish that sentence is a dead end rather than a weak
-         choice. "Taking the aux back" works. "A room" never did.
+         choice. "Change it" works. "A room" never did.
 
      Three or four options beats six. The old library padded to five or nine
      and the extra ones were always taxonomy — a three-way with real stakes is
@@ -36365,121 +36621,145 @@ window.renderAdminStats = renderAdminStats;
        structure   — how the album is built (album-only)
   */
   var QUESTIONS = [
+    /* Rewritten 2026-11-17. Every question asks for ONE decision a person can
+       make in a second, and every option is a different answer to it: no
+       option that answers another question ("Vibe", "Myself"), and no
+       scenario you have to decode first ("This artist hands you the aux").
+       Ids are kept where the question still means the same thing, so old
+       answers keep counting; a question whose meaning changed got a new id.
+       scripts/today.selfcheck.mjs holds the library to these rules. */
+
     // ---- stance: a verdict, usually with someone watching -----------------
-    { id: 'stay-skip', tone: 'stance', kinds: ['album','song'], text: 'This comes on. Staying or skipping?',
-      opts: ['Staying', 'Skipping', 'Depends on the mood'] },
-    { id: 'aux-someone', tone: 'stance', kinds: ['album','song'], text: 'Someone puts this on the aux.',
-      opts: ['W', 'Fine', 'Taking the aux back'] },
-    { id: 'profile-seen', tone: 'stance', kinds: ['album','song'], text: 'You see this on someone’s profile.',
-      opts: ['Good taste', 'Interesting', 'Red flag'] },
-    { id: 'one-song-aux', tone: 'stance', kinds: ['album','song'], text: 'You get the aux for one song. This or something else?',
-      opts: ['This', 'Something else', 'Depends'] },
-    { id: 'artist-aux', tone: 'stance', kinds: ['album','song'], text: 'This artist hands you the aux.',
-      opts: ['I trust them', 'Nervous', 'Give it back'] },
-    { id: 'overrated', tone: 'stance', kinds: ['album','song'], text: 'Someone says this is overrated.',
-      opts: ['They’re wrong', 'Fair take', 'They’re right'] },
-    { id: 'underrated', tone: 'stance', kinds: ['album','song'], text: 'Someone says this is underrated.',
-      opts: ['Facts', 'Maybe', 'They’re chatting shit'] },
-    { id: 'skip-annoyed', tone: 'stance', kinds: ['album','song'], text: 'Would you be annoyed if someone skipped this?',
-      opts: ['Yes', 'A little', 'Not at all'] },
-    { id: 'playlist-find', tone: 'stance', kinds: ['album','song'], text: 'You find this on someone’s playlist.',
-      opts: ['Adding it to mine', 'Fair enough', 'Not for me'] },
-    { id: 'their-favourite', tone: 'stance', kinds: ['album','song'], text: 'One person says this is their favourite.',
-      opts: ['Respect', 'Interesting choice', 'Basic', 'I’m judging them'] },
-    { id: 'defend-one', tone: 'stance', kinds: ['album','song'], text: 'You can only defend one thing about this.',
-      opts: ['Lyrics', 'Production', 'Vocals', 'Vibe', 'Nothing needs defending'] },
-    { id: 'in-front', tone: 'stance', kinds: ['album','song'], text: 'You’re putting this on in front of everyone.',
-      opts: ['No hesitation', 'Depends who’s there', 'Absolutely not'] },
-    { id: 'send-it', tone: 'stance', kinds: ['album','song'], text: 'Would you send this to someone?',
-      opts: ['Already have', 'Definitely', 'Maybe', 'Never'] },
-    { id: 'intro-track', tone: 'stance', kinds: ['album','song'], text: 'You have to introduce someone to this artist with one thing.',
-      opts: ['This', 'Definitely not this', 'Depends on the person'] },
-    { id: 'vinyl-15', tone: 'stance', kinds: ['album'], text: 'You see this on vinyl for £15.',
-      opts: ['Buying', 'Thinking about it', 'Leaving it', 'This doesn’t have a vinyl🥺'] },
-    { id: 'vs-biggest', tone: 'stance', kinds: ['song'], text: 'This or the artist’s biggest song?',
-      opts: ['This', 'Biggest song', 'Neither'] },
+    { id: 'stay-skip', tone: 'stance', kinds: ['album','song'], text: 'It comes on shuffle. Skip or let it play?',
+      opts: ['Let it play', 'Depends on the mood', 'Skip'] },
+    { id: 'friend-puts-on', tone: 'stance', kinds: ['album','song'], text: 'A mate puts this on in the car.',
+      opts: ['Turn it up', 'Fair enough', 'Change it'] },
+    { id: 'profile-seen', tone: 'stance', kinds: ['album','song'], text: 'It’s in someone’s top five. First impression?',
+      opts: ['Good taste', 'Fair enough', 'Red flag'] },
+    { id: 'party-pick', tone: 'stance', kinds: ['song'], text: 'You get to pick one song at a party. This one?',
+      opts: ['Yes', 'Later in the night', 'No'] },
+    { id: 'party-pick-album', tone: 'stance', kinds: ['album'], text: 'You get to pick one song at a party. Is it off this?',
+      opts: ['Yes', 'Later in the night', 'No'] },
+    { id: 'overrated', tone: 'stance', kinds: ['album','song'], text: 'Someone calls this overrated.',
+      opts: ['They’re wrong', 'They’ve got a point', 'They’re right'] },
+    { id: 'underrated', tone: 'stance', kinds: ['album','song'], text: 'Someone calls this underrated.',
+      opts: ['Agreed', 'It gets enough love', 'If anything it’s overrated'] },
+    { id: 'skip-annoyed', tone: 'stance', kinds: ['album','song'], text: 'Someone skips it halfway through.',
+      opts: ['Offended', 'Don’t mind', 'I’d have skipped it too'] },
+    { id: 'their-favourite', tone: 'stance', kinds: ['album','song'], text: 'Someone tells you this is their favourite ever.',
+      opts: ['Respect', 'Bold choice', 'Basic'] },
+    { id: 'best-thing', tone: 'stance', kinds: ['album','song'], text: 'What’s the best thing about it?',
+      opts: ['The lyrics', 'The production', 'The voice', 'The hooks'] },
+    { id: 'family-room', tone: 'stance', kinds: ['album','song'], text: 'Your family’s in the room. Would you put this on?',
+      opts: ['Without thinking', 'After checking the lyrics', 'Absolutely not'] },
+    { id: 'send-it', tone: 'stance', kinds: ['album','song'], text: 'Have you ever sent this to someone?',
+      opts: ['More than once', 'Once', 'Never'] },
+    { id: 'intro-track', tone: 'stance', kinds: ['album','song'], text: 'Someone’s never heard this artist. Should they start here?',
+      opts: ['Yes, start here', 'Save it for later', 'No, start elsewhere'] },
+    { id: 'vinyl-15', tone: 'stance', kinds: ['album'], text: 'It’s on vinyl for £15.',
+      opts: ['Buying it', 'Thinking about it', 'Leaving it'] },
+    { id: 'vs-biggest', tone: 'stance', kinds: ['song'], text: 'This or the artist’s biggest hit?',
+      opts: ['This', 'The hit', 'This is the hit'] },
+    { id: 'their-best', tone: 'stance', kinds: ['album'], text: 'Is this their best album?',
+      opts: ['Yes', 'Close second', 'Not even close', 'Only one I know'] },
+    { id: 'best-on-album', tone: 'stance', kinds: ['song'], text: 'Is this the best song on its album?',
+      opts: ['Yes', 'Top three', 'Not really', 'Haven’t heard the album'] },
+    { id: 'year-best', tone: 'stance', kinds: ['album'], text: 'Was it the best album of its year?',
+      opts: ['Easily', 'Top five', 'Not close'] },
+    { id: 'ten-years', tone: 'stance', kinds: ['album','song'], text: 'Will it still sound good in ten years?',
+      opts: ['Yes', 'Parts of it', 'No, it’s of its time'] },
+    { id: 'live-near', tone: 'stance', kinds: ['album','song'], text: 'They’re playing it live near you next month.',
+      opts: ['Getting tickets', 'Only if they’re cheap', 'Not bothered'] },
+    { id: 'cover-it', tone: 'stance', kinds: ['song'], text: 'Could anyone cover this better?',
+      opts: ['No chance', 'Maybe', 'Easily'] },
 
     // ---- habit: when and how it actually gets played ----------------------
-    { id: 'actually-play', tone: 'habit', kinds: ['album','song'], text: 'You actually play this?',
-      opts: ['All the time', 'Sometimes', 'Rarely', 'Never'] },
-    { id: 'twoam', tone: 'habit', kinds: ['album','song'], text: 'This gets played at 2am.',
-      opts: ['Perfect', 'Depends where', 'Absolutely not'] },
-    { id: 'three-seconds', tone: 'habit', kinds: ['album','song'], text: 'You hear the first 3 seconds.',
-      opts: ['Instant recognition', 'Probably', 'No chance'] },
-    { id: 'day-night', tone: 'habit', kinds: ['album','song'], text: 'This is more…',
-      opts: ['Day', 'Night', 'Late night', 'Anytime'] },
-    { id: 'setting', tone: 'habit', kinds: ['album','song'], text: 'This is more of a…',
-      opts: ['Car song', 'Headphones', 'Party', 'Alone'] },
-    { id: 'repeat-hour', tone: 'habit', kinds: ['album','song'], text: 'Would you play this on repeat for an hour?',
-      opts: ['Easily', 'Maybe', 'Absolutely not'] },
-    { id: 'last-properly', tone: 'habit', kinds: ['album','song'], text: 'When did you last properly listen to this?',
-      opts: ['Today', 'This week', 'This year', 'Ages ago'] },
-    { id: 'rotation-length', tone: 'habit', kinds: ['album','song'], text: 'How long have you had this in rotation?',
-      opts: ['Days', 'Months', 'Years', 'On and off forever'] },
-    { id: 'every-word', tone: 'habit', kinds: ['song'], text: 'You know every word?',
-      opts: ['Obviously', 'Most', 'Chorus only', 'Not even close'] },
-    { id: 'full-volume', tone: 'habit', kinds: ['song'], text: 'Would you sing this at full volume?',
-      opts: ['Obviously', 'If I’m alone', 'Depends where', 'No'] },
-    { id: 'skipped-because', tone: 'habit', kinds: ['song'], text: 'This gets skipped because…',
-      opts: ['Wrong mood', 'Heard it too much', 'Not feeling it', 'Never'] },
+    { id: 'actually-play', tone: 'habit', kinds: ['album','song'], text: 'How often does it actually get played?',
+      opts: ['Every week', 'Every month or so', 'A few times a year', 'Hardly ever'] },
+    { id: 'time-of-day', tone: 'habit', kinds: ['album','song'], text: 'What time of day suits it best?',
+      opts: ['Morning', 'Afternoon', 'Evening', 'Late night'] },
+    { id: 'three-seconds', tone: 'habit', kinds: ['album','song'], text: 'Would you know it from the first three seconds?',
+      opts: ['Instantly', 'Probably', 'No chance'] },
+    { id: 'sounds-best', tone: 'habit', kinds: ['album','song'], text: 'Where does it sound best?',
+      opts: ['In the car', 'On headphones', 'On speakers at home', 'At a party'] },
+    { id: 'repeat-hour', tone: 'habit', kinds: ['song'], text: 'Could you play it on repeat for an hour?',
+      opts: ['Easily', 'Probably', 'No'] },
+    { id: 'last-properly', tone: 'habit', kinds: ['album','song'], text: 'When did you last listen properly?',
+      opts: ['Today', 'This week', 'This year', 'Years ago'] },
+    { id: 'rotation-length', tone: 'habit', kinds: ['album','song'], text: 'How long has it been in your rotation?',
+      opts: ['A few weeks', 'Months', 'Years', 'On and off forever'] },
+    { id: 'reach-for', tone: 'habit', kinds: ['album','song'], text: 'What do you put it on for?',
+      opts: ['To get going', 'To wind down', 'To focus', 'To feel something'] },
+    { id: 'season', tone: 'habit', kinds: ['album','song'], text: 'Is it a summer or a winter record?',
+      opts: ['Summer', 'Winter', 'Any time of year'] },
+    { id: 'every-word', tone: 'habit', kinds: ['song'], text: 'Do you know every word?',
+      opts: ['Every word', 'Most of it', 'Just the chorus', 'Barely any'] },
+    { id: 'full-volume', tone: 'habit', kinds: ['song'], text: 'Would you sing this out loud?',
+      opts: ['Anywhere', 'Only on my own', 'Only in the car', 'No'] },
 
     // ---- origin: how it reached you ---------------------------------------
-    { id: 'entered-life', tone: 'origin', kinds: ['album','song'], text: 'How did this enter your life?',
-      opts: ['A friend', 'The algorithm', 'TikTok', 'A film or TV', 'Randomly', 'Can’t remember'] },
+    { id: 'entered-life', tone: 'origin', kinds: ['album','song'], text: 'How did you first hear it?',
+      opts: ['A friend or family', 'A playlist or algorithm', 'Social media', 'Film, TV or a game', 'Can’t remember'] },
+    { id: 'when-first', tone: 'origin', kinds: ['album','song'], text: 'When did you first hear it?',
+      opts: ['When it came out', 'Years later', 'This year'] },
+    { id: 'clicked', tone: 'origin', kinds: ['album','song'], text: 'Did it click straight away?',
+      opts: ['First listen', 'After a few listens', 'Took years', 'Still waiting'] },
 
     // ---- attachment: how much of you is in it -----------------------------
-    { id: 'good-or-attached', tone: 'attachment', kinds: ['album','song'], text: 'Is this actually good, or are you attached to it?',
-      opts: ['Actually good', 'Both', 'Mostly nostalgia', 'I’m attached'] },
-    { id: 'how-deep', tone: 'attachment', kinds: ['album','song'], text: 'How deep are you with this one?',
-      opts: ['Casual', 'Proper fan', 'Obsessed', 'This is personal'] },
-    { id: 'how-personal', tone: 'attachment', kinds: ['album','song'], text: 'How personal is this one?',
-      opts: ['Very', 'A little', 'Not at all', 'It’s just a banger'] },
-    { id: 'keep-or-fav', tone: 'attachment', kinds: ['album','song'], text: 'You can only keep this or your current favourite.',
-      opts: ['This', 'Favourite', 'Evil question'] },
-    { id: 'vanishes', tone: 'attachment', kinds: ['album','song'], text: 'This disappears from streaming tomorrow.',
-      opts: ['I’m buying it', 'Finding a download', 'Moving on'] },
-    { id: 'admit-fav', tone: 'attachment', kinds: ['album','song'], text: 'Would you admit this is one of your favourites?',
-      opts: ['Easily', 'Depends who asks', 'No chance'] },
-    { id: 'gatekeep', tone: 'attachment', kinds: ['album','song'], text: 'Would you gatekeep this?',
-      opts: ['Absolutely', 'Maybe', 'Nah', 'Too late'] },
-    { id: 'years-later', tone: 'attachment', kinds: ['album','song'], text: 'You haven’t heard this in years. It comes on.',
-      opts: ['Instant nostalgia', 'Forgot how good it was', 'Skip', 'Still sounds the same'] },
-    { id: 'reminds-of', tone: 'attachment', kinds: ['album','song'], text: 'This reminds you of…',
-      opts: ['Someone', 'Somewhere', 'A year', 'A phase', 'Nothing'] },
-    { id: 'send-now', tone: 'attachment', kinds: ['album','song'], text: 'Who would you send this to right now?',
-      opts: ['Best mate', 'Partner', 'Ex', 'Nobody', 'Myself'] },
-    { id: 'your-music', tone: 'attachment', kinds: ['album','song'], text: 'Does this feel like your music?',
-      opts: ['Definitely', 'Kind of', 'Not really', 'I just like it'] },
-    { id: 'which-you', tone: 'attachment', kinds: ['album','song'], text: 'Which version of you does this belong to?',
-      opts: ['Me now', 'Younger me', 'A specific era', 'I’ve always liked it'] },
+    { id: 'good-or-attached', tone: 'attachment', kinds: ['album','song'], text: 'Is it actually good, or are you attached to it?',
+      opts: ['Actually good', 'Both', 'Mostly attached'] },
+    { id: 'how-deep', tone: 'attachment', kinds: ['album','song'], text: 'How far in are you?',
+      opts: ['Casual', 'Proper fan', 'Obsessed'] },
+    { id: 'how-personal', tone: 'attachment', kinds: ['album','song'], text: 'Does it mean something personal to you?',
+      opts: ['A lot', 'A little', 'No, it’s just good'] },
+    { id: 'keep-or-fav', tone: 'attachment', kinds: ['album','song'], text: 'You can keep this or your current favourite. Not both.',
+      opts: ['This', 'My favourite', 'Don’t make me choose'] },
+    { id: 'vanishes', tone: 'attachment', kinds: ['album','song'], text: 'It disappears from streaming tomorrow.',
+      opts: ['I’d buy a copy', 'I’d miss it', 'I’d barely notice'] },
+    { id: 'gatekeep', tone: 'attachment', kinds: ['album','song'], text: 'Would you rather keep it to yourself?',
+      opts: ['Yes, it’s mine', 'No, everyone should hear it', 'Too late, everyone knows it'] },
+    { id: 'years-later', tone: 'attachment', kinds: ['album','song'], text: 'You haven’t heard it in years and it comes on.',
+      opts: ['Hits just as hard', 'Better than I remembered', 'Worse than I remembered'] },
+    { id: 'takes-back', tone: 'attachment', kinds: ['album','song'], text: 'What does it take you back to?',
+      opts: ['A person', 'A place', 'A time in my life', 'Nothing, it’s just good'] },
+    { id: 'your-music', tone: 'attachment', kinds: ['album','song'], text: 'Does it sound like you?',
+      opts: ['Completely', 'Partly', 'Not really, I just like it'] },
     { id: 'keeps-coming-back', tone: 'attachment', kinds: ['album','song'], text: 'What keeps you coming back?',
-      opts: ['Sound', 'Lyrics', 'Memories', 'Vibe', 'No idea'] },
-    { id: 'associate', tone: 'attachment', kinds: ['album','song'], text: 'Would you want someone to associate this with you?',
-      opts: ['Yes', 'I wouldn’t mind', 'Probably not', 'Absolutely not'] },
-    { id: 'someones-fav', tone: 'attachment', kinds: ['album','song'], text: 'If this is someone’s favourite…',
-      opts: ['Good sign', 'Neutral', 'I need to know what else they listen to'] },
-    { id: 'belongs-in', tone: 'attachment', kinds: ['album'], text: 'This album belongs in…',
-      opts: ['Your collection', 'Your playlist', 'Your memories', 'The archives'] },
-    { id: 'story', tone: 'attachment', kinds: ['song'], text: 'Is there a story behind this one?',
-      opts: ['Yeah', 'Kind of', 'Not really'] },
-    { id: 'one-more-time', tone: 'attachment', kinds: ['song'], text: 'You can only hear this one more time. When?',
-      opts: ['Right now', 'Night drive', 'Party', 'Alone', 'Saving it'] },
+      opts: ['The sound', 'The words', 'The memories', 'Not sure'] },
+    { id: 'associate', tone: 'attachment', kinds: ['album','song'], text: 'Happy for people to know you love this?',
+      opts: ['Proudly', 'Depends who', 'I’d keep it quiet'] },
+    { id: 'first-time-again', tone: 'attachment', kinds: ['album','song'], text: 'Would you wipe your memory to hear it fresh?',
+      opts: ['In a heartbeat', 'Maybe', 'No, it got better with time'] },
+    { id: 'desert-island', tone: 'attachment', kinds: ['album'], text: 'Is this a desert island album?',
+      opts: ['Yes', 'On the shortlist', 'No'] },
+    { id: 'grown-out', tone: 'attachment', kinds: ['album','song'], text: 'Have you grown out of it?',
+      opts: ['Not at all', 'A bit', 'Yes, but I still love it'] },
+    { id: 'story', tone: 'attachment', kinds: ['song'], text: 'Is there a story behind why you love it?',
+      opts: ['Yes', 'Sort of', 'No'] },
+    { id: 'one-more-time', tone: 'attachment', kinds: ['song'], text: 'You can hear it once more, ever. Where?',
+      opts: ['Right now', 'On a night drive', 'At a party', 'On my own'] },
 
-    // ---- structure: how the record is built (album only) ------------------
-    { id: 'front-back', tone: 'structure', kinds: ['album'], text: 'Front to back or shuffle?',
-      opts: ['Front to back', 'Shuffle', 'Depends'] },
-    { id: 'how-many-skips', tone: 'structure', kinds: ['album'], text: 'How many skips?',
-      opts: ['0', '1–2', '3–4', 'More than 4'] },
-    { id: 'how-many-elite', tone: 'structure', kinds: ['album'], text: 'How many tracks are genuinely elite?',
-      opts: ['1–2', '3–5', 'Most', 'All of them'] },
-    { id: 'works-as-album', tone: 'structure', kinds: ['album'], text: 'Does this actually work as an album?',
-      opts: ['Easily', 'Mostly', 'A few songs carrying', 'Not really'] },
-    { id: 'carried-by', tone: 'structure', kinds: ['album'], text: 'This album is carried by…',
-      opts: ['One song', 'A few songs', 'The whole thing', 'The production', 'Nostalgia'] },
-    { id: 'whole-or-bangers', tone: 'structure', kinds: ['album'], text: 'Recommend the whole album, or just the bangers?',
-      opts: ['Whole album', 'Just the bangers', 'Depends who’s asking'] },
-    { id: 'best-part', tone: 'structure', kinds: ['song'], text: 'Best part?',
-      opts: ['Intro', 'Verse', 'Chorus', 'Bridge', 'Outro'] }
+    // ---- structure: how the record is built --------------------------------
+    { id: 'front-back', tone: 'structure', kinds: ['album'], text: 'Front to back, or shuffle?',
+      opts: ['Front to back', 'Shuffle', 'Just my favourites'] },
+    { id: 'how-many-skips', tone: 'structure', kinds: ['album'], text: 'How many tracks do you skip?',
+      opts: ['None', 'One or two', 'Three or four', 'More than that'] },
+    { id: 'works-as-album', tone: 'structure', kinds: ['album'], text: 'Does it work as a whole album?',
+      opts: ['Completely', 'Mostly', 'A few songs carry it', 'Not really'] },
+    { id: 'whole-or-bangers', tone: 'structure', kinds: ['album'], text: 'Would you recommend the whole thing or just the best songs?',
+      opts: ['The whole thing', 'Just the best songs', 'Depends who’s asking'] },
+    { id: 'running-order', tone: 'structure', kinds: ['album'], text: 'Is the tracklist in the right order?',
+      opts: ['Perfectly', 'Mostly', 'I’d reorder it'] },
+    { id: 'right-length', tone: 'structure', kinds: ['album'], text: 'Is it the right length?',
+      opts: ['Just right', 'Too long', 'Too short'] },
+    { id: 'opener', tone: 'structure', kinds: ['album'], text: 'How good is the opening track?',
+      opts: ['Perfect opener', 'Fine', 'Weakest track'] },
+    { id: 'closer', tone: 'structure', kinds: ['album'], text: 'Does it end well?',
+      opts: ['Perfect ending', 'It’s fine', 'It fizzles out'] },
+    { id: 'best-part', tone: 'structure', kinds: ['song'], text: 'Best part of the song?',
+      opts: ['The intro', 'A verse', 'The chorus', 'The bridge', 'The ending'] },
+    { id: 'song-length', tone: 'structure', kinds: ['song'], text: 'Is it the right length?',
+      opts: ['Just right', 'Could lose a minute', 'Wish it were longer'] }
   ];
 
   // ---- what VINALL has noticed ------------------------------------------
@@ -36491,6 +36771,7 @@ window.renderAdminStats = renderAdminStats;
 
   var DAY = 86400000;
   var _lore = null;      // this user's answers, keyed for fast lookup
+  var _loreFor = null;   // whose they are: never paint one account's answers for another
   var _loreList = [];
 
   function albums() { try { return window.loadAlbums ? loadAlbums() : {}; } catch (e) { return {}; } }
@@ -36510,10 +36791,9 @@ window.renderAdminStats = renderAdminStats;
      'tipsy' and '3am specifically', none of which survived the rewrite — a
      lookup that silently never matches is the worst kind of stale. */
   var OPT_FX = {
-    'late night': 'opt-late', 'night drive': 'opt-late', 'saving it': 'opt-late',
-    'evil question': 'opt-drunk', 'i’m judging them': 'opt-drunk',
-    'they’re chatting shit': 'opt-drunk',
-    'obsessed': 'opt-faded', 'this is personal': 'opt-faded', 'too late': 'opt-faded'
+    'late night': 'opt-late', 'on a night drive': 'opt-late',
+    'don’t make me choose': 'opt-drunk', 'red flag': 'opt-drunk',
+    'obsessed': 'opt-faded', 'in a heartbeat': 'opt-faded'
   };
   function fxClass(o) { return OPT_FX[String(o).toLowerCase()] || ''; }
 
@@ -36567,7 +36847,7 @@ window.renderAdminStats = renderAdminStats;
       var a = al[k];
       if (!a || !a.savedAt || now - a.savedAt < 300 * DAY) return;
       out.push(mkDiscovery('nostalgia',
-        'You rated ' + esc2(a.name) + ' ' + (window.timeAgo ? timeAgo(a.savedAt) : 'a long time ago') + ' and it is still here.',
+        'You rated ' + esc2(a.name) + ' ' + (window.timeAgo ? timeAgo(a.savedAt) : 'a long time ago') + ', and it’s still in your crate.',
         itemFromAlbum(a), ['attachment', 'habit']));
     });
     return out.filter(Boolean);
@@ -36588,7 +36868,7 @@ window.renderAdminStats = renderAdminStats;
       if (list.length < 3 || ratedArtists[aid]) return;
       var best = list.slice().sort(function (a, b) { return (b.score || 0) - (a.score || 0); })[0];
       out.push(mkDiscovery('gap',
-        'You have rated ' + list.length + ' ' + esc2(best.artist) + ' songs and not one of their albums.',
+        'You’ve rated ' + list.length + ' ' + esc2(best.artist) + ' songs but none of their albums.',
         itemFromSong(best), ['stance', 'origin']));
     });
     return out.filter(Boolean);
@@ -36608,8 +36888,8 @@ window.renderAdminStats = renderAdminStats;
       if (list.length < 3 || al[aid]) return;
       var s = list[0];
       out.push(mkDiscovery('album-love',
-        'You have got ' + list.length + ' songs from ' + esc2(s.albumName || 'this album') +
-        ' rated 8 or higher, and you have never rated the album itself.',
+        'You’ve rated ' + list.length + ' songs from ' + esc2(s.albumName || 'this album') +
+        ' 8 or higher, but never the album itself.',
         { kind: 'album', id: aid, name: s.albumName || 'this album', artist: s.artist, art: s.art },
         ['structure', 'stance']));
     });
@@ -36625,11 +36905,11 @@ window.renderAdminStats = renderAdminStats;
       var old = now - a.savedAt > 200 * DAY;
       if (old && (a.score || 0) >= 85) {
         out.push(mkDiscovery('contradiction',
-          'You gave ' + esc2(a.name) + ' ' + a.score + '/100 and have not touched it since.',
+          'You gave ' + esc2(a.name) + ' ' + a.score + ' and haven’t been back since.',
           itemFromAlbum(a), ['habit', 'attachment']));
       } else if (old && (a.score || 0) <= 45) {
         out.push(mkDiscovery('contradiction',
-          'You gave ' + esc2(a.name) + ' ' + a.score + '/100 and it is still sitting in your crate.',
+          'You gave ' + esc2(a.name) + ' ' + a.score + ', and it’s still in your crate.',
           itemFromAlbum(a), ['stance', 'attachment']));
       }
     });
@@ -36637,14 +36917,29 @@ window.renderAdminStats = renderAdminStats;
   }
 
   // Something you said before, handed back to you. The brief's "Receipts".
+  /* A receipt quotes the QUESTION as well as the answer: "You said Yes about
+     Blonde" means nothing. Only verdicts and attachments make receipts ("How
+     did you first hear it? Social media. Still true?" does not), never a
+     still-true answer itself (it looped 45 days later), and never an answer
+     that already has a newer still-true on the same record (it came back on
+     every rebuild). */
+  var RECEIPT_TONES = { stance: 1, attachment: 1 };
   function findReceipt() {
-    var out = [];
+    var out = [], tone = {}, rechecked = {};
+    QUESTIONS.forEach(function (q) { tone[q.id] = q.tone; });
+    _loreList.forEach(function (r) {
+      if (r.question_id !== 'still-true') return;
+      var t = new Date(r.created_at).getTime();
+      if (!(rechecked[r.item_id] > t)) rechecked[r.item_id] = t;
+    });
     _loreList.filter(function (r) {
-      return !r.skipped && r.choice && Date.now() - new Date(r.created_at).getTime() > 45 * DAY;
+      return !r.skipped && r.choice && r.question_text && RECEIPT_TONES[tone[r.question_id]] &&
+        Date.now() - new Date(r.created_at).getTime() > 45 * DAY &&
+        !(rechecked[r.item_id] > new Date(r.created_at).getTime());
     }).forEach(function (r) {
       out.push({
         type: 'receipt', item: { kind: r.item_kind, id: r.item_id, name: r.item_name, artist: r.item_artist, art: r.item_art },
-        line: 'You said "' + esc2(r.choice) + '" about ' + esc2(r.item_name) + '.',
+        line: esc2(r.item_name) + ': “' + esc2(r.question_text) + '” You said “' + esc2(r.choice) + '”.',
         receipt: r,
         q: { id: 'still-true', tone: 'stance', text: 'Still true?',
              opts: ['Still true', 'Not any more', 'More than ever', 'No idea what I meant'] }
@@ -36705,7 +37000,7 @@ window.renderAdminStats = renderAdminStats;
       var id = trackIdOf(r);
       if (!id || rated[id] || anyLoreFor('song', id)) return;
       out.push(mkDiscovery('rinsed',
-        'You have played ' + esc2(r.track) + ' ' + r.plays + ' times and never said a word about it.',
+        'You’ve played ' + esc2(r.track) + ' ' + r.plays + ' times but never rated it.',
         itemFromPlay(r, id), ['origin', 'habit', 'attachment']));
     });
     return out.filter(Boolean);
@@ -36732,15 +37027,21 @@ window.renderAdminStats = renderAdminStats;
   // ---- storage ------------------------------------------------------------
 
   async function loadLore(force) {
+    var uid = on() ? me().id : null;
+    if (_lore && _loreFor !== uid) { _lore = null; _loreList = []; }
     if (_lore && !force) return _loreList;
-    _lore = {}; _loreList = [];
-    if (!on()) return _loreList;
+    if (!on()) { _lore = {}; _loreList = []; _loreFor = null; return _loreList; }
+    /* Built aside and swapped in when it lands (1.1): emptying the old map
+       first left Today's answered set blank while the request was out, and a
+       failed re-read wiped answers that were already loaded. */
     try {
       var r = await sb().from('lore_answers').select('*')
         .eq('user_id', me().id).order('created_at', { ascending: false }).limit(400);
-      _loreList = r.data || [];
-      _loreList.forEach(function (x) { _lore[answeredKey(x.item_kind, x.item_id, x.question_id)] = x; });
-    } catch (e) {}
+      if (r.error) throw r.error;
+      var list = r.data || [], map = {};
+      list.forEach(function (x) { map[answeredKey(x.item_kind, x.item_id, x.question_id)] = x; });
+      _lore = map; _loreList = list; _loreFor = uid;
+    } catch (e) { if (!_lore) { _lore = {}; _loreList = []; _loreFor = uid; } }
     return _loreList;
   }
 
@@ -36941,13 +37242,13 @@ window.renderAdminStats = renderAdminStats;
     Object.keys(al).forEach(function (k) {
       var a = al[k];
       if (!a || !a.id || anyLoreFor('album', a.id)) return;
-      out.push(mkDiscovery('any', 'You rated ' + esc2(a.name) + ' ' + (a.score || 0) + '/100.',
+      out.push(mkDiscovery('any', 'You rated ' + esc2(a.name) + ' ' + (a.score || 0) + '.',
         itemFromAlbum(a), null));
     });
     Object.keys(sg).forEach(function (k) {
       var s = sg[k];
       if (!s || !s.id || (s.score || 0) < 7 || anyLoreFor('song', s.id)) return;
-      out.push(mkDiscovery('any', esc2(s.name) + ' is one of your higher-rated songs.',
+      out.push(mkDiscovery('any', 'You gave ' + esc2(s.name) + ' ' + s.score + ' out of 10.',
         itemFromSong(s), null));
     });
     return out.filter(Boolean);
@@ -37236,8 +37537,8 @@ window.renderAdminStats = renderAdminStats;
     var tm = tomorrowLine();
     if (!tm && !caughtUp) tm = { when: 'Tomorrow', what: 'A new stack from your crate.' };
     var title = caughtUp
-      ? (n ? 'Nothing left to ask today.' : 'Rate a few more records and there will be something new to ask.')
-      : 'That is today done.';
+      ? (n ? 'Nothing left to ask today.' : 'Rate a few more records and there’ll be more to ask.')
+      : 'That’s today done.';
     return '<div class="td-card td-done">' +
       '<div class="td-done-top">' +
         '<span class="td-done-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7"/></svg></span>' +
@@ -37255,7 +37556,7 @@ window.renderAdminStats = renderAdminStats;
   function startCard() {
     return '<div class="td-card td-start">' +
       '<div class="td-kicker">Start here</div>' +
-      '<div class="td-done-title">Today asks about records you have rated.</div>' +
+      '<div class="td-done-title">Today asks about records you’ve rated.</div>' +
       '<div class="td-line">Rate one and the first question turns up here.</div>' +
       '<div class="td-row"><button class="td-find" type="button">Find a record</button></div>' +
     '</div>';
@@ -37685,6 +37986,8 @@ window.renderAdminStats = renderAdminStats;
         if (res.error) {
           slot.querySelectorAll('.td-opt').forEach(function (b) { b.disabled = false; });
           btn.classList.remove('chosen');
+          // The pick used to vanish with no word about why.
+          if (window.toast) toast('That answer didn’t save. Try again.');
           if (window.reportIssue) reportIssue('answer was not saved', { error: res.error, q: d.q.id });
           return;
         }
@@ -37775,7 +38078,7 @@ window.renderAdminStats = renderAdminStats;
       paintAround(null);
       host.style.height = '';
       host.innerHTML = '<div class="empty"><span class="emoji">' + ICONS.sparkle +
-        '</span><h3>A few small questions a day</h3><p>About the records you have rated. Log in and your answers are kept.</p>' +
+        '</span><h3>A few small questions a day</h3><p>About records you’ve rated. Log in to keep your answers.</p>' +
         '<button class="btn-primary" id="today-login" style="margin-top:8px;">Log in</button></div>';
       var b = document.getElementById('today-login');
       if (b) b.addEventListener('click', function () { Cloud.openAuth(); });
@@ -37814,8 +38117,13 @@ window.renderAdminStats = renderAdminStats;
     var host = document.getElementById('lore-list');
     if (!host) return;
     if (!on()) { host.innerHTML = '<div class="reco-note">Log in to start building your lore.</div>'; return; }
-    host.innerHTML = '<p class="reco-note ld-line">Loading…</p>';
+    // Paint what is already loaded at once, then re-read behind it (1.1).
+    if (_lore && _loreFor === me().id) paintLore(host);
+    else host.innerHTML = '<p class="reco-note ld-line">Loading…</p>';
     await loadLore(true);
+    paintLore(host);
+  }
+  function paintLore(host) {
     var real = _loreList.filter(function (r) { return !r.skipped && (r.choice || r.note); });
     var head = document.getElementById('lore-count');
     if (head) head.textContent = real.length ? real.length + (real.length === 1 ? ' entry' : ' entries') : '';
@@ -37824,7 +38132,7 @@ window.renderAdminStats = renderAdminStats;
         '</span><h3>No lore yet</h3><p>Answer something on Today and it starts here.</p></div>';
       return;
     }
-    host.innerHTML = real.map(function (r) {
+    var html = real.map(function (r) {
       return '<div class="lore-row">' +
         (r.item_art ? '<img src="' + thumb(esc2(r.item_art),320) + '" alt="" decoding="async" loading="lazy">' : '<div class="lore-noart"></div>') +
         '<div class="lore-body">' +
@@ -37836,6 +38144,7 @@ window.renderAdminStats = renderAdminStats;
         '<div class="lore-when">' + esc2(window.timeAgo ? timeAgo(new Date(r.created_at).getTime()) : '') + '</div>' +
       '</div>';
     }).join('');
+    if (html !== host._html) { host.innerHTML = html; host._html = html; }
   }
 
   /* Scroll-and-swipe-to-advance is gone, deliberately.
@@ -38969,7 +39278,11 @@ window.renderAdminStats = renderAdminStats;
     // Native.site, never location.origin — inside the app that origin is
     // capacitor://localhost, and a link nobody else's phone can open is worse
     // than no share button at all.
-    var base = (window.Native && Native.site) || 'https://vinall.xyz/';
+    // In the app: www, the one host the app's universal links are claimed on.
+    // The apex 308s to www and iOS does not follow redirects for universal
+    // links, so an apex link always opened the website even with VINALL
+    // installed (1.1; with the AASA claiming ?ref on www).
+    var base = Native.site;
     return base.replace(/\/+$/, '/') + '?ref=' + encodeURIComponent(code);
   }
 
@@ -39044,7 +39357,7 @@ window.renderAdminStats = renderAdminStats;
     var hand = (window.Native && Native.hand) || 'Copy';
     return '<div class="reach-share">' +
       '<button class="btn-primary reach-btn" id="reach-share">' + (window.ICONS ? ICONS.share : '') + ' ' + hand + ' link</button>' +
-      '<button class="btn-mini reach-btn" id="reach-sms">' + (window.ICONS ? ICONS.mailbox : '') + ' Messages</button>' +
+      '<button class="btn-mini reach-btn" id="reach-sms">' + (window.ICONS ? ICONS.mailbox : '') + ' Text a friend</button>' +
       '<button class="btn-mini reach-btn" id="reach-copy">Copy code</button>' +
       '</div>';
   }
@@ -39089,8 +39402,25 @@ window.renderAdminStats = renderAdminStats;
         '</p></div>';
     }
 
+    /* An invite code typed by hand (1.1). A ?ref= link cannot survive an App
+       Store install — Apple passes nothing through — so somebody who installs
+       from a friend's link needs a way to say whose it was. Only offered while
+       it can work: not already referred, and inside the new-account window
+       the server enforces anyway. */
+    var born = 0; try { born = Date.parse((Cloud.getUser() || {}).created_at) || 0; } catch (e) {}
+    var newDays = spec.new_days || 14;
+    var canClaim = !mine && born && (Date.now() - born) < newDays * 86400000;
+    var claimBox = canClaim
+      ? '<form class="reach-claim" id="reach-claim" autocomplete="off">' +
+          '<label for="reach-claim-in">Joined from a friend’s invite? Enter their code</label>' +
+          '<div class="reach-claim-row"><input id="reach-claim-in" maxlength="16" inputmode="text" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="e.g. LKD7XPQ2">' +
+          '<button type="submit" class="btn-mini" id="reach-claim-go">Add</button></div>' +
+          '<p class="reach-claim-msg" id="reach-claim-msg" role="status"></p>' +
+        '</form>'
+      : '';
+
     host.innerHTML =
-      yours +
+      yours + claimBox +
       '<div class="reach-code-box">' +
         '<div class="reach-code-label">Your code</div>' +
         '<div class="reach-code" id="reach-code-val">' + esc(code || '—') + '</div>' +
@@ -39109,6 +39439,30 @@ window.renderAdminStats = renderAdminStats;
         '<p>A code only works on an account less than ' + (spec.new_days || 14) +
         ' days old, so it is a reward for bringing somebody new rather than for knowing somebody.</p>' +
       '</div>';
+
+    var cf = el('reach-claim');
+    if (cf) cf.addEventListener('submit', async function (ev) {
+      ev.preventDefault();
+      var inp = el('reach-claim-in'), msg = el('reach-claim-msg'), go = el('reach-claim-go');
+      var v = String(inp.value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (!v) { msg.textContent = 'Type the code first.'; return; }
+      go.disabled = true; msg.textContent = 'Checking…';
+      var say = {
+        unknown_code: 'No account has that code. Check the letters — codes never use O, 0, I, 1 or L.',
+        self: 'That’s your own code.',
+        not_new: 'Invite codes only work in an account’s first ' + newDays + ' days.',
+        already_claimed: 'This account has already used an invite code.',
+        no_code: 'Type the code first.'
+      };
+      try {
+        var r = await sb().rpc('referral_claim', { p_code: v });
+        if (r.error) throw r.error;
+        var out = r.data || {};
+        if (out.ok) { try { localStorage.removeItem(KEY); } catch (e) {} settle(); render(); return; }
+        msg.textContent = say[out.reason] || 'That code can’t be used.';
+      } catch (e) { msg.textContent = 'Couldn’t check that just now. Try again in a moment.'; }
+      go.disabled = false;
+    });
 
     var txt = shareText(code || ''), url = link(code || '');
     var sh = el('reach-share');
@@ -39307,6 +39661,20 @@ window.renderAdminStats = renderAdminStats;
   var _tracks = {};       // albumId -> { alb, list: [remaining tracks] }
   var _mixAt = 0, _mixTaken = 0;
   var _used = {};         // normalised song key -> true, this session
+  var _lastArtist = "";   // artist of the last card dealt (the spacing rule in drawFrom)
+  var _recent = [];       // artists of the last nine cards dealt
+  function seenTwice(k) { return _recent.filter(function (x) { return x === k; }).length >= 2; }
+  /* THE FEED LEARNS AS YOU GO. Ratings and skips this session move an
+     artist's records up or down the Discovery and Wander queues: a 9 pulls
+     that artist's next record forward (and the card says why), a 2 or a skip
+     inside 2.5 seconds pushes them back. Session-only: nothing is stored,
+     and the long-term signals (SIGNALS) are untouched. */
+  var _sess = {}, _sessWhy = {}, _sessN = 0;
+  function taste(artist, delta, why) {
+    var k = norm(artist || ''); if (!k || !delta) return;
+    _sess[k] = Math.max(-1.5, Math.min(1.5, (_sess[k] || 0) + delta)); _sessN++;
+    if (why && delta > 0) _sessWhy[k] = why;
+  }
   var _ctx = null;
 
   function el(id) { return document.getElementById(id); }
@@ -39315,6 +39683,35 @@ window.renderAdminStats = renderAdminStats;
       .toLowerCase().replace(/[^a-z0-9]+/g, '');
   }
   function songKey(artist, title) { return norm(artist) + '|' + norm(title); }
+  /* WHETHER YOU HAVE RATED A SONG (2026-11-17). The check was one exact key,
+     norm(album artist)|norm(raw title), against norm(stored credit)|norm(stored
+     title). A song rated on an album page stores the FULL credit ("Drake, 21
+     Savage", or Apple's "Drake & 21 Savage") and the catalogue's own title
+     ("… - Remastered 2009", "(feat. …)"), so features, duets and every record
+     rated before a catalogue move were invisible here and came back round.
+     Three keys now: the old one, the folded title + first artist (likedFold,
+     the rule Liked songs already uses — trap 4), and the track id. And the
+     set follows the crate: loadSongs() returns the same object until storage
+     changes, so a rating made elsewhere since the feed was built is seen on
+     the next card rather than after a rebuild. */
+  function foldKey(title, artist) { return 'f:' + likedFold(title, artist); }
+  function indexSong(R, so, id) {
+    R[songKey(so.artist, so.name)] = true;
+    R[foldKey(so.name, so.artist)] = true;
+    if (id) R['id:' + id] = true;
+  }
+  var _ratedFrom = null;
+  function isRated(c) {
+    if (!_ctx) return false;
+    var songs = (window.loadSongs ? loadSongs() : null);
+    if (songs && songs !== _ratedFrom) {
+      var R = {};
+      Object.keys(songs).forEach(function (k) { if (songs[k]) indexSong(R, songs[k], k); });
+      _ctx.ratedSong = R; _ratedFrom = songs;
+    }
+    var S = _ctx.ratedSong;
+    return !!(S[c.skey] || S[foldKey(c.title, c.artist)] || (c.key && S['id:' + c.key]) || (c.id && S['id:' + c.id]));
+  }
 
   function readSeen(k) { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch (e) { return {}; } }
   function writeSeen(k, obj) {
@@ -39365,7 +39762,7 @@ window.renderAdminStats = renderAdminStats;
     Object.keys(songs).forEach(function (k) {
       var so = songs[k];
       addArtist(so.artistId, so.artist, (so.score || 0) * 10);
-      ctx.ratedSong[songKey(so.artist, so.name)] = true;
+      indexSong(ctx.ratedSong, so, k);
       // How many songs you have scored off each record, which is what makes a
       // nearly-finished album the best candidate there is.
       if (so.albumId) ctx.songsByAlbum[so.albumId] = (ctx.songsByAlbum[so.albumId] || 0) + 1;
@@ -39713,6 +40110,10 @@ window.renderAdminStats = renderAdminStats;
        is something you would never otherwise be offered. Shuffled, so it is
        not merely "the worst-scoring record" every time. */
     var tail = cands.slice(Math.floor(cands.length / 2));
+    /* "Something different" was lesser records by artists you already rate.
+       It is artists you have NOT rated now, unless there are too few. */
+    var fresh = tail.filter(function (c) { return !ctx.artistName[norm(c.artist || '')]; });
+    if (fresh.length >= 5) tail = fresh;
     for (var w = tail.length - 1; w > 0; w--) {
       var j = Math.floor(Math.random() * (w + 1));
       var tmp = tail[w]; tail[w] = tail[j]; tail[j] = tmp;
@@ -39761,7 +40162,30 @@ window.renderAdminStats = renderAdminStats;
     _inflight[alb.id] = p;
     return p;
   }
+  /* BEST SONG FIRST. In tracklist order every album opened on its intro (the
+     Lab audit's feed of "Rusty Intro", "Tuscan Leather", "Survival"), and an
+     album only gives FROM_ALBUM songs a visit. The web route carries Deezer's
+     per-track popularity (rank); the Apple build asks Apple for the artist's
+     songs in popularity order (Rights.topSongs: cached, never waited for, so
+     an artist met for the first time this session gets the fallback). With
+     neither, track one drops behind the next four and the rest keep their
+     order. */
+  function songFold(x) {
+    return String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+      .replace(/([^)]*)|[[^]]*]/g, '').replace(/ - (single|ep)$/i, '').replace(/[^a-z0-9]+/g, '');
+  }
+  function bestFirst(list, artist) {
+    if (list.length < 2) return list;
+    var top = (window.Rights && Rights.topSongs) ? Rights.topSongs(artist) : null, pos = {};
+    (top || []).forEach(function (t, i) { if (pos[t] == null) pos[t] = i; });
+    return list.map(function (t, i) {
+      var p = pos[songFold(t.title)], n = t.n || (i + 1);
+      var s = t.rank ? -t.rank : p != null ? p - 1000 : (n === 1 ? 4.5 : n);
+      return { t: t, s: s, i: i };
+    }).sort(function (a, b) { return (a.s - b.s) || (a.i - b.i); }).map(function (x) { return x.t; });
+  }
   async function albumTracksFetch(alb) {
+    if (window.Rights && Rights.topSongs) Rights.topSongs(alb.artist); // start the lookup for next time
     var base = ((window.Native && Native.api) || '') + '/api/preview';
     var u = base + '?artist=' + encodeURIComponent(alb.artist || '') +
                    '&album=' + encodeURIComponent(alb.name || '');
@@ -39787,6 +40211,7 @@ window.renderAdminStats = renderAdminStats;
       if (t.ms && t.ms < 60000) return;
       list.push(t);
     });
+    list = bestFirst(list, alb.artist);
     // The Apple build takes Apple's sleeve over a stored (Deezer-era) one.
     var cov = (j && j.cover) || '';
     return { alb: alb, list: list, art: ((window.Rights && Rights.ON) ? (cov || alb.art) : (alb.art || cov)) || '', link: (j && j.link) || '', err: err };
@@ -39801,6 +40226,19 @@ window.renderAdminStats = renderAdminStats;
     var tried = 0;
     while (out.length < want && queue.length && tried < queue.length + 2) {
       tried++;
+      // What this session has taught us reorders the next few, never the whole queue.
+      var boosted = false;
+      if (_sessN && (pool === 'discovery' || pool === 'wander') && queue.length > 1) {
+        var bi = 0, bs = -Infinity;
+        for (var qi = 0; qi < Math.min(6, queue.length); qi++) {
+          var qk = queue[qi] ? norm(queue[qi].artist || '') : '';
+          // A boost never breaks the spacing rule below.
+          var sv = (!qk || qk === _lastArtist || seenTwice(qk) ? -9 : (_sess[qk] || 0)) - qi * 0.12;
+          if (sv > bs) { bs = sv; bi = qi; }
+        }
+        if (bi) queue.unshift(queue.splice(bi, 1)[0]);
+        boosted = bs > 0.3;
+      }
       var alb = queue.shift();
       if (!alb) break;
       /* MAX_ALBUMS IS A MEMORY CEILING, AND IT WAS A SESSION TOTAL. A spent
@@ -39812,6 +40250,18 @@ window.renderAdminStats = renderAdminStats;
          keeping. */
       if (Object.keys(_tracks).length >= MAX_ALBUMS && !_tracks[alb.id]) { queue.push(alb); break; }
       if (!_tracks[alb.id] && isSpent(alb.id)) continue;
+      /* Never the same artist twice running, nor three times in any ten,
+         while the queue holds anybody else: it goes to the back instead. */
+      var aKey = norm(alb.artist || '');
+      var crowded = aKey && (aKey === _lastArtist || seenTwice(aKey));
+      // Twice running is never allowed while anybody else is queued; three in
+      // ten gives way only when everybody else queued has had their two.
+      if (crowded && queue.some(function (o) {
+        var ok = o && norm(o.artist || '');
+        return ok && ok !== _lastArtist && (aKey === _lastArtist || !seenTwice(ok));
+      })) {
+        queue.push(alb); continue;
+      }
       // The next few are fetched alongside, so a run of spent records costs
       // one round trip rather than one each.
       queue.slice(0, 4).forEach(function (a) {
@@ -39827,7 +40277,7 @@ window.renderAdminStats = renderAdminStats;
            the feed replay rather than dead-end. That is the one rule this feed
            is not allowed to break, so exhaustion now widens the POOL instead
            (see expand()) and a song that has been served is gone for good. */
-        if (_ctx.ratedSong[k]) continue;                      // you already scored it
+        if (isRated({ skey: k, title: t.title, artist: alb.artist, id: t.id })) continue; // you already scored it
         if (_used[k]) continue;                               // already in this feed
         if (_ctx.seenSongs[k]) continue;                      // served in any session, ever
         _used[k] = true;
@@ -39841,10 +40291,11 @@ window.renderAdminStats = renderAdminStats;
           year: alb.year || '',
           clip: { url: t.preview, ms: t.ms || 30000 },
           link: t.link || box.link || '',
-          why: alb._why || (alb._why = reasonFor(alb, _ctx)),
+          why: (boosted && _sessWhy[aKey]) || alb._why || reasonFor(alb, _ctx), // computed per card: a cached "3 songs off this" stayed 3
           pool: pool,
         });
       }
+      if (took) { _lastArtist = aKey; _recent.push(aKey); if (_recent.length > 9) _recent.shift(); }
       // Back of the queue if it still has songs; dropped if it is spent —
       // and the cached tracklist goes with it, so the ceiling above frees up.
       if (box.list.length) queue.push(alb);
@@ -39922,7 +40373,7 @@ window.renderAdminStats = renderAdminStats;
        the person never reached them, which is why they may come back exactly
        once, and only these. A song rated since is dropped. */
   var STASH_KEY = (window.Rights && Rights.ON) ? 'crate_fy_stash_am1' : 'crate_fy_stash_v1', STASH_MAX = 4, STASH_TTL = 48 * 3600 * 1000;
-  var _maxViewed = -1, _owner = null;
+  var _maxViewed = -1, _owner = null, _viewI = -1, _viewAt = 0, _autoSkips = 0;
   function ownerId() {
     try { var u = window.Cloud && Cloud.getUser && Cloud.getUser(); return (u && u.id) || 'anon'; } catch (e) { return 'anon'; }
   }
@@ -39931,7 +40382,7 @@ window.renderAdminStats = renderAdminStats;
     try {
       if (_feed !== 'you' || !_items.length || _owner !== ownerId()) return;
       var tail = _items.slice(_maxViewed + 1).filter(function (c) {
-        return c && c.myScore == null && !(_ctx && _ctx.ratedSong[c.skey]);
+        return c && c.myScore == null && !isRated(c);
       }).slice(0, STASH_MAX).map(function (c) {
         return { key: c.key, skey: c.skey, title: c.title, artist: c.artist, artistId: c.artistId || '',
           albumId: c.albumId, albumName: c.albumName, art: c.art || '', year: c.year || '', why: c.why || '', pool: c.pool };
@@ -39945,7 +40396,7 @@ window.renderAdminStats = renderAdminStats;
     try { s = JSON.parse(localStorage.getItem(STASH_KEY) || 'null'); localStorage.removeItem(STASH_KEY); } catch (e) {}
     if (!s || s.u !== _owner || !(Date.now() - s.at < STASH_TTL) || !Array.isArray(s.items)) return [];
     return s.items.filter(function (c) {
-      return c && c.title && c.skey && !_ctx.ratedSong[c.skey] && !(window.loadSongs && (loadSongs() || {})[c.key]);
+      return c && c.title && c.skey && !isRated(c);
     }).map(function (c) { c.clip = null; return c; });
   }
   window.addEventListener('pagehide', saveStash);
@@ -39960,11 +40411,20 @@ window.renderAdminStats = renderAdminStats;
       srcs.forEach(function (s) {
         s.p.then(function (d) {
           var added = false;
-          if (tok === _feedTok) ((d && d.items) || []).forEach(function (al) {
+          var items = ((d && d.items) || []).slice();
+          /* A chart source (`cap`) gives its newest records only, and only the
+             newest says "Big right now": a whole discography read out in order
+             was 18 Drake cards, every one "Big right now", Take Care included. */
+          if (s.cap) items = items.sort(function (a, b) {
+            return String((b && b.release_date) || '').localeCompare(String((a && a.release_date) || ''));
+          }).slice(0, s.cap);
+          var nth = 0;
+          if (tok === _feedTok) items.forEach(function (al) {
             if (!al || !al.id || ctx.ratedAlbum[al.id] || _expSeen[al.id]) return;
             _expSeen[al.id] = 1;
             pools.discovery.push({ id: al.id, name: al.name, artist: s.name,
-              art: (al.images && al.images[0] && al.images[0].url) || '', _pool: 'discovery', _why: s.why });
+              art: (al.images && al.images[0] && al.images[0].url) || '', _pool: 'discovery',
+              _why: (s.cap && nth++) ? 'From ' + s.name + '’s catalogue' : s.why });
             added = true;
           });
           left--;
@@ -40029,7 +40489,7 @@ window.renderAdminStats = renderAdminStats;
         /* All eight used to be awaited before any record was added, so the
            first card waited for the slowest discography of eight. */
         await landFirst(take.map(function (a) {
-          return { name: a.name, why: 'Big right now', p: discography(a.id, a.name) };
+          return { name: a.name, why: 'Big right now', cap: 2, p: discography(a.id, a.name) };
         }));
       }
     } catch (e) {}
@@ -40141,6 +40601,7 @@ window.renderAdminStats = renderAdminStats;
   /* The glow slider paints itself with albumColor(), so the card takes the
      same function — the halo round the sleeve and the pill under the thumb
      are one colour, not two ladders that nearly agree. */
+  var FY_NEUTRAL = '#8b8a99';
   function tintFor(v) { v = Math.max(0, Math.min(10, v | 0)); return window.albumColor ? albumColor(v * 10) : RATE_TINT[v]; }
 
   /* THE ART IS THE CARD. Two copies of the same sleeve: a blurred, overscaled
@@ -40172,7 +40633,11 @@ window.renderAdminStats = renderAdminStats;
        beside a preview, linking to the record. */
     var am = !!(window.Rights && Rights.ON);
     if (am) soft = '';
-    return '<article class="fy-card" data-i="' + i + '" data-pool="' + esc(c.pool) + '" style="--fy-tint:' + tintFor(7) + ';--fy-v:.7">' +
+    /* NO SCORE UNTIL YOU GIVE ONE. Every card used to start at 7 and Enter
+       filed it, so songs got a 7 nobody chose. A card starts blank ("Drag to
+       score"); letting go of the slider IS the rating (glow.js onRelease
+       presses Rate), and Rate stays as the way to change it. */
+    return '<article class="fy-card fy-unset" data-i="' + i + '" data-pool="' + esc(c.pool) + '" style="--fy-tint:' + FY_NEUTRAL + ';--fy-v:.5">' +
       // The bed: the same sleeve, blurred past recognition, giving the page the
       // record's colours without competing with the record.
       '<div class="fy-bed-wrap" aria-hidden="true">' +
@@ -40187,11 +40652,12 @@ window.renderAdminStats = renderAdminStats;
           '<span class="fy-cue"></span>' +
         '</button>' +
         '<button class="fy-peek" data-cmt="' + i + '" type="button" hidden></button>' +
-        '<button class="fy-cmt" data-cmt="' + i + '" aria-label="Comments"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.6 3.8c-.5.4-1.2 0-1.2-.6V16A2.5 2.5 0 0 1 4 13.5Z"/></svg><span class="fy-cmt-n"></span></button>' +
-        '<button class="fy-like' + (window.likedSongHas && likedSongHas(c.key, c.title, c.artist) ? ' liked' : '') + '" data-like="' + i + '" aria-label="Like"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 20.6s-7.6-4.5-10.2-9C.3 8.6 1 5.4 3.7 4.1c2-.9 4.3-.3 5.7 1.4l2.6 3.1 2.6-3.1c1.4-1.7 3.7-2.3 5.7-1.4 2.7 1.3 3.4 4.5 1.9 7.5-2.6 4.5-10.2 9-10.2 9Z"/></svg></button>' +
       '</div>' +
       '<div class="fy-meta">' +
         '<div class="fy-why">' + esc(c.why || '') + '</div>' +
+        /* The Apple pass: title and artist on the left, like and comments as
+           glass buttons on the right of them (they used to sit on the art). */
+        '<div class="fy-mrow"><div class="fy-mtext">' +
         '<div class="fy-head">' +
           '<span class="fy-eq" aria-hidden="true"><i></i><i></i><i></i></span>' +
           '<button class="fy-title" data-open="' + i + '">' + esc(c.title || '') + '</button>' +
@@ -40199,13 +40665,18 @@ window.renderAdminStats = renderAdminStats;
         '<div class="fy-sub">' + esc(c.artist || '') +
           (c.albumName ? ' &middot; <button class="fy-alb" data-open="' + i + '">' + esc(c.albumName) + '</button>' : '') +
         '</div>' +
+        '</div><div class="fy-acts">' +
+        '<button class="fy-like' + (window.likedSongHas && likedSongHas(c.key, c.title, c.artist) ? ' liked' : '') + '" data-like="' + i + '" aria-label="Like"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 20.6s-7.6-4.5-10.2-9C.3 8.6 1 5.4 3.7 4.1c2-.9 4.3-.3 5.7 1.4l2.6 3.1 2.6-3.1c1.4-1.7 3.7-2.3 5.7-1.4 2.7 1.3 3.4 4.5 1.9 7.5-2.6 4.5-10.2 9-10.2 9Z"/></svg></button>' +
+        '<button class="fy-cmt" data-cmt="' + i + '" aria-label="Comments"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.6 3.8c-.5.4-1.2 0-1.2-.6V16A2.5 2.5 0 0 1 4 13.5Z"/></svg><span class="fy-cmt-n"></span></button>' +
+        '</div></div>' +
         (am ? '<div class="fy-am">' + Rights.badge(c.link || ('https://music.apple.com/gb/search?term=' + encodeURIComponent((c.artist || '') + ' ' + (c.title || ''))), 's') +
           '<span>' + Rights.courtesy + '</span></div>' : '') +
       '</div>' +
       '<div class="fy-rate">' +
-        '<input type="range" min="0" max="10" step="1" value="7" data-rate="' + i + '" aria-label="Your score out of 10">' +
-        '<output data-out="' + i + '">7</output>' +
-        '<button class="btn-primary fy-save" data-save="' + i + '">Rate</button>' +
+        '<div class="fy-rl"><span class="fy-rk">Your score</span>' +
+          '<output data-out="' + i + '">–</output>' +
+          '<button class="btn-primary fy-save" data-save="' + i + '">Drag to score</button></div>' +
+        '<input type="range" min="0" max="10" step="1" value="5" data-rate="' + i + '" aria-label="Your score for this song, out of 10">' +
       '</div>' +
     '</article>';
   }
@@ -40244,8 +40715,22 @@ window.renderAdminStats = renderAdminStats;
       try { ok = await VinalAudio.play(trackOf(c), CLIP_S, { fresh: true }); } catch (e) { ok = false; }
       if (mine !== _tok) return;
       if (ok === 'blocked') { _unlocked = false; _playing = null; if (card) card.classList.add('needs-tap'); return; }
-      if (!ok) { if (card) card.classList.add('no-clip'); _playing = null; return; }
+      if (!ok) {
+        if (card) card.classList.add('no-clip'); _playing = null;
+        /* A card with no clip used to sit there saying so. It moves on by
+           itself after a beat, unless you have moved first or opened
+           something; three in a row means the network, not the song, so it
+           stops and leaves the message up. */
+        var mark = _tok;
+        if (_autoSkips < 3) setTimeout(function () {
+          var h = el('fy-feed'), here = h && h.children[Math.round(h.scrollTop / Math.max(1, h.clientHeight))];
+          if (mark !== _tok || !here || +here.dataset.i !== i || document.hidden || document.body.dataset.section !== 'foryou' || document.querySelector('.modal.open')) return;
+          _autoSkips++; navigatePost(1);
+        }, 1300);
+        return;
+      }
     }
+    _autoSkips = 0;
     _unlocked = true;
     if (card) { card.classList.remove('needs-tap', 'no-clip'); card.classList.add('is-playing'); }
   }
@@ -40316,7 +40801,6 @@ window.renderAdminStats = renderAdminStats;
       while (frag.firstChild) { var n = frag.firstChild; host.appendChild(n); if (n.nodeType === 1) added.push(n); }
       // New cards need watching too, or the feed tops up exactly once.
       added.forEach(function (n) { if (_io) _io.observe(n); });
-      markSeenSongs(more);
     } catch (e) { /* a failed top-up is a shorter feed, not a broken one */ }
     finally {
       _topping = false;
@@ -40324,10 +40808,15 @@ window.renderAdminStats = renderAdminStats;
     }
   }
 
-  function markSeenSongs(list) {
-    var seen = _ctx.seenSongs;
-    list.forEach(function (c) { seen[c.skey] = Date.now(); });
-    writeSeen(SEEN_SONGS, seen);
+  /* SEEN WHEN REACHED, NOT WHEN DEALT. Every top-up used to stamp its cards
+     seen on arrival (six plus a lookahead), so a song queued behind where you
+     stopped was burnt for good without ever being heard. Now a card is seen
+     when it settles in front of you; dealt-but-unreached songs can come back
+     another day (this session's _used still keeps them from repeating). */
+  function markSeen(c) {
+    if (!c || !c.skey || !_ctx) return;
+    _ctx.seenSongs[c.skey] = Date.now();
+    writeSeen(SEEN_SONGS, _ctx.seenSongs);
   }
 
   /* One observer for the feed. 60% visible is "the one you are looking at" —
@@ -40364,7 +40853,13 @@ window.renderAdminStats = renderAdminStats;
     for (var w = at + 1; w <= at + 2 && w < cards.length; w++)
       cards[w].querySelectorAll('img[loading="lazy"]').forEach(function (im) { im.loading = 'eager'; });
     var i = parseInt(card.dataset.i, 10);
+    if (_viewI !== i) {
+      var prev = _items[_viewI];
+      if (prev && prev.myScore == null && Date.now() - _viewAt < 2500) taste(prev.artist, -0.3);
+      _viewI = i; _viewAt = Date.now();
+    }
     if (i > _maxViewed) _maxViewed = i;
+    if (i >= 0) markSeen(_items[i]);
     if (i < 0) { stopAll(); topUp(); return; }
     if (i >= _items.length - LOOKAHEAD) topUp();
     if (i >= 0 && i !== _playing) playCard(i);
@@ -40684,8 +41179,11 @@ window.renderAdminStats = renderAdminStats;
          has to know that — it just has to stop getting in the way. */
       var k = +t.dataset.save, rec = _items[k];
       if (!rec) return;
+      var cu = t.closest('.fy-card');
+      if (cu && cu.classList.contains('fy-unset')) return;   // nothing chosen yet
       var sl = host.querySelector('[data-rate="' + k + '"]');
-      var v = sl ? parseInt(sl.value, 10) : 7;
+      if (!sl) return;
+      var v = parseInt(sl.value, 10);
       if (rec.myScore === v) return;            // pressing Rated again is a no-op
       if (window.saveSong) {
         saveSong(
@@ -40693,6 +41191,7 @@ window.renderAdminStats = renderAdminStats;
           v,
           { id: rec.albumId, name: rec.albumName, art: rec.art });
       }
+      if (v > 0 && rec.myScore == null) taste(rec.artist, (v - 5.5) / 4.5, 'Because you gave “' + rec.title + '” a ' + v);
       rec.myScore = v > 0 ? v : null;
       // Rated songs never come back round in a LATER feed; the card in front
       // of you stays live, which is the point.
@@ -40717,8 +41216,11 @@ window.renderAdminStats = renderAdminStats;
     host.addEventListener('input', function (e) {
       var r = e.target.closest('[data-rate]');
       if (!r) return;
+      var cd0 = r.closest('.fy-card'), gs0 = r.closest('.gs');
+      // Unscored and not being dragged (a cancelled drag restores the value): stay blank.
+      var blank = !!(cd0 && cd0.classList.contains('fy-unset') && !(gs0 && gs0.classList.contains('gs-drag')));
       var o = host.querySelector('[data-out="' + r.dataset.rate + '"]');
-      if (o) o.value = r.value;
+      if (o) o.value = blank ? '–' : r.value;
       var b = host.querySelector('[data-save="' + r.dataset.rate + '"]');
       /* The button says what pressing it would DO. "Rate" before there is one,
          "Change to 7" once there is and the slider has moved off it, and
@@ -40727,7 +41229,7 @@ window.renderAdminStats = renderAdminStats;
       if (b) {
         var cur = (_items[+r.dataset.rate] || {}).myScore;
         var nv = parseInt(r.value, 10);
-        b.textContent = nv <= 0 ? 'Skip'
+        b.textContent = blank ? 'Drag to score' : nv <= 0 ? 'Skip'
           : cur == null ? 'Rate'
           : cur === nv ? ('Rated ' + nv)
           : ('Change to ' + nv);
@@ -40737,7 +41239,7 @@ window.renderAdminStats = renderAdminStats;
          the numeral beside it picks it up from the same variable — one
          assignment, two elements, no second lookup to keep in step. */
       var cd = r.closest('.fy-card');
-      if (cd) { cd.style.setProperty('--fy-tint', tintFor(parseInt(r.value, 10))); cd.style.setProperty('--fy-v', (r.value / 10).toFixed(2)); }
+      if (cd) { cd.style.setProperty('--fy-tint', blank ? FY_NEUTRAL : tintFor(parseInt(r.value, 10))); cd.style.setProperty('--fy-v', blank ? '.5' : (r.value / 10).toFixed(2)); }
       // Rate glows while pressing it would change something.
       if (b) b.classList.toggle('ready', parseInt(r.value, 10) > 0 && (_items[+r.dataset.rate] || {}).myScore !== parseInt(r.value, 10));
       cancelAdvance();
@@ -40755,7 +41257,7 @@ window.renderAdminStats = renderAdminStats;
       _busy = true;
       var mineBg = ++_feedTok, ownerBg = ownerId();
       try {
-        _items = []; _tracks = {}; _used = {}; _mixAt = 0; _mixTaken = 0; _widen = 0; _expSeen = {};
+        _items = []; _tracks = {}; _used = {}; _lastArtist = ""; _recent = []; _mixAt = 0; _mixTaken = 0; _widen = 0; _expSeen = {};
         _ctx = buildContext(); _pools = localPools(_ctx);
         _remote = remotePools(_ctx, _pools).catch(function () { return _pools; });
         if (!(_pools.yours.length + _pools.partial.length + _pools.shortlist.length) || _feed === 'pushed') await _remote;
@@ -40770,7 +41272,6 @@ window.renderAdminStats = renderAdminStats;
         _items = nextFirst;
         host.innerHTML = nextFirst.map(cardHtml).join('');
         host.scrollTo({ top: 0, behavior: 'instant' });
-        markSeenSongs(nextFirst);
         window.ForYou._last = { ctx: _ctx, pools: _pools };
         topUp();
       } catch (e) {
@@ -40791,7 +41292,7 @@ window.renderAdminStats = renderAdminStats;
     _maxViewed = -1; _owner = ownerId();
     host.setAttribute('aria-busy', 'true');
     try {
-      _items = []; _tracks = {}; _used = {}; _mixAt = 0; _mixTaken = 0; _widen = 0; _expSeen = {};
+      _items = []; _tracks = {}; _used = {}; _lastArtist = ""; _recent = []; _mixAt = 0; _mixTaken = 0; _widen = 0; _expSeen = {};
       _ctx = buildContext();
       _pools = localPools(_ctx);
       /* PAINT FIRST, BUILD BEHIND. Cards this account was dealt last time and
@@ -40856,7 +41357,6 @@ window.renderAdminStats = renderAdminStats;
       }
       _items = first;
       host.innerHTML = first.map(cardHtml).join('');
-      markSeenSongs(first);
       fitFeed();
       _built = true;
       if (document.body.dataset.section === 'foryou') observe(host);
@@ -42135,7 +42635,7 @@ window.renderAdminStats = renderAdminStats;
 (function () {
   'use strict';
 
-  var SHARE = 'https://vinall.xyz';
+  var SHARE = 'https://' + Native.host; // share pages live at the site root, never at a sub-path
   var REVIEW_MAX = 5000;
   function sb() { return window.Cloud && Cloud.client ? Cloud.client() : null; }
   function me() { return window.Cloud && Cloud.getUser ? Cloud.getUser() : null; }
@@ -42379,6 +42879,7 @@ window.renderAdminStats = renderAdminStats;
 
   function paint() {
     var h = host(); if (!h || !R.album) return;
+    if (window.paintAlbumStats) try { paintAlbumStats({ albumId: R.album.id, rows: R.rows, following: R.following }); } catch (e) {}
     var st = stats(), mine = myRec();
     var withWords = R.rows.filter(function (r) { return String(r.note || '').trim().length > 0; });
     var quiet = R.rows.filter(function (r) { return !String(r.note || '').trim().length; }).sort(function (x, y) { return y.score - x.score; });
@@ -43692,19 +44193,24 @@ window.renderAdminStats = renderAdminStats;
 
 </body>
 <script src="/assets/interactions.js?v=4"></script>
-<script src="/assets/replay.js?v=12"></script>
-<script src="/assets/you.js?v=9"></script>
-<script src="/assets/glow.js?v=6"></script>
+<script src="/assets/replay.js?v=15lab"></script>
+<script src="/assets/you.js?v=11"></script>
+<script src="/assets/glow.js?v=7"></script>
 <script src="/assets/comments.js?v=3" defer></script>
-<script src="/assets/boards.js?v=7"></script>
-<script src="/assets/rocketrun-host.js?v=5"></script>
+<script src="/assets/boards.js?v=9"></script>
+<script src="/assets/rocketrun-host.js?v=7"></script>
 <script src="/assets/play.js?v=2"></script>
 <script src="/assets/charades.js?v=4"></script>
 <script src="/assets/passport-core.js?v=1"></script>
-<script src="/assets/passport.js?v=2"></script>
+<script src="/assets/passport.js?v=3lab"></script>
 <script src="/assets/safety.js?v=4"></script>
 <script src="/assets/discover.js?v=5"></script>
 <script src="/assets/liked.js?v=1"></script>
+<script src="/assets/listened.js?v=1"></script>
+<script src="/assets/customsong.js?v=1"></script>
+<script src="/assets/musickit.js?v=1"></script>
 <script src="/assets/sound.js?v=8"></script>
-<script src="/assets/shell.js?v=4"></script>
+<script src="/assets/pro-core.js?v=2"></script>
+<script src="/assets/pro.js?v=10"></script>
+<script src="/assets/shell.js?v=12"></script>
 </html>

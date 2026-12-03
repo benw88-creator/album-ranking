@@ -72,10 +72,10 @@ try {
       await g.locator('#answer').fill('');
       await g.locator('#answer').pressSequentially(typed, { delay: 25 });
       const label = f.kind === 'album' ? f.title : f.name;
-      const item = g.locator('.suggestion', { hasText: label }).first();
-      try { await item.waitFor({ timeout: 12000 }); } catch (e) { console.log('  not in suggestions:', typed); continue; }
+      void label; // typed answers: LAUNCH resolves what was typed (2026-11-17)
+
       if (q === 0) await page.screenshot({ path: path.join(SHOTS, 'live-search.png') });
-      await item.click();
+
       await g.locator('#launch-answer').click();
       const outcome = await Promise.race([
         g.locator('#rarity-reveal.show').waitFor({ timeout: 25000 }).then(() => 'flew'),

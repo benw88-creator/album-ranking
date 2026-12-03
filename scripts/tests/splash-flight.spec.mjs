@@ -12,7 +12,7 @@ async function fly(page, during, landed = true) {
     (function tick() {
       const g = document.getElementById('splash-gate');
       const d = document.getElementById('splash-disc');
-      const m = document.querySelector('.brand-mark');
+      const m = [...document.querySelectorAll('.brand-mark')].find(x => x.offsetWidth) || document.querySelector('.brand-mark');
       if (g && d && g.classList.contains('is-handing')) {
         const a = d.getBoundingClientRect(), b = m.getBoundingClientRect();
         window.__last = { dx: a.left + a.width / 2 - (b.left + b.width / 2),
@@ -33,7 +33,7 @@ async function fly(page, during, landed = true) {
   }
   await page.waitForTimeout(800);
   const after = await page.evaluate(() => {
-    const m = document.querySelector('.brand-mark');
+    const m = [...document.querySelectorAll('.brand-mark')].find(x => x.offsetWidth) || document.querySelector('.brand-mark');
     return { op: getComputedStyle(m).opacity, recv: m.classList.contains('is-receiving'),
       rings: document.querySelectorAll('.mark-ring').length };
   });

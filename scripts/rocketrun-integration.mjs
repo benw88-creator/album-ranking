@@ -100,8 +100,8 @@ try{
  for(let q=0;q<5;q++){
   await g.locator('.card-tab').filter({hasText:`${q+1} OF 5`}).waitFor({timeout:30000});
   await g.locator('#answer').fill(plan[q][0]);
-  const chosen=g.locator('#pick:not([hidden])',{hasText:plan[q][1]});const suggestion=g.locator('.suggestion',{hasText:plan[q][1]}).first();
-  await chosen.or(suggestion).waitFor({timeout:22000});if(!await chosen.count())await suggestion.click();
+  // Typed answers: no list to pick from (2026-11-17); LAUNCH resolves it.
+
   await g.locator('#launch-answer').click();
   console.log('Submitted live MusicBrainz answer',q+1,plan[q][1]);
   if(q===0){

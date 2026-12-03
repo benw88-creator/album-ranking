@@ -7,7 +7,7 @@ test('authenticated deletion survives a stale-device reload, an offline retry an
   const rating={id:'100',name:'Record 100',artist:'Test Artist',score:85,ratedAt:now-60000,savedAt:now-60000};
   let cloud={100:rating},rows={100:rating},deleted={},offline=false;
   await page.addInitScript(({user,token,rating})=>{
-    localStorage.setItem('sb-cqfxyebejpkyhswolrwi-auth-token',JSON.stringify({access_token:token,refresh_token:'fixture-refresh',token_type:'bearer',expires_at:Math.floor(Date.now()/1000)+3600,expires_in:3600,user}));
+    localStorage.setItem('sb-obqwjntjlyuawmybkddm-auth-token',JSON.stringify({access_token:token,refresh_token:'fixture-refresh',token_type:'bearer',expires_at:Math.floor(Date.now()/1000)+3600,expires_in:3600,user}));
     // Deliberately put an old device's rating back on every reload.
     localStorage.setItem('crate_albums_v1',JSON.stringify({100:rating}));
     localStorage.setItem('crate_onboard_v1',JSON.stringify({done:true,step:5}));
@@ -71,7 +71,7 @@ test('tab return probes timestamps and skips the download when the cloud is unch
   const rating={id:'100',name:'Record 100',artist:'Test Artist',score:85,ratedAt:now-60000,savedAt:now-60000};
   const store={crate_albums_v1:{value:{100:rating},updated_at:'2026-10-20T10:00:00.123456+00:00'}};const seen={full:0,probe:0};
   await page.addInitScript(({user,token,rating})=>{
-    localStorage.setItem('sb-cqfxyebejpkyhswolrwi-auth-token',JSON.stringify({access_token:token,refresh_token:'fixture-refresh',token_type:'bearer',expires_at:Math.floor(Date.now()/1000)+3600,expires_in:3600,user}));
+    localStorage.setItem('sb-obqwjntjlyuawmybkddm-auth-token',JSON.stringify({access_token:token,refresh_token:'fixture-refresh',token_type:'bearer',expires_at:Math.floor(Date.now()/1000)+3600,expires_in:3600,user}));
     localStorage.setItem('crate_albums_v1',JSON.stringify({100:rating}));
     localStorage.setItem('crate_onboard_v1',JSON.stringify({done:true,step:5}));
   },{user,token,rating});

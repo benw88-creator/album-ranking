@@ -178,7 +178,13 @@
      slider still moves the feed, which is the rule this control lives by. */
   function enhanceFeed(root) {
     (root || document).querySelectorAll('#fy-feed input[data-rate]:not(.gs-native)').forEach(function (inp) {
-      enhance(inp, { className: 'gs-fy', axis: true });
+      // Letting go is the rating: one gesture, no Rate press needed.
+      enhance(inp, { className: 'gs-fy', axis: true, onRelease: function () {
+        var c = inp.closest('.fy-card'); if (!c) return;
+        c.classList.remove('fy-unset');
+        inp.dispatchEvent(new Event('input', { bubbles: true }));
+        var sv = c.querySelector('[data-save]'); if (sv) sv.click();
+      } });
     });
   }
   var feed = document.getElementById('fy-feed');
@@ -199,7 +205,9 @@
       if (!inp) return;
       e.preventDefault();
       // Enter commits the score in view, exactly as pressing Rate does.
-      if (enter) { if (!e.repeat) { var sv = card.querySelector('[data-save]'); if (sv) sv.click(); } return; }
+      // ...but only a score somebody chose: Enter on a blank card does nothing.
+      if (enter) { if (!e.repeat && !card.classList.contains('fy-unset')) { var sv = card.querySelector('[data-save]'); if (sv) sv.click(); } return; }
+      card.classList.remove('fy-unset');
       inp.value = Math.max(+inp.min || 0, Math.min(+inp.max || 10, +inp.value + (e.key === 'ArrowRight' ? 1 : -1)));
       inp.dispatchEvent(new Event('input', { bubbles: true }));
       if (window.buzz) buzz('tap');
