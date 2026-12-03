@@ -13,7 +13,7 @@ async function signedIn(page, o = {}) {
   const token = [Buffer.from(JSON.stringify({ alg: 'none', typ: 'JWT' })).toString('base64url'), Buffer.from(JSON.stringify({ sub: UID, role: 'authenticated', aud: 'authenticated', exp: Math.floor(now / 1000) + 3600 })).toString('base64url'), 'fixture'].join('.');
   const seen = { claims: 0, logout: [], appStatePosts: 0, feed: [] };
   await page.addInitScript(({ user, token, onb, local }) => {
-    localStorage.setItem('sb-obqwjntjlyuawmybkddm-auth-token', JSON.stringify({ access_token: token, refresh_token: 'fixture-refresh', token_type: 'bearer', expires_at: Math.floor(Date.now() / 1000) + 3600, expires_in: 3600, user }));
+    localStorage.setItem('sb-cqfxyebejpkyhswolrwi-auth-token', JSON.stringify({ access_token: token, refresh_token: 'fixture-refresh', token_type: 'bearer', expires_at: Math.floor(Date.now() / 1000) + 3600, expires_in: 3600, user }));
     localStorage.setItem('vinall_local_owner', user.id);
     localStorage.setItem('crate_onboard_v1', JSON.stringify(onb || { done: true, step: 5, v: 2 }));
     Object.keys(local || {}).forEach(k => localStorage.setItem(k, JSON.stringify(local[k])));
