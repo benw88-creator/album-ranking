@@ -48,6 +48,7 @@
   async function ensure(u) {
     var c = sb(); if (!c || !u) return true;
     if (busy) return busy;
+    if (settledFor === u.id) return true;   // already answered this session (a late catch-up call must not re-ask)
     if (settledFor !== u.id) settledFor = null;
     busy = (async function () {
       var band = u.user_metadata && u.user_metadata.age_band;
@@ -75,6 +76,13 @@
     })();
     try { return await busy; } finally { busy = null; }
   }
+  /* onAuthed can run BEFORE this file has loaded (a restored session resolves while the page is still
+     parsing), in which case it skipped the age question and onboarding altogether and the daily claim
+     waited for ever on AgeCheck.settled(). Catch up once, here, if somebody is already signed in. */
+  function catchUp() {
+    var u = window.Cloud && Cloud.getUser && Cloud.getUser();
+    if (u) ensure(u).then(function (ok) { if (ok && window.Onboard) try { Onboard.maybeStart(); } catch (e) {} });
+  }
   window.AgeCheck = {
     ensure: ensure,
     // True once the signed-in account has an answer on record this session.
@@ -83,6 +91,7 @@
       return !!(u && settledFor === u.id);
     }
   };
+  catchUp();
 
   /* ---- Report and delete controls ----------------------------------------
      One delegated handler for every [data-report] button (reviews, feed posts,
