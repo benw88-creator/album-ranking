@@ -145,13 +145,13 @@ test('on-screen covers respect the API budget and leave room for a tap',async({p
    const img=document.createElement('img');img.width=10;img.height=10;img.src=src;document.body.append(img);
   }
  },DZ);
- // 1.0.1: covers on screen are the normal lane (MAX-4 = 16 of Apple's 20 a minute), ahead of
- // background warm-ups (low, 12); four stay free for taps.
- await expect.poll(()=>queries.length).toBe(16);
+ // 1.0.1 (6): covers on screen are the normal lane (MAX-6 = 14 of Apple's 20 a minute), ahead of
+ // background warm-ups (low, 10); six stay free for taps.
+ await expect.poll(()=>queries.length).toBe(14);
  await page.waitForTimeout(300);
- expect(queries).toHaveLength(16);
+ expect(queries).toHaveLength(14);
  // A tap (fetch priority 'high') goes at once, ahead of the two covers still waiting.
  await page.evaluate(()=>fetch('/api/catalogue?path=search&type=album&q=Artist%20Urgent',{priority:'high'}).then(r=>r.json()));
  expect(queries.filter(q=>q==='Artist Urgent')).toHaveLength(2);
- expect(queries).toHaveLength(18);
+ expect(queries).toHaveLength(16);
 });
