@@ -214,7 +214,7 @@
      This is public catalogue data, not account data (no owner stamp; the
      keep-list in claimLocalState already treated it so). */
   var _rlog = [];   // last Apple fetches (Lab readout): kind, ids, status or error, ms
-  function rlog(u, t0, res) { try { _rlog.push((u.indexOf('/search') > 0 ? 's' : 'l') + (u.match(/id=([^&]*)/) || ['', ''])[1].split('%2C').length + ' ' + res + ' ' + Math.round(Date.now() - t0)); if (_rlog.length > 10) _rlog.shift(); } catch (e) {} }
+  function rlog(u, t0, res) { try { var up = /[?&]upc=/.test(u); _rlog.push((u.indexOf('/search') > 0 ? 's' + ((u.match(/entity=([a-z])/i) || ['', ''])[1]) : up ? 'u' : 'l') + (u.match(/(?:id|upc)=([^&]*)/) || ['', ''])[1].split('%2C').length + ' ' + res + ' ' + Math.round(Date.now() - t0)); if (_rlog.length > 20) _rlog.shift(); } catch (e) {} }
   var DROP = { artworkUrl30: 1, artworkUrl60: 1, collectionCensoredName: 1, trackCensoredName: 1, collectionPrice: 1, trackPrice: 1,
     collectionHdPrice: 1, trackHdPrice: 1, trackRentalPrice: 1, trackHdRentalPrice: 1, currency: 1, country: 1, amgArtistId: 1, isStreamable: 1, artistViewUrl: 1 };
   function trim(d) {

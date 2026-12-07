@@ -156,9 +156,9 @@ test('artwork: a real library at cold start', async ({ page }) => {
       const imgs = [...document.querySelectorAll('#view-albums img')].filter(i => { const b = i.getBoundingClientRect(); return b.width > 20 && b.bottom > 0 && b.top < innerHeight; });
       const blank = imgs.filter(i => !/mzstatic/.test(i.currentSrc || i.src)).length;
       const q = Rights._q();
-      return { have, of: lib.length, onScreen: imgs.length, blankOnScreen: blank, appleCalls: q.sent, used: q.used, wait: q.wait };
+      return { have, of: lib.length, onScreen: imgs.length, blankOnScreen: blank, appleCalls: q.sent, used: q.used, wait: q.wait, log: q.log, lanes: q.lanes };
     }, lib);
-    console.log(`artwork @${at}s: ${r.have}/${r.of} library sleeves resolved (${Math.round(100 * r.have / r.of)}%), on screen ${r.onScreen - r.blankOnScreen}/${r.onScreen} shown, Apple calls ${r.appleCalls} (window ${r.used}, queued ${r.wait})`);
+    console.log(`artwork @${at}s: ${r.have}/${r.of} library sleeves resolved (${Math.round(100 * r.have / r.of)}%), on screen ${r.onScreen - r.blankOnScreen}/${r.onScreen} shown, Apple calls ${r.appleCalls} (window ${r.used}, queued ${r.wait} ${r.lanes}) ${process.env.ARTLOG ? JSON.stringify(r.log) : ''}`);
   }
 });
 
