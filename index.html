@@ -8848,7 +8848,7 @@ if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.is
 })();
 </script>
 
-<script src="/assets/search-rank.js?v=2"></script><script src="/assets/apple.js?v=36"></script>
+<script src="/assets/search-rank.js?v=2"></script><script src="/assets/apple.js?v=38"></script>
 
 <!-- ================================================================
      MINIMUM APP VERSION — the only lever over builds already installed.
@@ -11190,7 +11190,8 @@ function cleanResults(items, q, complete) {
      that script failed to load. The provider's order is its popularity input. */
   if (window.SearchRank) {
     return SearchRank.rank(cleaned.map(function (al) {
-      return { al: al, title: al.name, artist: (al.artists && al.artists[0] && al.artists[0].name) || '', kind: al.album_type };
+      // _prior: the Apple answer's popularity (hint order / an artist's own order), kept rather than re-derived from position
+      return { al: al, title: al.name, artist: (al.artists && al.artists[0] && al.artists[0].name) || '', kind: al.album_type, prior: typeof al._prior === 'number' ? al._prior : undefined };
     }), q, { kind: 'album', complete: complete }).map(function (x) { return x.al; }).slice(0, 12);   // complete: the Apple answer's artist completion
   }
   cleaned.sort(function (a, b) { return b._score - a._score || a._ord - b._ord; });
@@ -11257,7 +11258,8 @@ async function doSearch(q) {
         };
       });
     }
-    _searchCache[ck] = suggestions;
+    // An answer the Apple route marked partial (its slower lookups were still running) is shown, not kept.
+    if (!data.partial) _searchCache[ck] = suggestions;
     renderSuggestions();
   } catch (e) {
     if (e.stale) return;

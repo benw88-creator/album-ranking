@@ -267,6 +267,32 @@ export default async function handler(req, res) {
       return;
     }
 
+    // ---- search hints for the Apple build (1.0.1 build 5) ----------------
+    // Apple's Search API matches whole words only and its index misses some
+    // releases a lookup can find. The app asks this for the few best NAMES
+    // (title + artist, text only: no Deezer image, id or link reaches the
+    // Apple build) and resolves each to Apple's own record on the device.
+    if (path === 'hints') {
+      const term = String(q.q || '').slice(0, 120).trim();
+      if (!term) { res.status(400).json({ error: { status: 400, message: 'q required' } }); return; }
+      const song = String(q.type || 'album') === 'track';
+      const j = await dz((song ? '/search/track' : '/search/album') + '?limit=25&q=' + encodeURIComponent(term));
+      const raw = (j.data || []).map(a => ({ a, title: a.title, artist: a.artist && a.artist.name,
+        kind: song ? undefined : a.record_type, rank: song ? a.rank : undefined, album: song && a.album ? a.album.title : undefined }));
+      const ranked = SR.rank(raw, term, { kind: song ? 'song' : 'album' });
+      const seen = new Set(), items = [];
+      for (const x of ranked) {
+        const k = String(x.artist || '').toLowerCase() + '|' + String(x.title || '').toLowerCase();
+        if (!x.title || !x.artist || seen.has(k)) continue;
+        seen.add(k);
+        items.push(song ? { name: x.title, artist: x.artist, album: x.album || '' } : { name: x.title, artist: x.artist, kind: x.kind || '' });
+        if (items.length >= 6) break;
+      }
+      res.setHeader('Cache-Control', DAY);
+      res.status(200).json({ items });
+      return;
+    }
+
     // ---- search ----------------------------------------------------------
     if (path === 'search') {
       const term = String(q.q || '').slice(0, 200);

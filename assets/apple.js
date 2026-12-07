@@ -599,6 +599,57 @@
   }
   // The artist's own order is best-known first: the same steep curve the ranker gives a provider's order.
   function prior(j) { return 0.6 / (1 + j / 4); }
+  /* SEARCH HINTS (1.0.1 build 5). Apple's Search API matches whole words only
+     ("nit" never finds NITROUS) and its index misses some releases that a
+     lookup finds (measured: A$AP Rocky "Don't Be Dumb", absent from album and
+     song search in GB and US at limit 200). Our server asks Deezer's search,
+     which does prefix matching and orders by popularity, for the best few
+     NAMES (text only; /api/catalogue?path=hints, edge-cached a day, not the
+     Apple budget). Each name is resolved to Apple's own record through the
+     artist (one artist search kept 30 days + the batched discography/popular
+     songs lookup), and the hint order is the popularity the ranker lacked
+     for Apple answers. Nothing from Deezer is shown. */
+  var hintMem = {}, HINT_MS = 2500, HINT_N = 3;
+  function hintPrior(j) { return 1.0 / (1 + j / 2); }
+  function hints(term, type) {
+    var k = type + '|' + term.toLowerCase();
+    if (hintMem[k]) return hintMem[k];
+    var u = ((window.Native && Native.api) || '') + '/api/catalogue?path=hints&type=' + type + '&q=' + encodeURIComponent(term);
+    var ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    var t = ctl && setTimeout(function () { ctl.abort(); }, HINT_MS);
+    hintMem[k] = _fetch(u, ctl ? { signal: ctl.signal } : {}).then(function (r) { clearTimeout(t); return r.ok ? r.json() : null; })
+      .then(function (j) { return ((j && j.items) || []).filter(function (h) { return h && h.name && h.artist; }); },
+            function () { clearTimeout(t); delete hintMem[k]; return []; });
+    return hintMem[k];
+  }
+  function sameRec(aTitle, aArtist, bTitle, bArtist) {
+    var t1 = mk(aTitle), t2 = mk(bTitle), a1 = mk(aArtist), a2 = mk(bArtist);
+    return !!t1 && t1 === t2 && !!a1 && (a1 === a2 || a1.indexOf(a2) >= 0 || a2.indexOf(a1) >= 0);
+  }
+  // The hinted record from the artist's own discography (exact title + artist), or null.
+  function hintAlbum(h, pr) {
+    var key = 'pick:' + loose(h.artist) + '|' + loose(h.name);
+    var known = cacheGet(key); if (known && known.c) return Promise.resolve(known.c);
+    return resolveArtist(null, h.artist, pr).then(function (aid) {
+      if (!aid) return null;
+      return itunes('lookup', { id: aid, entity: 'album', limit: '200' }, pr).then(function (j) {
+        var b = bestAlbum(((j && j.results) || []).filter(function (r) { return r.wrapperType === 'collection'; }), h.name, h.artist);
+        if (b.c && b.score >= 8) { cacheSet(key, { c: b.c }); return b.c; }
+        return null;
+      });
+    }).catch(function () { return null; });
+  }
+  // The hinted song from the artist's popular songs (song|100, batched, kept 3 days), or null.
+  function hintSong(h, pr) {
+    return resolveArtist(null, h.artist, pr).then(function (aid) {
+      if (!aid) return null;
+      return itunes('lookup', { id: aid, entity: 'song', limit: '100' }, pr).then(function (j) {
+        var want = mk(h.name);
+        return ((j && j.results) || []).filter(function (t) { return t.wrapperType === 'track' && t.kind === 'song' && t.trackId && mk(t.trackName) === want; })[0] || null;
+      });
+    }).catch(function () { return null; });
+  }
+  function withinHint(p) { return Promise.race([p, new Promise(function (ok) { setTimeout(function () { ok(null); }, HINT_MS); })]); }
   function albumSearch(term, pr) {
     return Promise.all([
       itunes('search', { media: 'music', entity: 'musicArtist,song', limit: '50', term: term }, pr).catch(function () { return null; }),
@@ -750,16 +801,32 @@
       var term = (p.get('q') || '').slice(0, 200), type = p.get('type') || 'album', limit = Math.min(parseInt(p.get('limit'), 10) || 10, 25);
       if (!term) return Promise.resolve([400, { error: { status: 400, message: 'q required' } }]);
       var out = {}, jobs = [];
-      if (/album/.test(type)) jobs.push(albumSearch(term, pr).then(function (rs) {
+      if (/album/.test(type)) jobs.push(Promise.all([albumSearch(term, pr), hints(term, 'album')]).then(function (both) {
+        var rs = both[0], hs = both[1] || [];
         return expansion(term, rs.artists, rs.map(function (c) { return { title: c.collectionName, artist: c.artistName }; }), 'album', pr).then(function (extra) {
           var have = {}; rs.forEach(function (c) { have[c.collectionId] = 1; });
           var all = rs.map(function (c) { return { c: c, p: null }; })
-            .concat(extra.filter(function (c) { return !have[c.collectionId]; }).map(function (c, j) { return { c: c, p: prior(j) }; }));
-          all.c = extra.c; return all;
+            .concat(extra.filter(function (c) { return !have[c.collectionId]; }).map(function (c, j) { have[c.collectionId] = 1; return { c: c, p: prior(j) }; }));
+          all.c = extra.c;
+          // Hint order is popularity: a record already found takes it; the top missing few are looked up.
+          var missing = [];
+          hs.forEach(function (h, j) {
+            var hit = all.filter(function (x) { return sameRec(x.c.collectionName, x.c.artistName, h.name, h.artist); });
+            if (hit.length) hit.forEach(function (x) { x.p = Math.max(x.p || 0, hintPrior(j)); });
+            else if (missing.length < HINT_N) missing.push({ h: h, j: j });
+          });
+          if (!missing.length) return all;
+          return withinHint(Promise.all(missing.map(function (m) { return hintAlbum(m.h, pr).then(function (c) { return c && { c: c, p: hintPrior(m.j) }; }); })))
+            .then(function (found) {
+              if (!found) out.partial = true;   // the lookups are still running: not an answer to keep
+              (found || []).forEach(function (x) { if (x && !have[x.c.collectionId]) { have[x.c.collectionId] = 1; all.push(x); } });
+              return all;
+            });
         });
       }).then(function (rs) {
         var items = rs.filter(function (x) { return !BAD.test(x.c.collectionName || ''); }).map(function (x) {
           var a = albumLite(x.c);
+          if (x.p != null) a._prior = x.p;   // the Rate list's second ranking keeps it (index.html cleanResults)
           return { a: a, title: a.name, artist: (a.artists && a.artists[0] && a.artists[0].name) || '', kind: a.album_type, prior: x.p };
         });
         items = searchRank(items, term, 'album', rs.c).slice(0, Math.max(limit, 15));
@@ -767,23 +834,48 @@
         // The Rate list ranks again (index.html cleanResults): the completion goes with the answer.
         if (rs.c) out.albums.complete = { name: rs.c.name, partial: rs.c.partial, rest: rs.c.rest };
       }));
-      if (/track/.test(type)) jobs.push(itunes('search', { media: 'music', entity: 'musicArtist,song', limit: '50', term: term }, pr).then(function (j) {
+      if (/track/.test(type)) jobs.push(Promise.all([itunes('search', { media: 'music', entity: 'musicArtist,song', limit: '50', term: term }, pr), hints(term, 'track')]).then(function (both) {
+        var j = both[0], hs = both[1] || [];
         var res = (j && j.results) || [], hit = res.filter(function (t) { return t.wrapperType !== 'artist' && t.trackId; });
         return expansion(term, artistsOf(res), hit.map(function (t) { return { title: t.trackName, artist: t.artistName }; }), 'song', pr)
-          .then(function (extra) { var all = hit.concat(extra.map(function (t, k) { return Object.assign({}, t, { _prior: prior(k) }); })); all.c = extra.c; return all; });
+          .then(function (extra) {
+            var all = hit.concat(extra.map(function (t, k) { return Object.assign({}, t, { _prior: prior(k) }); })); all.c = extra.c;
+            var missing = [];
+            hs.forEach(function (h, k) {
+              var m = all.filter(function (t) { return sameRec(t.trackName, t.artistName, h.name, h.artist); });
+              if (m.length) m.forEach(function (t, n) { var p = hintPrior(k); if (t._prior == null || t._prior < p) { var c = Object.assign({}, t, { _prior: p }); all[all.indexOf(t)] = c; } });
+              else if (missing.length < HINT_N) missing.push({ h: h, k: k });
+            });
+            if (!missing.length) return all;
+            return withinHint(Promise.all(missing.map(function (m) { return hintSong(m.h, pr).then(function (t) { return t && Object.assign({}, t, { _prior: hintPrior(m.k) }); }); })))
+              .then(function (found) { if (!found) out.partial = true; (found || []).forEach(function (t) { if (t) all.unshift(t); }); return all; });
+          });
       }).then(function (raw) {
-        var seen = {}, items = [];
+        var seen = {}, items = [], plain = {};
         // Copies per recording, counted before duplicates go (search-rank.js: Apple's only popularity signal).
         var cps = window.SearchRank ? SearchRank.copies(raw.map(function (t) { return { title: t.trackName, artist: t.artistName }; })) : {};
         raw.forEach(function (t) {
           if (!t.trackId || BAD.test(t.trackName || '') || BAD.test(t.collectionName || '')) return;
-          var k = loose(t.artistName) + '|' + loose(t.trackName); if (seen[k]) return; seen[k] = 1;
+          var k = loose(t.artistName) + '|' + loose(t.trackName);
+          /* One row per recording, and it is the plain one: "Espresso" over
+             "Espresso (On Vacation Version)", whichever Apple listed first.
+             The row keeps the better popularity of the two. */
+          var isPlain = !/[(\[]| - /.test(t.trackName || '');
+          if (seen[k]) {
+            if (!isPlain || plain[k]) return;
+            var at = seen[k] - 1, was = items[at];
+            t = Object.assign({}, t, { _prior: Math.max(t._prior || 0, was._prior || 0) || undefined });
+            if (t._prior === undefined) delete t._prior;
+            items.splice(at, 1, null);
+          }
+          plain[k] = isPlain;
           var it = trackItem(t, 0);
           it.album = { id: 'am' + t.collectionId, name: cleanName(t.collectionName), images: images(t.artworkUrl100) };
           it.external_urls = { spotify: t.trackViewUrl || '' };
           if (t._prior != null) it._prior = t._prior;
-          items.push(it);
+          if (seen[k]) items[seen[k] - 1] = it; else { items.push(it); seen[k] = items.length; }
         });
+        items = items.filter(Boolean);
         items = searchRank(items.map(function (it) {
           var ar = (it.artists && it.artists[0] && it.artists[0].name) || '';
           var x = { a: it, title: it.name, artist: ar, album: it.album && it.album.name, copies: window.SearchRank ? cps[SearchRank.songKey(it.name, ar)] : 1 };
