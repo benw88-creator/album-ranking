@@ -170,8 +170,8 @@ test('debug: sequence', async ({ page }) => {
   await boot(page);
   await page.evaluate(() => goToView('rate'));
   await page.evaluate(() => { const o = Rights.onSearch; Object.defineProperty(Rights, 'onSearch', { configurable: true, set(f) { this._os = function (t, ty, d) { console.log('DBG partial', t, ty, JSON.stringify(d).slice(0, 200)); return f(t, ty, d); }; }, get() { return this._os; } }); });
-  for (const [k, q] of [['track', 'espresso'], ['track', 'bohemian'], ['track', 'nit']]) {
-    const r = await typeQuery(page, k, q, /zzz/);
+  for (const [k, q] of [['album', 'nitr'], ['track', 'espresso'], ['track', 'bohemian']]) {
+    const r = await typeQuery(page, k, q, /zzz/); console.log('Q', JSON.stringify(await page.evaluate(() => Rights._q())).slice(0, 600));
     console.log('suggestions var:', await page.evaluate(() => suggestions.length), 'open:', await page.evaluate(() => suggestionsEl.className), (await page.evaluate(() => suggestionsEl.innerText)).slice(0, 200));
   }
 });

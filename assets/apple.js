@@ -143,7 +143,8 @@
      Callers name the lane with fetch's own `priority` field ('high' | 'low'),
      which the shim below reads; legacy booleans: false = low. */
   var WINDOW = 60000, MAX = 20, stamps = [], pauseUntil = 0;
-  var RANK = { high: 2, normal: 1, low: 0 }, CAP = { high: MAX, normal: MAX - 4, low: MAX - 8 };
+  // build 6: background keeps fewer places (14 / 10) so a typed search finds room; sleeves now cost one call per 40.
+  var RANK = { high: 2, normal: 1, low: 0 }, CAP = { high: MAX, normal: MAX - 6, low: MAX - 10 };
   var slots = [], slotTimer = 0;
   function lane(x) { if (x && typeof x === 'object') x = x.l; return x === 'high' || x === 'low' ? x : x === false ? 'low' : 'normal'; }
   function tagOf(x) { return x && typeof x === 'object' ? x.t || null : null; }
@@ -1361,7 +1362,7 @@
      Spotify-era ratings; edge-cached) and Apple answers 40 barcodes in ONE
      lookup. Records are matched back by title + artist. A record with no
      barcode match falls back to the name search, on screen only. */
-  var UPC_N = 40, UPC_CONC = 3, upcWait = [], upcActive = 0, upcMem = {};
+  var UPC_N = 40, UPC_CONC = 6, upcWait = [], upcActive = 0, upcMem = {};
   function chunks(a, n) { var o = []; for (var i = 0; i < a.length; i += n) o.push(a.slice(i, i + n)); return o; }
   /* One record's barcodes from our server: one small GET per record, so the
      edge cache is shared by every device that holds the same record. Three in
@@ -1417,7 +1418,8 @@
     if (!batch.length) return;
     if (!codes.length) { batch.forEach(function (b) { b.res(null); }); return; }
     // The batch goes in the most urgent lane any of its records asked for.
-    var best = 'low'; batch.forEach(function (b) { var l = lane(b.pr); if (RANK[l] > RANK[best]) best = l; });
+    // At least the normal lane: one call fills up to forty sleeves, worth more than any other background request.
+    var best = 'normal'; batch.forEach(function (b) { var l = lane(b.pr); if (RANK[l] > RANK[best]) best = l; });
     itunes('lookup', { upc: codes.join(',') }, { l: best, t: 'art' }).then(function (j) {
       var rs = ((j && j.results) || []).filter(function (r) { return r.wrapperType === 'collection' && r.artworkUrl100; });
       var same = function (x, y) { return !!x && !!y && (x === y || x.indexOf(y) >= 0 || y.indexOf(x) >= 0); };
