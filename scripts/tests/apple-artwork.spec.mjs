@@ -84,7 +84,7 @@ test('an empty catalogue response is retried after recovery without changing the
  await page.waitForTimeout(300);
  healthy=true;
  // Advance the retry backoff without waiting thirty real seconds.
- await page.evaluate(()=>{const now=Date.now;Date.now=()=>now()+31000;window.dispatchEvent(new Event('online'));});
+ await page.evaluate(()=>{const now=Date.now;Date.now=()=>now()+125000;window.dispatchEvent(new Event('online'));});
  await expect(img).toHaveAttribute('src',/mzstatic\.com/);
  expect(await page.evaluate(()=>loadAlbums()['12345'])).toEqual(record);
 });
