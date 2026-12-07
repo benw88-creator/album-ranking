@@ -74,8 +74,10 @@ enum VinallAudio {
         guard current == "ambient" else { return }
         try? AVAudioSession.sharedInstance().setActive(true)
     }
-    static func apply(_ mode: String) {
-        guard mode != current else { return }
+    static func apply(_ mode: String, force: Bool = false) {
+        // force: the page re-asserts ambient before an interface sound, because
+        // WebKit may have deactivated the shared session after a preview.
+        guard mode != current || (force && mode == "ambient") else { return }
         let session = AVAudioSession.sharedInstance()
         do {
             if mode == "playback" {
@@ -144,7 +146,8 @@ public class VinallNativePlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func audioMode(_ call: CAPPluginCall) {
         let mode = call.getString("mode") == "playback" ? "playback" : "ambient"
-        DispatchQueue.main.async { VinallAudio.apply(mode) }
+        let force = call.getBool("force") ?? false
+        DispatchQueue.main.async { VinallAudio.apply(mode, force: force) }
         call.resolve(["mode": mode])
     }
 

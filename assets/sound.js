@@ -291,9 +291,30 @@
     // justify it (the grace after a preview), nothing plays.
     if (!over && AudioMode.gated()) { note(name, false, 'session'); return false; }
     unlock();
-    if (!ctx || ctx.state !== 'running') { note(name, false, 'ctx'); return false; }
+    // Reward sounds (group 'reward') follow a server round trip, so a short
+    // wait is fine: a context iOS left suspended/interrupted, or a buffer still
+    // decoding, gets up to 600 ms to come good instead of the sound being lost.
+    if (!ctx || ctx.state !== 'running' || !bufs[name]) {
+      if (s.group === 'reward' && ctx && !arguments[1]) {
+        decode(name);
+        var t0 = performance.now();
+        (function wait() {
+          if (ctx.state === 'running' && bufs[name]) { play(name, true); return; }
+          if (performance.now() - t0 > 600) { note(name, false, ctx.state !== 'running' ? 'ctx' : 'loading'); return; }
+          try { if (ctx.state !== 'running') ctx.resume().catch(function () {}); } catch (e) {}
+          setTimeout(wait, 40);
+        })();
+        return false;
+      }
+      if (!ctx || ctx.state !== 'running') { note(name, false, 'ctx'); return false; }
+      decode(name); note(name, false, 'loading'); return false;
+    }
     var entry = bufs[name];
-    if (!entry) { decode(name); note(name, false, 'loading'); return false; }
+    // Native: re-assert the ambient session before a sound. WebKit can
+    // deactivate the shared session after a preview stops, and Web Audio then
+    // renders into an inactive session (silent). setActive on an active
+    // mixable ambient session interrupts nobody.
+    if (!over && AudioMode.native()) { try { Native.call('VinallNative', 'audioMode', { mode: 'ambient', force: true }); } catch (e) {} }
     var now = performance.now();
     if (last[name] && now - last[name] < s.cooldown) { note(name, false, 'cooldown'); return false; }
     if (s.group && lastGroup[s.group] && now - lastGroup[s.group].t < GROUP_MS && lastGroup[s.group].name !== name) { note(name, false, 'group'); return false; }
