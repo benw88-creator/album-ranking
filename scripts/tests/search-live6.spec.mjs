@@ -29,11 +29,11 @@ async function boot(page, init) {
       } };
     if (init) for (const k in init) localStorage.setItem(k, init[k]);
   }, init || null);
-  await page.route(/^https:\/\/((www\.)?vinall\.xyz|vinall-lab\.vercel\.app)\//, async (route) => {
+  await page.route(/^https:\/\/(www\.)?vinall\.xyz\//, async (route) => {
     const u = new URL(route.request().url());
     if (u.pathname !== '/api/catalogue') return route.fulfill({ status: 503, json: {} });
-    // REAL_API=1: the deployed Lab route (Vercel edge cache, its own Deezer quota), as the phone sees it.
-    if (process.env.REAL_API && u.hostname === 'vinall-lab.vercel.app') {
+    // REAL_API=1: the deployed route (Vercel edge cache, its own Deezer quota), as the phone sees it.
+    if (process.env.REAL_API) {
       const r = await route.fetch({ headers: { origin: 'capacitor://localhost' } });
       return route.fulfill({ status: r.status(), body: await r.body(), headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' } });
     }
