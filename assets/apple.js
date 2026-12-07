@@ -875,7 +875,7 @@
      afford it (two calls), and Apple alone (the build-5 road, with artist
      completion) when the suggestion route is down or has nothing. */
   function searchAlbums(term, limit, pr, out, type) {
-    var ap = freeSlots() >= 7 ? albumSearch(term, pr).catch(function () { return null; }) : null;
+    var ap = freeSlots() >= 12 ? albumSearch(term, pr).catch(function () { return null; }) : null;
     function alone(p) {
       return p.then(function (rs) {
         if (!rs) throw new Error('apple search failed');
@@ -892,6 +892,7 @@
       if (r.direct.length) partial(type, term, { albums: albumsOut(r.direct, term, limit) });
       return r.more.then(function (more) {
         var hl = r.direct.concat(more);
+        if (!ap && hl.length < 4 && freeSlots() >= 4) ap = albumSearch(term, pr).catch(function () { return null; });   // thin: Apple's own search after all
         if (!ap) { if (hl.length) { out.albums = albumsOut(hl, term, limit); return; } return alone(albumSearch(term, pr)); }
         if (!hl.length) return alone(ap);
         partial(type, term, { albums: albumsOut(hl, term, limit) });
@@ -908,7 +909,7 @@
   }
   function searchSongs(term, limit, pr, out, type) {
     var ask = function () { return itunes('search', { media: 'music', entity: 'musicArtist,song', limit: '50', term: term }, pr); };
-    var ap = freeSlots() >= 6 ? ask().catch(function () { return null; }) : null;
+    var ap = freeSlots() >= 12 ? ask().catch(function () { return null; }) : null;
     function alone(p) {
       return p.then(function (j) {
         if (!j) throw new Error('apple search failed');
@@ -925,6 +926,7 @@
       if (r.direct.length) partial(type, term, { tracks: songsOut(r.direct, term, limit) });
       return r.more.then(function (more) {
         var hl = r.direct.concat(more);
+        if (!ap && hl.length < 4 && freeSlots() >= 3) ap = ask().catch(function () { return null; });
         if (!ap) { if (hl.length) { out.tracks = songsOut(hl, term, limit); return; } return alone(ask()); }
         if (!hl.length) return alone(ap);
         partial(type, term, { tracks: songsOut(hl, term, limit) });
@@ -1319,6 +1321,7 @@
     var name = album || r.name, artist = r.album_artist || r.artist;
     var src = r.album_art || r.art;
     if (!name || typeof name !== 'string' || typeof artist !== 'string' || !artist) return;
+    if (r.custom || /^cs_/.test(String(r.albumId || r.id || ''))) return;   // an unreleased song you added: no catalogue sleeve to look up
     var item = { name: name, artist: artist, kind: album ? 'album' : (kind || 'album') };
     // The record's Deezer album id, when it has one: its barcode is one cached server call (viaBarcode).
     var dzid = String((album ? (r.albumId || r.album_id) : (r.id || r.album_id)) || '');
@@ -1534,7 +1537,7 @@
       ['crate_albums_v1', 'crate_songs_v1', 'crate_liked_songs_v1'].forEach(function (k, i) {
         var saved = JSON.parse(localStorage.getItem(k) || '{}');
         Object.keys(saved).forEach(function (id) {
-          var r = saved[id]; if (!r || isApple(r.art)) return;
+          var r = saved[id]; if (!r || r.custom || isApple(r.art) || /^cs_/.test(String(r.albumId || id))) return;
           var name = i ? (r.albumName || r.album_name || (typeof r.album === 'string' ? r.album : '') || (r.album && r.album.name)) : r.name;
           var artist = String(r.album_artist || r.artist || '');
           if (!name || !artist) return;

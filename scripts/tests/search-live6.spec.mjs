@@ -32,6 +32,11 @@ async function boot(page, init) {
   await page.route(/^https:\/\/((www\.)?vinall\.xyz|vinall-lab\.vercel\.app)\//, async (route) => {
     const u = new URL(route.request().url());
     if (u.pathname !== '/api/catalogue') return route.fulfill({ status: 503, json: {} });
+    // REAL_API=1: the deployed Lab route (Vercel edge cache, its own Deezer quota), as the phone sees it.
+    if (process.env.REAL_API && u.hostname === 'vinall-lab.vercel.app') {
+      const r = await route.fetch({ headers: { origin: 'capacitor://localhost' } });
+      return route.fulfill({ status: r.status(), body: await r.body(), headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' } });
+    }
     const query = Object.fromEntries(u.searchParams);
     const out = await new Promise((done) => {
       const res = { h: {}, c: 200, setHeader(k, v) { this.h[k] = v; }, status(c) { this.c = c; return this; }, json(o) { done({ c: this.c, o }); }, end() { done({ c: this.c, o: {} }); } };

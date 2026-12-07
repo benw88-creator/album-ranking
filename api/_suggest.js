@@ -155,13 +155,15 @@ export async function suggest({ term, type, dz, SR, UA, n = 10 }) {
   const list = [...byKey.values()].map(it => ({ it, title: it.name, artist: it.artist, album: it.album, kind: it.kind, pop: it.pop }));
   const ranked = SR.rank(list, term, { kind: song ? 'song' : 'album', albumTier: song }).map(x => x.it).slice(0, n);
   // Barcodes for what will be shown and has no Apple id yet: one Deezer album call each, in parallel, cached per instance.
-  await Promise.all(ranked.map(async (it) => {
+  // Capped: a slow barcode never holds the whole answer (a row without one is simply not resolved this time; the next ask hits the cache).
+  await Promise.race([new Promise(ok => setTimeout(ok, 700)), Promise.all(ranked.slice(0, 8).map(async (it) => {
     const ids = [it._dz].concat(it._dzs || []).filter(Boolean).slice(0, 3);
     delete it._dz; delete it._dzs;
     if (it.am || !ids.length) return;
     const u = (await Promise.all(ids.map(id => upcOf(dz, id)))).filter(Boolean);
     if (u.length) it.upcs = [...new Set(u)];
-  }));
+  }))]);
+  ranked.forEach(it => { delete it._dz; delete it._dzs; });
   return { items: ranked, chart: !!ch };
 }
 
