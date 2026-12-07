@@ -1,5 +1,5 @@
 -- LAB ONLY (needs supabase/lab/pro-mock.sql). Rolled back; proves the Pro pins.
--- supabase db query --linked --project-ref obqwjntjlyuawmybkddm -f scripts/sql-checks/pro-foundation.sql
+-- supabase db query --linked --project-ref cqfxyebejpkyhswolrwi -f scripts/sql-checks/pro-foundation.sql
 begin;
 create temp table r(step text, v text) on commit drop;
 grant all on r to authenticated;

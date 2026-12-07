@@ -48,7 +48,6 @@ test('revisit request counts', async ({ page }) => {
   await page.evaluate(() => goToView('games')); await page.waitForTimeout(1500);
   await page.reload();
   await page.waitForFunction(() => typeof window.goToView === 'function');
-  const go = page.locator('#splash-cta'); if (await go.isVisible()) await go.click();
   chart.n = 0;
   const shown = await page.evaluate(async () => {
     document.getElementById('game').classList.add('open');

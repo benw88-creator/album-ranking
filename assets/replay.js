@@ -120,7 +120,7 @@
     var L, Lp;
     if (opts.demo) { L = opts.L || null; Lp = null; }
     else if (snap && snap.L && (snap.lat || 0) >= lat()) { L = snap.L; Lp = snap.Lp; }
-    else { L = await listening(p); Lp = L ? await listening(pp) : null; }
+    else { L = await within(listening(p), 6000, null); Lp = L ? await within(listening(pp), 4000, null) : null; }   // 1.01: a hung RPC falls back to crate-only
     if (done && (!snap || (L && !snap.L))) {
       saveSnap(p.key, { v: SNAP_V, at: snap ? snap.at : Date.now(), lat: lat(), crate: crate, cratePrev: cratePrev, L: slimL(L), Lp: slimL(Lp) });
     }
@@ -935,6 +935,15 @@
   /* ---- home ---------------------------------------------------------------- */
   var _kind = 'month';
   try { _kind = localStorage.getItem('vinal_replay_kind') || 'month'; } catch (e) {}
+  /* 1.01 (UI2): Replay is the yearly Replay only. No Weekly / Monthly choice; a
+     stored week or month choice is ignored (its key is left alone for 1.02). */
+  var YEAR_ONLY = document.documentElement.classList.contains('u2');
+  if (YEAR_ONLY) _kind = 'year';
+  // A server answer that never comes must not hold the page blank.
+  function within(p, ms, fallback) {
+    return Promise.race([Promise.resolve(p).catch(function () { return fallback; }), new Promise(function (r) { setTimeout(function () { r(fallback); }, ms); })]);
+  }
+  var _homeTok = 0;
   function activitySpan(input) {
     var first = Infinity;
     [input.albums, input.songs].forEach(function (o) { Object.keys(o || {}).forEach(function (k) { var t = R.firstT(o[k]); if (t && t < first) first = t; }); });
@@ -1018,8 +1027,12 @@
     var h = $('rp-home'); if (!h) return;
     var g = gate();
     if (!g.open) { h.innerHTML = lockedHtml(g, false); wireHome(h); paintPals(h); return; }
+    var tok = ++_homeTok;
+    // A hold straight away (the listening index is a server round trip).
+    if (!h.querySelector('.rp-hero, .rp-empty')) h.innerHTML = '<div class="rp-hero rp-feature rp-hold" style="min-height:300px"><div class="rp-hero-record" aria-hidden="true"></div><span class="rp-kicker">VINALL Replay</span><h2 class="rp-hero-word">' + new Date().getFullYear() + '</h2></div>';
     var input = crateInput(), first = activitySpan(input);
-    var idx = await listeningIndex();
+    var idx = await within(listeningIndex(), 4000, null);
+    if (tok !== _homeTok) return;
     var lFrom = idx && idx.data_from ? R.dayStart(idx.data_from) : null;
     var from = Math.min(first || Infinity, lFrom || Infinity);
     if (from === Infinity) { h.innerHTML = emptyHome(); wireHome(h); return; }
@@ -1037,12 +1050,13 @@
     var yr = R.period('year'), yc = R.crateStats(input, yr), ylp = playsFor(yr);
     var feat = (yc.albums + yc.songs > 0 || ylp.plays > 0) ? { p: yr, c: yc, ms: ylp.ms } : null;
     if (!feat) { var py = R.prev(yr), pc = R.crateStats(input, py); if (pc.albums + pc.songs > 0) feat = { p: py, c: pc, ms: playsFor(py).ms }; }
-    var lifetime = await hasLifetimeListening();
+    var lifetime = await within(hasLifetimeListening(), 3000, false);
+    if (tok !== _homeTok) return;
     var noDays = !idx || !idx.data_from;
     var seen = opened();
     h.innerHTML =
       (feat ? heroHtml(feat) : '') +
-      '<div class="rp-seg" role="group" aria-label="Replay length">' + ['week', 'month', 'year'].map(function (k) { return '<button data-rp-kind="' + k + '" aria-pressed="' + (k === _kind) + '">' + { week: 'Weekly', month: 'Monthly', year: 'Yearly' }[k] + '</button>'; }).join('') + '</div>' +
+      (YEAR_ONLY ? '' : '<div class="rp-seg" role="group" aria-label="Replay length">' + ['week', 'month', 'year'].map(function (k) { return '<button data-rp-kind="' + k + '" aria-pressed="' + (k === _kind) + '">' + { week: 'Weekly', month: 'Monthly', year: 'Yearly' }[k] + '</button>'; }).join('') + '</div>') +
       (list.length ? '<div class="rp-timeline">' + list.map(function (x, i) { return cardHtml(x, i, seen); }).join('') + '</div>'
         : '<div class="rp-empty"><h3>No ' + { week: 'weeks', month: 'months', year: 'years' }[_kind] + ' to replay yet</h3><p>A Replay needs ratings or listening inside the period. Rate a few records this ' + _kind + ' and it appears here.</p></div>') +
       (noDays ? '<p class="rp-note">' + (lifetime ? 'Your Spotify history was imported before Replay could date it. <a href="#" data-rp-act="import">Import the same file again</a> to see what you played, week by week.' : on() ? 'Replay shows what you rated. <a href="#" data-rp-act="import">Add your Spotify data</a> to see what you played too.' : 'Log in and add your Spotify data to see what you played too.') + '</p>' : '');
@@ -1073,7 +1087,7 @@
   }
   function emptyHome() {
     return '<div class="rp-hero" style="min-height:300px"><div class="rp-hero-record" aria-hidden="true"></div><span class="rp-kicker">VINALL Replay</span><h2 class="rp-hero-word">Replay</h2>' +
-      '<p class="rp-hero-sub">Your weeks, months and year in music.</p></div>' +
+      '<p class="rp-hero-sub">' + (YEAR_ONLY ? 'Your year in music.' : 'Your weeks, months and year in music.') + '</p></div>' +
       '<div class="rp-empty"><h3>Nothing to replay yet</h3><p>Rate a few records or import Spotify.</p>' +
       '<div class="rp-hero-row"><button class="btn-primary" data-rp-act="rate">Rate a record</button>' + (on() ? '<button class="btn-ghost" data-rp-act="import">Add Spotify data</button>' : '') +
       '<button class="btn-ghost" data-rp-act="demo">See a demo</button></div></div>';
@@ -1176,16 +1190,24 @@
 
   function invalidate() { _L = {}; _idx = null; _lifetime = null; }
 
-  window.Replay = { open: open, renderHome: renderHome, renderHomeCard: renderHomeCard, invalidate: invalidate,
+  /* The You dashboard's Replay tile (1.01): straight into the year. This year
+     once it has anything in it, else last year; locked or empty, the page (which
+     carries the gate, the import and the demo) is what shows. */
+  function openYear() {
+    if (!gate().open) return;
+    var input = crateInput(), yr = R.period('year'), c = R.crateStats(input, yr);
+    if (c.albums + c.songs > 0) return open(null, yr.key);
+    var py = R.prev(yr), pc = R.crateStats(input, py);
+    if (pc.albums + pc.songs > 0) return open(null, py.key);
+  }
+  window.Replay = { open: open, openYear: openYear, renderHome: renderHome, renderHomeCard: renderHomeCard, invalidate: invalidate,
     demo: function () { return open('year', null, { demo: true }); }, _model: model, _scenes: scenesFor, _drawCard: drawCard };
 
   // vinall.xyz/#replay opens the section; ?replay=demo opens the demo.
-  // The splash sits over everything at z-index 1000; a story opened under it
-  // would play to nobody. Deep links wait for GO.
+  // The sign-in screen sits over everything; a story opened under it would play to nobody.
   function afterSplash(fn) {
-    if (!$('splash-gate')) return fn();
-    var mo = new MutationObserver(function () { if (!$('splash-gate')) { mo.disconnect(); fn(); } });
-    mo.observe(document.body, { childList: true });
+    if (!window.vxGateUp || !vxGateUp()) return fn();
+    document.addEventListener('vinall:gate-closed', function () { fn(); }, { once: true });
   }
   function boot() {
     try {

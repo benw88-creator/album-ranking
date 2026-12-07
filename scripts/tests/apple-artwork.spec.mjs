@@ -129,7 +129,7 @@ test('native iOS: existing library, search, rating, album tracks and profile nav
  await expect(page.locator('#view-profile')).toBeVisible();
 });
 
-test('background covers respect the API budget and leave room for interactive search',async({page})=>{
+test('on-screen covers respect the API budget and leave room for a tap',async({page})=>{
  const queries=[];
  await page.route('**/artwork-harness',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><html><head></head><body></body></html>'}));
  await page.route('https://itunes.apple.com/**',r=>{
@@ -145,8 +145,13 @@ test('background covers respect the API budget and leave room for interactive se
    const img=document.createElement('img');img.width=10;img.height=10;img.src=src;document.body.append(img);
   }
  },DZ);
+ // 1.0.1: covers on screen are the normal lane (MAX-4 = 16 of Apple's 20 a minute), ahead of
+ // background warm-ups (low, 12); four stay free for taps.
  await expect.poll(()=>queries.length).toBe(16);
- await page.evaluate(()=>fetch('/api/catalogue?path=search&type=album&q=Artist%20Urgent').then(r=>r.json()));
+ await page.waitForTimeout(300);
+ expect(queries).toHaveLength(16);
+ // A tap (fetch priority 'high') goes at once, ahead of the two covers still waiting.
+ await page.evaluate(()=>fetch('/api/catalogue?path=search&type=album&q=Artist%20Urgent',{priority:'high'}).then(r=>r.json()));
  expect(queries.filter(q=>q==='Artist Urgent')).toHaveLength(2);
  expect(queries).toHaveLength(18);
 });

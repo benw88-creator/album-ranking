@@ -115,11 +115,16 @@ async function verify(jwt, SERVICE) {
    An album that cannot be priced is reported as such and NOT written. A row
    saying zero plays would read as a real valuation of zero on every future
    request, and a wrong stream total reads as a bug. */
+/* In parallel since 2026-12-07: the albums were valued one after another, so a
+   chunk of five uncached records cost five Wikipedia search + pageview chains
+   end to end (the Market's slowest wait). Five concurrent requests to
+   Wikipedia is well inside its API etiquette, and `cache` is no longer read
+   by valueAlbum (it was kworb's per-artist table). */
 async function valueBatch(ids, SERVICE, sealed, hints) {
   const cache = {};
   const out = {};
-  for (const id of ids) {
-    if (sealed && sealed.has(id)) { out[id] = { price: null, reason: 'sealed' }; continue; }
+  await Promise.all(ids.map(async (id) => {
+    if (sealed && sealed.has(id)) { out[id] = { price: null, reason: 'sealed' }; return; }
     try {
       const p = await priceAlbum(id, SERVICE, { cache: cache, hint: hints[id] });
       // `transient` tells the card "not just now" from a real "cannot be priced".
@@ -128,9 +133,30 @@ async function valueBatch(ids, SERVICE, sealed, hints) {
     } catch (e) {
       out[id] = { price: null, reason: 'failed', transient: true };
     }
-  }
+  }));
   return { prices: out };
 }
+
+/* What album_plays already holds for these ids, without valuing anything:
+   `fresh` under STALE_DAYS, `stale` older (a real valuation we made, shown at
+   once and re-valued behind it; the till prices afresh and refuses anything
+   above the card, so a stale number can never be charged). One query. */
+async function cachedPrices(ids, SERVICE) {
+  const out = {};
+  if (!ids.length) return out;
+  const list = ids.map((id) => '"' + String(id).replace(/["\\,()]/g, '') + '"').join(',');
+  const c = await fetch(SUPABASE_URL
+    + '/rest/v1/album_plays?select=album_id,plays,fetched_at,source&album_id=in.(' + encodeURIComponent(list) + ')',
+    { headers: svcHeaders(SERVICE) });
+  const rows = await c.json();
+  const cutoff = Date.now() - STALE_DAYS * 86400000;
+  (Array.isArray(rows) ? rows : []).forEach((r) => {
+    if (!(r.plays > 0 && r.source === SOURCE)) return;
+    out[r.album_id] = { price: priceFromValue(r.plays), stale: !(new Date(r.fetched_at).getTime() > cutoff) };
+  });
+  return out;
+}
+const CACHED_MAX = 200;   // ids one cached-only ask may name (one PostgREST `in` list)
 
 export default async function handler(req, res) {
   // Answers the preflight and stops. Must be first: the method checks below
@@ -144,10 +170,20 @@ export default async function handler(req, res) {
   // Both branches need a REAL session. The GET used to check only that some
   // bearer string was present, so "Bearer x" read every cached price,
   // including the records on the caller's own sealed Bid War board.
+  /* The session check, the caller's sealed boards and (for GET) the pool are
+     independent, so they are asked together: three round trips to Supabase
+     one after another were most of the Market's first paint. Nothing is
+     returned until the session is known to be real. */
+  const isPost = req.method === 'POST';
+  const poolP = isPost ? null : fetch(SUPABASE_URL + '/rest/v1/rpc/bid_war_pool', {
+    method: 'POST', headers: svcHeaders(SERVICE),
+    body: JSON.stringify({ p_limit: Math.min(Number(req.query.limit) || 30, 60) }),
+  }).then((r) => r.json()).catch(() => null);
+  const sealedP = sealedFor(jwt);
   const userId = await verify(jwt, SERVICE);
   if (!userId) { res.status(401).json({ error: 'Session expired — log in again' }); return; }
 
-  if (req.method === 'POST') {
+  if (isPost) {
 
     let body = req.body;
     if (typeof body === 'string') { try { body = JSON.parse(body); } catch (e) { body = {}; } }
@@ -162,10 +198,26 @@ export default async function handler(req, res) {
           return id;
         })
       : Array.isArray(body && body.album_ids) ? body.album_ids.map((s) => String(s || '').trim()) : [])
-      .filter(Boolean).slice(0, BATCH);
+      .filter(Boolean);
     if (!ids.length) { res.status(400).json({ error: 'No album ids' }); return; }
 
-    const sealed = await sealedFor(jwt);
+    const sealed0 = await sealedP;
+    /* `cached: true` reads, never values: up to CACHED_MAX ids in one request,
+       so records the pool does not list (your own ratings) show a price the
+       moment one exists instead of waiting their turn in the valuing sweep. */
+    if (body && body.cached === true) {
+      if (sealed0 === null) { res.status(503).json({ error: 'Could not check your live wars' }); return; }
+      let got = {};
+      try { got = await cachedPrices(ids.slice(0, CACHED_MAX), SERVICE); }
+      catch (e) { res.status(502).json({ error: 'Could not read prices' }); return; }
+      const prices = {};
+      Object.keys(got).forEach((id) => { if (!sealed0.has(id)) prices[id] = got[id]; });
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(200).json({ prices });
+      return;
+    }
+    ids.splice(BATCH);
+    const sealed = sealed0;
     // Fails closed — see sealedFor. Nothing is priced rather than a live
     // board being valued by accident.
     if (sealed === null) { res.status(503).json({ error: 'Could not check your live wars' }); return; }
@@ -178,39 +230,28 @@ export default async function handler(req, res) {
   }
 
   // Fails closed, as POST does: a record on a live board is never priced here.
-  const sealed = await sealedFor(jwt);
+  const sealed = await sealedP;
   if (sealed === null) { res.status(503).json({ error: 'Could not check your live wars' }); return; }
 
   try {
-    const poolRes = await fetch(SUPABASE_URL + '/rest/v1/rpc/bid_war_pool', {
-      method: 'POST', headers: svcHeaders(SERVICE),
-      body: JSON.stringify({ p_limit: Math.min(Number(req.query.limit) || 30, 60) }),
-    });
-    const pool = await poolRes.json();
+    const pool = await poolP;
     if (!Array.isArray(pool)) { res.status(502).json({ error: 'Could not read the crate' }); return; }
     if (!pool.length) { res.status(200).json({ items: [] }); return; }
 
-    const idList = pool.map((p) => '"' + p.album_id + '"').join(',');
-    const priced = {};
-    try {
-      const c = await fetch(SUPABASE_URL
-        + '/rest/v1/album_plays?select=album_id,plays,fetched_at,source&album_id=in.(' + idList + ')',
-        { headers: svcHeaders(SERVICE) });
-      const rows = await c.json();
-      const cutoff = Date.now() - STALE_DAYS * 86400000;
-      (Array.isArray(rows) ? rows : []).forEach((r) => {
-        if (r.plays && r.source === SOURCE && new Date(r.fetched_at).getTime() > cutoff) {
-          priced[r.album_id] = priceFromValue(r.plays);
-        }
-      });
-    } catch (e) {}
+    /* Older than STALE_DAYS used to come back null, so every record went
+       back to "counting" a fortnight after it was last valued and waited its
+       turn in the sweep. It is now sent with `stale: true` (the last real
+       valuation) and the page re-values it in the background. */
+    let priced = {};
+    try { priced = await cachedPrices(pool.map((p) => p.album_id), SERVICE); } catch (e) {}
 
     res.setHeader('Cache-Control', 'no-store');
     res.status(200).json({
-      items: pool.map((p) => ({
-        album_id: p.album_id, name: p.name, artist: p.artist, art: p.art,
-        price: sealed.has(p.album_id) ? null : (priced[p.album_id] || null),
-      })),
+      items: pool.map((p) => {
+        const c = sealed.has(p.album_id) ? null : priced[p.album_id];
+        return { album_id: p.album_id, name: p.name, artist: p.artist, art: p.art,
+          price: c ? c.price : null, stale: !!(c && c.stale) };
+      }),
     });
   } catch (e) {
     res.status(500).json({ error: String((e && e.message) || e) });

@@ -115,5 +115,47 @@ if (cm && sm && cm[1] !== sm[1]) fail('blitz-max', `Blitz MAX_SCORE ${cm[1]} != 
   }
 }
 
+// Sonic identity (1.01): VINALL has exactly five interface sounds, each played
+// only at its own moment. A sixth sound, a synthesised beep, or a sound reused
+// somewhere else fails here. Music (VinalPlayer, VinalAudio, the ?audio=mock
+// test transport, decodePeaks) is not an effect and is allowed by name.
+{
+  const SFX_FILES = ['assets/sfx/discs.mp3', 'assets/sfx/fire.mp3', 'assets/sfx/like.mp3', 'assets/sfx/mission.mp3', 'assets/sfx/rate.wav'];
+  const WHERE = { like: ['index.html'], rate: ['index.html'], mission: ['index.html'], discs: ['index.html', 'assets/onb.js'], fire: ['assets/onb.js'] };
+  let listed = '';
+  try { listed = execSync('git ls-files -co --exclude-standard', { cwd: root, maxBuffer: 64 << 20 }).toString(); } catch {}
+  const files = listed.split('\n').filter(f => f && !/^app\/(ios|android|www)\//.test(f) && !f.includes('node_modules/'));
+  const audio = files.filter(f => /\.(mp3|wav|m4a|aac|ogg|oga|opus|caf|aif|aiff|flac|weba)$/i.test(f)).sort();
+  if (JSON.stringify(audio) !== JSON.stringify(SFX_FILES)) fail('sfx', `audio files in the repo must be exactly the five: found ${audio.join(', ') || 'none'}`);
+  const web = files.filter(f => /^(index\.html|[\w-]+\.html|assets\/[\w.-]+\.js)$/.test(f) && fs.existsSync(path.join(root, f)));
+  const seen = {};
+  for (const f of web) {
+    const src = fs.readFileSync(path.join(root, f), 'utf8');
+    // assets/lab-diag.js (Lab only, ?diag= readout) plays a named sound on request to measure the phone; not app UI.
+    if (f === 'assets/lab-diag.js') continue;
+    for (const m of src.matchAll(/Sfx\.play\(\s*([^),]*)/g)) {
+      if (/^(name)?$/.test(m[1].trim())) continue;   // documentation: "Sfx.play(name)", "Sfx.play()"
+      const name = m[1].trim().replace(/^['"]|['"]$/g, '');
+      if (!WHERE[name]) { fail('sfx', `${f}: Sfx.play(${m[1].trim()}) is not one of the five sounds`); continue; }
+      if (!WHERE[name].includes(f)) fail('sfx', `${f}: plays '${name}', which belongs only to ${WHERE[name].join(', ')}`);
+      (seen[name] = seen[name] || []).push(f);
+    }
+    const osc = (src.match(/createOscillator\(/g) || []).length;
+    const mockOsc = f === 'index.html' && /register\('mock'[\s\S]{0,1500}createOscillator\(/.test(src) ? 1 : 0;
+    if (osc > mockOsc) fail('sfx', `${f}: synthesised sound (createOscillator) outside the ?audio=mock test transport`);
+    if (f !== 'index.html' && /new Audio\(|createElement\(\s*['"]audio['"]\)/.test(src)) fail('sfx', `${f}: creates an <audio> element; effects go through Sfx (Web Audio), music through VinalPlayer/VinalAudio`);
+  }
+  for (const k of Object.keys(WHERE)) if (!seen[k]) fail('sfx', `'${k}' is never played: its moment lost its sound`);
+  // A changed sound file needs sound.js's V bumped (the files are fetched as ?v=V, cached immutable).
+  try {
+    const base = execSync('git merge-base HEAD origin/main', { cwd: root, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+    const changed = execSync(`git diff --name-only ${base} -- assets/sfx`, { cwd: root }).toString().split('\n').filter(Boolean);
+    const vOf = t => (t.match(/var V = '([\w.-]+)'/) || [])[1];
+    let then = ''; try { then = execSync(`git show ${base}:assets/sound.js`, { cwd: root, stdio: ['ignore', 'pipe', 'ignore'] }).toString(); } catch {}
+    const was = vOf(then), now = vOf(fs.readFileSync(path.join(root, 'assets/sound.js'), 'utf8'));
+    if (changed.length && was && was === now) fail('sfx', `assets/sfx changed (${changed.join(', ')}) but sound.js still fetches ?v=${now} — bump V`);
+  } catch {}
+}
+
 if (fails.length) { console.log(fails.join('\n')); console.log(`\n${fails.length} trap(s) sprung`); process.exit(1); }
 console.log(`ok — ${routes.length}/12 routes, ${views.size} views, ${labels.size} game labels, all traps clear`);

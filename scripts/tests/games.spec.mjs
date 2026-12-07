@@ -11,8 +11,7 @@ test('every minigame entry opens its menu or destination without errors', async 
     goToView('games');
   });
   const entries = [
-    ['#recall-card', '#recall-modal'], ['#drop-card', '#drop-modal'], ['#ew-card', '#ew-modal'],
-    ['.game-card[data-game="cover"]', '#game'], ['.game-card[data-game="coverx"]', '#game'],
+    ['#drop-card', '#drop-modal'], ['#ew-card', '#ew-modal'],
     ['.game-card[data-game="tracklist"]', '#game'], ['.game-card[data-game="year"]', '#game'],
     ['#blitz-card', '#blitz-modal'], ['#hl-card', '#hl-modal']
   ];

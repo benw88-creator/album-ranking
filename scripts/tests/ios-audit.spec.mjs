@@ -35,8 +35,6 @@ const SHEETS = [
   ['coverfire', () => window.openAlbumBlitz && openAlbumBlitz()],
   ['higherlower', () => window.openHigherLower && openHigherLower()],
   ['bidwar', () => window.openBidWar && openBidWar()],
-  ['rocketrun', () => window.RocketRunHost && RocketRunHost.open()],
-  ['charades', () => { const c = document.getElementById('charades-card'); if (c) c.click(); }],
   ['album', () => window.openAlbum && openAlbum({ id: 'am1000', name: 'Blonde', artist: 'Frank Ocean', art: 'https://is1-ssl.mzstatic.com/image/thumb/Music/v4/aa/bb/x.jpg/100x100bb.jpg' })]
 ];
 
@@ -63,7 +61,7 @@ for (const [w, h, tag] of [[375, 667, 'se'], [390, 844, '15'], [430, 932, 'max']
         const p = await page.evaluate(problems); if (p.length) found[name] = p;
         await shot('sheet-' + name);
         await page.keyboard.press('Escape');
-        await page.evaluate(() => { document.querySelectorAll('.modal.open').forEach(m => m.classList.remove('open')); if (window.RocketRunHost) try { RocketRunHost.close(); } catch (e) {} });
+        await page.evaluate(() => { document.querySelectorAll('.modal.open').forEach(m => m.classList.remove('open')); });
         await page.waitForTimeout(250);
       }
       expect(found).toEqual({});

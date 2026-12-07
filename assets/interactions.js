@@ -15,7 +15,7 @@
      beside the panel mid-round used to throw the run away, so the backdrop
      click is swallowed here, in capture, before any sheet's own handler —
      one guard rather than one per game. */
-  var GAME_SHEETS = /^(game|drop-modal|blitz-modal|hl-modal|recall-modal|ew-modal|war-modal|tourney-modal)$/;
+  var GAME_SHEETS = /^(game|drop-modal|blitz-modal|hl-modal|ew-modal|war-modal|tourney-modal)$/;
   document.addEventListener('click', function (e) {
     var t = e.target;
     if (t && t.classList && t.classList.contains('modal') && GAME_SHEETS.test(t.id)) e.stopImmediatePropagation();
@@ -33,7 +33,7 @@
     (close && visible(close) ? close : layer).focus({ preventScroll: true });
   }
   function sync() {
-    var layers = Array.from(document.querySelectorAll('.modal.open, .activity.open, .onb.open'));
+    var layers = Array.from(document.querySelectorAll('.modal.open, .activity.open, .onb.open, #auth-modal.open'));
     var closed = stack.filter(function (n) { return layers.indexOf(n) < 0; });
     stack = stack.filter(function (n) { return layers.indexOf(n) >= 0; });
     layers.forEach(function (n) {
@@ -42,9 +42,9 @@
       returnFocus.set(n, trigger);
       stack.push(n);
       n.setAttribute('role', 'dialog'); n.setAttribute('aria-modal', 'true'); n.tabIndex = -1;
-      var title = n.id !== 'onb' && n.querySelector('h2, h3, .modal-head, .activity-head');
+      var title = n.id !== 'onb' && n.id !== 'auth-modal' && n.querySelector('h2, h3, .modal-head, .activity-head');
       if (title) { if (!title.id) title.id = n.id + '-dialog-title'; n.setAttribute('aria-labelledby', title.id); }
-      else n.setAttribute('aria-label', n.id === 'onb' ? 'VINALL onboarding' : 'VINALL dialog');
+      else if (!n.hasAttribute('aria-label')) n.setAttribute('aria-label', n.id === 'onb' ? 'VINALL onboarding' : 'VINALL dialog');
     });
     // on-top confirmations must remain above their parent regardless of DOM order.
     stack.sort(function (a, b) { return Number(a.classList.contains('on-top')) - Number(b.classList.contains('on-top')); });
@@ -73,10 +73,27 @@
       if (previous) previous.focus({ preventScroll: true });
     }
   }
-  var observer = new MutationObserver(sync);
-  document.querySelectorAll('.modal, .activity, .onb').forEach(function (layer) {
-    observer.observe(layer, { attributes: true, attributeFilter: ['class'] });
+  var observer = new MutationObserver(records => {
+    if (records.some(record => ['open', 'on-top'].some(name =>
+      (record.oldValue || '').split(/\s+/).includes(name) !== record.target.classList.contains(name)))) sync();
   });
+  function observeLayer(layer) {
+    observer.observe(layer, { attributes: true, attributeOldValue: true, attributeFilter: ['class'] });
+  }
+  const layerSelector = '.modal, .activity, .onb, #auth-modal';
+  document.querySelectorAll(layerSelector).forEach(observeLayer);
+  // Sheets such as Song Comments are created on first use.
+  new MutationObserver(records => {
+    let changed = false;
+    for (const record of records) {
+      for (const node of record.addedNodes) {
+        if (node.matches && node.matches(layerSelector)) { observeLayer(node); changed = true; }
+      }
+      if (Array.from(record.removedNodes).some(node => stack.includes(node))) changed = true;
+    }
+    if (changed) sync();
+  }).observe(document.body, { childList: true });
+  sync();
   document.addEventListener('keydown', function (e) {
     var layer = top();
     if (layer && e.key === 'Tab') {

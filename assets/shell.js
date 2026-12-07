@@ -33,9 +33,9 @@
     foryou: 'foryou', crate: 'foryou', choice: 'foryou', people: 'foryou', grooves: 'foryou',
     rate: 'rate',
     games: 'games', wars: 'games',
-    profile: 'profile', albums: 'profile', songs: 'profile', liked: 'profile',
+    profile: 'profile', albums: 'profile', songs: 'profile', liked: 'profile', lists: 'profile',
     collection: 'profile', rewards: 'profile', achievements: 'profile',
-    passport: 'profile', about: 'profile', yourmusic: 'profile', pro: 'profile'
+    passport: 'profile', about: 'profile', yourmusic: 'profile', pro: 'profile', favourites: 'profile'
   };
   var lastTab = 'home';
   window.navTabFor = function (mode) {
@@ -88,6 +88,22 @@
     grooves: { title: 'Grooves', parent: 'people' }
   };
 
+  /* UI2: About You is a pushed page (back circle + large title), not a tab of the Profile bar. */
+  if (document.documentElement.classList.contains('u2')) { PUSHED.about = { title: 'About You', parent: 'profile' }; BAR_FOR.about = []; }
+  /* UI2 social: Shop and People are pushed pages (back circle + large title), like the draft. */
+  if (document.documentElement.classList.contains('u2')) { PUSHED.rewards = { title: 'Shop', parent: 'profile' }; BAR_FOR.rewards = []; PUSHED.people = { title: 'People', parent: 'foryou' }; BAR_FOR.people = []; }
+  /* UI2 You: Favourites is a page inside You (Top 3, top songs, lists, favourite artist). */
+  if (document.documentElement.classList.contains('u2')) PUSHED.favourites = { title: 'Favourites', parent: 'profile' };
+  /* UI2 (1.01): Passport and Replay are You dashboard tiles: Back falls back to You and the tab bar keeps You lit
+     (Replay was grouped with Home, so opening it from You lit Home). */
+  if (document.documentElement.classList.contains('u2')) { PUSHED.passport.parent = 'profile'; PUSHED.replay.parent = 'profile'; NAV_GROUP.replay = 'profile'; }
+  /* UI2 Ratings › Lists (1.01): your lists and Listened, moved off Favourites. */
+  if (document.documentElement.classList.contains('u2')) {
+    BARS.ratings.push({ mode: 'lists', label: 'Lists' });
+    BARS.profile.forEach(function (t) { if (t.mode === 'albums') t.on.push('lists'); });
+    BAR_FOR.lists = ['profile', 'ratings'];
+  }
+
   function go(mode) {
     // Your own profile from a segment: drop any ?u= so it is yours, not theirs.
     if (mode === 'profile' && location.search.indexOf('u=') !== -1) {
@@ -135,9 +151,12 @@
            place (you came here from it). Reopened from the tab bar, or from a
            deep link, the screen behind is somewhere else entirely, and Back
            should go up to the parent rather than across to another tab. */
-        var from = Shell._pushedFrom;
-        if (from && (NAV_GROUP[from] || from) === (NAV_GROUP[mode] || mode) && window.navBack) navBack(PUSHED[mode].parent);
-        else go(PUSHED[mode].parent);
+        /* nav 1.01: always the previous screen when there is one. The tab bar
+           no longer leaves a trail of other places behind a page (window.navTab
+           in index.html puts the place's root behind a resumed page), so the
+           entry behind is the page you came from; with nothing behind (a deep
+           link, a reload) navBack replaces this page with its parent. */
+        if (window.navBack) navBack(PUSHED[mode].parent); else go(PUSHED[mode].parent);
       });
     }
   }
@@ -146,7 +165,15 @@
     var b = ev.target.closest && ev.target.closest('[data-seg-go]');
     if (!b) return;
     if (window.buzz) buzz('tap');
-    go(b.dataset.segGo);
+    /* SIBLING TABS SHARE ONE HISTORY ENTRY (nav 1.01). Albums, Songs and Liked
+       (and every other segmented bar) swap in place: the entry is replaced, so
+       Back leaves Ratings for the page before it instead of stepping back
+       through the tabs, and the window stays where it is. */
+    var m = b.dataset.segGo, seg = b.closest('[data-seg]'), key = seg && seg.dataset.seg;
+    var cur = window.currentMode;
+    var same = key && BARS[key] && BARS[key].some(function (t) { return t.mode === cur || (t.on && t.on.indexOf(cur) !== -1); });
+    if (same && m !== cur && window.navSibling && !(m === 'profile' && location.search.indexOf('u=') !== -1)) { navSibling(m); return; }
+    go(m);
   });
 
   /* ---- header: one bar on Home only ------------------------------------- */
@@ -161,7 +188,7 @@
 
   /* ---- profile: what the old avatar menu and Shop tab used to hold ------ */
   var ICON = {
-    gear: '<svg viewBox="0 0 16 16" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="2.1"/><path d="M8 1.9v1.6M8 12.5v1.6M3.7 3.7l1.1 1.1M11.2 11.2l1.1 1.1M1.9 8h1.6M12.5 8h1.6M3.7 12.3l1.1-1.1M11.2 4.8l1.1-1.1"/></svg>',
+    gear: '<svg viewBox="0 0 16 16" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.99 3.1 7.06 1.37h1.88l.07 1.73A5 5 0 0 1 10.75 3.82l1.27-1.18 1.34 1.34-1.18 1.27A5 5 0 0 1 12.9 6.99l1.73.07v1.88l-1.73.07a5 5 0 0 1-.72 1.74l1.18 1.27-1.34 1.34-1.27-1.18a5 5 0 0 1-1.74.72l-.07 1.73H7.06l-.07-1.73a5 5 0 0 1-1.74-.72l-1.27 1.18-1.34-1.34 1.18-1.27A5 5 0 0 1 3.1 9.01l-1.73-.07V7.06l1.73-.07a5 5 0 0 1 .72-1.74L2.64 3.98l1.34-1.34 1.27 1.18A5 5 0 0 1 6.99 3.1Z"/><circle cx="8" cy="8" r="2.05"/></svg>',
     disc: '<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><circle cx="8" cy="8" r="5.9"/><circle cx="8" cy="8" r="1.7"/></svg>',
     chev: '<svg class="rx-chev" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>'
   };
@@ -202,9 +229,10 @@
     ['albums', 'Ratings', '#ff9f0a', 'star'],
     ['collection', 'Records', '#0a84ff', 'disc'],
     ['about', 'About You', '#bf5af2', 'person'],
-    ['rewards', 'Shop', '#30d158', 'coin'],
     ['replay', 'Replay', '#ff375f', 'sparkle'],
-    ['passport', 'Music Passport', '#30b0c7', 'globe']
+    ['passport', 'Music Passport', '#30b0c7', 'globe'],
+    ['rewards', 'Shop', '#30d158', 'coin'],
+    ['achievements', 'Achievements', '#b8832e', 'star']
   ];
   var PF_GLOBE = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.4 3.5 5.2 3.5 8.5s-1.1 6.1-3.5 8.5c-2.4-2.4-3.5-5.2-3.5-8.5s1.1-6.1 3.5-8.5z"/></svg>';
   var PF_CHEV = '<svg class="pf-chev" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
@@ -222,18 +250,29 @@
     var body = $('profile-body'), head = body && body.querySelector(':scope > .prof-head');
     var old = body && body.querySelector(':scope > .pf-nav');
     var sec = $('view-profile');
-    if (!head || viewingOther() || !signedIn()) { if (old) old.remove(); if (sec) sec.classList.remove('has-pf'); return; }
+    /* UI2: your own profile is the You dashboard (assets/you-dash.js), whose tiles are this list. */
+    var dash = !!(body && body.querySelector(':scope > .yd'));
+    if (sec) sec.classList.toggle('has-yd', dash && !viewingOther());
+    // the root lock's own flag (ui2-you.css): never a :has() on <html> (WebKit kept it stale)
+    document.documentElement.classList.toggle('u2-yd', !!(sec && sec.classList.contains('has-yd')));
+    if (!head || dash || viewingOther() || !signedIn()) { if (old) old.remove(); if (sec) sec.classList.remove('has-pf'); return; }
     if (sec) sec.classList.add('has-pf');
     if (old && old.previousElementSibling === head) return;
     if (old) old.remove();
     var n = 0; try { n = Object.keys(window.loadAlbums ? loadAlbums() : {}).length; } catch (x) {}
     var nav = document.createElement('nav');
     nav.className = 'pf-nav'; nav.setAttribute('aria-label', 'Your profile');
-    nav.innerHTML = PF_ROWS.map(function (r) {
-      return '<button type="button" class="pf-row" data-pf="' + r[0] + '"><span class="pf-tile" style="background:' + r[2] + '">' + pfIcon(r[3]) + '</span>' +
+    /* UI2: three grouped cards (Your VINALL | insights | shop). The old UI keeps one list. */
+    var U2 = document.documentElement.classList.contains('u2'), GAP = { 2: 1, 5: 1 };
+    nav.innerHTML = (U2 ? '<div class="pf-gh">Your VINALL</div><div class="pf-grp">' : '') + PF_ROWS.map(function (r, i) {
+      return (U2 && GAP[i] ? '</div><div class="pf-grp">' : '') + '<button type="button" class="pf-row" data-pf="' + r[0] + '"><span class="pf-tile" style="background:' + r[2] + '">' + pfIcon(r[3]) + '</span>' +
         '<span class="pf-tx">' + r[1] + '</span>' + (r[0] === 'albums' && n ? '<span class="pf-n">' + n + '</span>' : '') + PF_CHEV + '</button>';
-    }).join('');
-    nav.addEventListener('click', function (ev) { var b = ev.target.closest('[data-pf]'); if (b) go(b.dataset.pf); });
+    }).join('') + (U2 ? '</div>' : '') +
+      '<button type="button" class="pf-row pf-out" data-out="1"><span class="pf-tx">Log out</span></button>';
+    nav.addEventListener('click', function (ev) {
+      if (ev.target.closest('[data-out]')) { if (window.Cloud && Cloud.logout) Cloud.logout(); return; }
+      var b = ev.target.closest('[data-pf]'); if (b) go(b.dataset.pf);
+    });
     head.after(nav);
   }
 
@@ -245,7 +284,7 @@
      it is right-aligned to the button and never wider than the viewport. */
   var MENU_ROWS = [
     ['yourmusic', 'Your music', 'Rate what you brought in'],
-    ['replay', 'Replay', 'Your week, month and year'],
+    ['replay', 'Replay', 'Your year in music'],
     ['achievements', 'Achievements', 'Milestones and discographies'],
     ['passport', 'Music Passport', 'Where your music comes from'],
     ['pro', 'VINALL Pro', 'Music DNA, stats and perks'],
@@ -262,7 +301,10 @@
       var m = document.createElement('div');
       m.className = 'pt-menu'; m.id = 'pt-menu'; m.setAttribute('role', 'menu'); m.hidden = true;
       // Pro is only offered where it can be sold: the app (or the Lab), never the website.
-      m.innerHTML = MENU_ROWS.filter(function (r) { return r[0] !== 'pro' || (window.Pro && Pro.surface()); }).map(function (r) {
+      /* UI2: the You dashboard has a tile for each page, so the menu keeps only what has no tile. */
+      var U2 = document.documentElement.classList.contains('u2');
+      var rows = U2 ? [['people', 'People & Grooves', 'Find people with your taste'], ['@activity', 'Recent activity', ''], ['@admin', 'Moderation', 'Reports queue and stats'], ['pro', 'VINALL Pro', 'Music DNA, stats and perks'], ['@logout', 'Log out', '']] : MENU_ROWS;
+      m.innerHTML = rows.filter(function (r) { return r[0] !== 'pro' || (window.Pro && Pro.surface()); }).map(function (r) {
         return '<button type="button" role="menuitem" class="pt-mi" data-more="' + r[0] + '"><b>' + r[1] + '</b>' + (r[2] ? '<small>' + r[2] + '</small>' : '') + '</button>';
       }).join('');
       tb.appendChild(m);
@@ -272,6 +314,9 @@
         var k = b.dataset.more;
         Menu.close(true);
         if (k === '@activity') { var t = $('activity-toggle'); if (t) t.click(); return; }
+        if (k === '@logout') { if (window.Cloud && Cloud.logout) Cloud.logout(); return; }
+        /* the admin's reports queue lives at the foot of About You (UI2); this is its door */
+        if (k === '@admin') { go('about'); setTimeout(function () { var a = $('ab-admin'); if (a) a.scrollIntoView({ block: 'start', behavior: 'auto' }); }, 700); return; }
         go(k);
       });
       m.addEventListener('keydown', function (ev) {
@@ -291,6 +336,8 @@
     toggle: function () { var m = $('pt-menu'); if (m && m.hidden) Menu.open(); else Menu.close(true); },
     open: function () {
       var m = $('pt-menu'), btn = $('pt-more'); if (!m || !btn) return;
+      var ad = m.querySelector('[data-more="@admin"]');
+      if (ad) { var w = window.Wallet && Wallet.get ? Wallet.get() : null; ad.hidden = !(w && w.is_admin); }
       m.hidden = false; m.classList.remove('in');
       btn.setAttribute('aria-expanded', 'true');
       void m.offsetWidth;
@@ -317,10 +364,10 @@
     var sec = $('view-about');
     if (!sec || sec.querySelector('.about-links')) return;
     var w = document.createElement('div');
-    w.innerHTML = linkRows('about-links', [
-      ['passport', 'Music Passport', 'Every country your music comes from'],
-      ['achievements', 'Achievements', 'Milestones and finished discographies']
-    ]);
+    // UI2 (1.01): Passport is a You dashboard tile, so About You links Achievements only.
+    var rows = [['achievements', 'Achievements', 'Milestones and finished discographies']];
+    if (!document.documentElement.classList.contains('u2')) rows.unshift(['passport', 'Music Passport', 'Every country your music comes from']);
+    w.innerHTML = linkRows('about-links', rows);
     sec.appendChild(w.firstChild);
   }
   function shopChrome() {
@@ -353,7 +400,7 @@
     if (!sec || sec.querySelector(':scope > .home-greet')) return;
     var g = document.createElement('div');
     g.className = 'home-greet';
-    // .brand-mark: Home's own record, where the splash lands while the header is hidden here.
+    // .brand-mark: Home's own record, beside the large title.
     g.innerHTML = '<div class="brand-mark hg-mark" aria-hidden="true"></div><div class="hg-text"></div><div class="hg-acts"></div>';
     sec.insertBefore(g, sec.firstChild);
     var acts = g.querySelector('.hg-acts');
@@ -405,7 +452,7 @@
     try {
       var u = window.Cloud && Cloud.getUser && Cloud.getUser();
       var un = window.Wallet && Wallet.get && Wallet.get() && Wallet.get().username;
-      name = un || (u && u.user_metadata && u.user_metadata.username) || '';
+      name = (u && u.user_metadata && u.user_metadata.first_name) || un || (u && u.user_metadata && u.user_metadata.username) || '';
     } catch (x) {}
     var text = g.querySelector('.hg-text') || g;
     text.innerHTML = '<p class="hg-date">' + new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) + '</p>' +
@@ -429,15 +476,31 @@
       return r && typeof r.score === 'number' ? r : null;
     } catch (x) { return null; }
   }
+  /* A song from the Rate search ({kind:'song', id, name, artists, album}).
+     Same lookup saveSong writes through, so a re-rate lands on the record it
+     already has, whichever catalogue id it was first saved under. */
+  function existingSong(meta) {
+    try {
+      var r = window.findSongRec ? findSongRec(loadSongs(), meta, meta.album || null) : null;
+      return r && typeof r.score === 'number' ? r : null;
+    } catch (x) { return null; }
+  }
   var Sheet = {
     meta: null,
     open: function (meta) {
       if (!meta || !meta.id) return;
       Sheet.meta = meta;
-      var prev = existing(meta);
-      var start = prev ? prev.score : 70;
+      /* SONG MODE: the same sheet on VINALL's song scale, 1-10 (0 would delete,
+         as on the album page's sliders, so it is not on the range). No note
+         (saveSong keeps none, and a typed note that vanished would be a lie)
+         and no Save for later (the shortlist holds albums). */
+      var song = meta.kind === 'song';
+      var MIN = song ? 1 : 0, MAX = song ? 10 : 100;
+      var prev = song ? existingSong(meta) : existing(meta);
+      var start = prev ? prev.score : (song ? 7 : 70);
+      var alb = song ? (meta.album || {}) : null;
       var panel = $('rs-panel');
-      var listed = window.shortlistHas && shortlistHas(meta.id);
+      var listed = !song && window.shortlistHas && shortlistHas(meta.id);
       /* The Apple pass (the canvas's "Rate sheet"): Cancel and Save as round
          buttons either side of the title, the record centred, one big score
          in its colour with where it has come from under it, ± steppers on the
@@ -455,23 +518,35 @@
       panel.innerHTML =
         '<div class="rs-bar">' +
           '<button type="button" class="rs-x" aria-label="Close">' + ICO.x + '</button>' +
-          '<span class="rs-h">Rate</span>' +
+          '<span class="rs-h">' + (song ? 'Rate song' : 'Rate') + '</span>' +
           '<button type="button" class="rs-ok" aria-label="Save">' + ICO.ok + '</button>' +
         '</div>' +
         '<div class="rs-rec"><img class="rs-art" src="' + e(th(meta.art, 500)) + '" alt="" onerror="this.style.visibility=\'hidden\'">' +
-          '<h3 id="rs-title">' + e(meta.name) + '</h3><p>' + e(meta.artist) + (meta.year ? ' &middot; ' + e(meta.year) : '') + '</p></div>' +
-        '<div class="rs-score"><span id="rs-n">' + start + '</span><small>/100</small></div>' +
+          '<h3 id="rs-title">' + e(meta.name) + '</h3><p>' + e(meta.artist) + (song ? (alb.name ? ' &middot; ' + e(alb.name) : '') : (meta.year ? ' &middot; ' + e(meta.year) : '')) + '</p></div>' +
+        /* Preview: the record's opening clip, through the same engine as the album page's rows. Under Apple's
+           rights the clip may only promote the record beside the unaltered Apple Music badge, so the badge sits
+           next to it; on the web (Deezer) the pill stands alone. */
+        '<div class="rs-pv">' +
+          '<button type="button" class="rs-play" id="rs-play" aria-pressed="false">' +
+            '<span class="rs-play-disc" aria-hidden="true"><svg class="rs-pi" viewBox="0 0 24 24" width="13" height="13"><path d="M8 5.2v13.6c0 .8.9 1.3 1.6.8l10.4-6.8c.6-.4.6-1.2 0-1.6L9.6 4.4C8.9 3.9 8 4.4 8 5.2z" fill="currentColor"/></svg>' +
+              '<span class="rs-eq"><i></i><i></i><i></i></span></span>' +
+            '<span class="rs-play-l">Preview</span></button>' +
+          (window.Rights && Rights.ON
+            ? '<a class="am-badge rs-am" target="_blank" rel="noopener" href="https://music.apple.com/gb/search?term=' + encodeURIComponent(((meta.artist || '') + ' ' + (meta.name || '')).trim()) + '" aria-label="Listen on Apple Music"><img src="/assets/apple-music-badge.svg" alt="Listen on Apple Music" height="34" style="height:34px;width:auto;display:block"></a>'
+            : '') +
+        '</div>' +
+        '<div class="rs-score"><span id="rs-n">' + start + '</span><small>/' + MAX + '</small></div>' +
         '<div class="rs-hist" id="rs-hist"></div>' +
         '<div class="rs-slide">' +
           '<button type="button" class="rs-step" data-d="-1" aria-label="One point lower">' + ICO.minus + '</button>' +
-          '<input type="range" min="0" max="100" step="1" value="' + start + '" id="rs-range" class="rs-range" aria-label="Score out of 100">' +
+          '<input type="range" min="' + MIN + '" max="' + MAX + '" step="1" value="' + start + '" id="rs-range" class="rs-range" aria-label="Score out of ' + MAX + '">' +
           '<button type="button" class="rs-step" data-d="1" aria-label="One point higher">' + ICO.plus + '</button>' +
         '</div>' +
         '<div class="rs-grp">' +
-          '<label class="rs-row"><span class="rs-tile" style="background:#ff9f0a">' + ICO.pen + '</span><span class="rs-rl">Note</span>' +
-            '<input type="text" id="rs-note" maxlength="500" value="' + e((prev && prev.note) || '') + '" aria-label="Note"></label>' +
-          '<button type="button" class="rs-row" id="rs-open"><span class="rs-tile" style="background:#0a84ff">' + ICO.disc + '</span><span class="rs-rl">Open album</span>' + ICO.chev + '</button>' +
-          (!prev && !listed ? '<button type="button" class="rs-row" id="rs-later"><span class="rs-tile" style="background:#5e5ce6">' + ICO.later + '</span><span class="rs-rl">Save for later</span>' + ICO.chev + '</button>' : '') +
+          (song ? '' : '<label class="rs-row"><span class="rs-tile" style="background:#ff9f0a">' + ICO.pen + '</span><span class="rs-rl">Note</span>' +
+            '<input type="text" id="rs-note" maxlength="500" value="' + e((prev && prev.note) || '') + '" aria-label="Note"></label>') +
+          (song && !alb.id ? '' : '<button type="button" class="rs-row" id="rs-open"><span class="rs-tile" style="background:#0a84ff">' + ICO.disc + '</span><span class="rs-rl">Open album</span>' + ICO.chev + '</button>') +
+          (!song && !prev && !listed ? '<button type="button" class="rs-row" id="rs-later"><span class="rs-tile" style="background:#5e5ce6">' + ICO.later + '</span><span class="rs-rl">Save for later</span>' + ICO.chev + '</button>' : '') +
         '</div>' +
         '<button type="button" class="btn-primary rs-save" id="rs-save"></button>';
       var range = $('rs-range'), note = $('rs-note');
@@ -487,8 +562,8 @@
       function paint() {
         var v = +range.value;
         $('rs-n').textContent = v;
-        panel.style.setProperty('--rs-c', window.albumColor ? albumColor(v) : hue(v));
-        range.style.setProperty('--fill', v + '%');
+        panel.style.setProperty('--rs-c', song ? (window.songColor ? songColor(v) : hue(v * 10)) : (window.albumColor ? albumColor(v) : hue(v)));
+        range.style.setProperty('--fill', ((v - MIN) / (MAX - MIN) * 100) + '%');
         if (range._gs) range._gs.sync();
         $('rs-save').textContent = !prev ? 'Rate ' + v : (v === prev.score ? 'Still ' + v : 'Change to ' + v);
         if (note) note.placeholder = 'What makes it a ' + v + '?';
@@ -504,23 +579,38 @@
       paint();
       panel.querySelectorAll('.rs-step').forEach(function (b) {
         b.addEventListener('click', function () {
-          var v = Math.max(0, Math.min(100, +range.value + (+b.dataset.d)));
+          var v = Math.max(MIN, Math.min(MAX, +range.value + (+b.dataset.d)));
           if (v === +range.value) { if (window.buzz) buzz('soft'); return; }
           range.value = v; paint(); if (window.buzz) buzz('select');
         });
       });
       panel.querySelector('.rs-x').addEventListener('click', Sheet.close);
+      Sheet.wirePreview(meta);
       panel.querySelector('.rs-ok').addEventListener('click', function () { $('rs-save').click(); });
       $('rs-save').addEventListener('click', function () {
         var v = +range.value;
-        var m = note ? Object.assign({}, Sheet.meta, { note: note.value.trim() }) : Sheet.meta;
-        try { window.saveAlbum(m, v); } catch (x) { if (window.reportIssue) reportIssue('rs-save', x); return; }
+        if (song) {
+          try {
+            window.saveSong({ id: meta.id, name: meta.name, artists: meta.artists || [{ name: meta.artist }] }, v,
+              { id: alb.id || '', name: alb.name || '', art: alb.art || meta.art || '', artist: alb.artist || meta.artist || '' });
+          } catch (x) { if (window.reportIssue) reportIssue('rs-save-song', x); return; }
+        } else {
+          var m = note ? Object.assign({}, Sheet.meta, { note: note.value.trim() }) : Sheet.meta;
+          try { window.saveAlbum(m, v); } catch (x) { if (window.reportIssue) reportIssue('rs-save', x); return; }
+        }
         if (window.buzz) buzz('good');
-        if (window.toast) toast(prev ? 'Updated to ' + v : 'Rated ' + v + ' — ' + Sheet.meta.name);
+        if (window.toast) toast(prev ? 'Updated to ' + v + (song ? '/10' : '') : 'Rated ' + v + (song ? '/10' : '') + ' — ' + Sheet.meta.name);
         Sheet.close();
         if (window.RateTab) RateTab.render();
+        if (window.repaintSearchResults) repaintSearchResults();
       });
-      $('rs-open').addEventListener('click', function () { var m = Sheet.meta; Sheet.close(); if (window.openAlbum) openAlbum(m); });
+      var openBtn = $('rs-open');
+      if (openBtn) openBtn.addEventListener('click', function () {
+        var m = Sheet.meta; Sheet.close();
+        if (!window.openAlbum) return;
+        if (song) openAlbum({ id: alb.id, name: alb.name, artist: alb.artist || m.artist, artistId: m.artistId || '', art: alb.art || m.art });
+        else openAlbum(m);
+      });
       var later = $('rs-later');
       if (later) later.addEventListener('click', function () {
         if (window.shortlistAdd) shortlistAdd(Sheet.meta, 'Saved from search');
@@ -530,8 +620,58 @@
       });
       $('rs-modal').classList.add('open');
     },
-    close: function () { $('rs-modal').classList.remove('open'); }
+    close: function () { Sheet.stopPreview(); $('rs-modal').classList.remove('open'); },
+    _pv: 0, _pvOn: false,
+    stopPreview: function () {
+      Sheet._pv++;
+      if (Sheet._pvOn) { Sheet._pvOn = false; try { if (window.VinalAudio) VinalAudio.stop(); } catch (x) {} }
+      var b = $('rs-play'); if (b) { b.classList.remove('is-playing', 'is-loading'); b.setAttribute('aria-pressed', 'false'); }
+    },
+    wirePreview: function (meta) {
+      var b = $('rs-play'); if (!b) return;
+      var label = b.querySelector('.rs-play-l');
+      function say(t, cls) {
+        label.textContent = t; if (cls) b.classList.add(cls);
+        setTimeout(function () { if ($('rs-play') === b) { label.textContent = 'Preview'; b.classList.remove('no-clip', 'needs-tap'); } }, 2600);
+      }
+      b.addEventListener('click', function () {
+        if (b.classList.contains('is-playing') || b.classList.contains('is-loading')) { Sheet.stopPreview(); label.textContent = 'Preview'; if (window.buzz) buzz('tap'); return; }
+        if (!window.VinalAudio) return;
+        var mine = ++Sheet._pv, t0 = performance.now();
+        b.classList.remove('no-clip', 'needs-tap'); b.classList.add('is-loading'); label.textContent = 'Preview';
+        if (window.buzz) buzz('tap');
+        /* prime() must run inside the tap (iOS unlocks audio only in a gesture). Asked by album with no title, the
+           engine answers with the record's opening track. */
+        try { VinalAudio.prime(); } catch (x) {}
+        Sheet._pvOn = true;
+        /* A song asks for itself (title + its album, so the clip comes off that exact track); an album, by
+           album with no title, gets the record's opening track. */
+        var ask = meta.kind === 'song'
+          ? { artist: (meta.artists && meta.artists[0] && meta.artists[0].name) || meta.artist || '', title: meta.name || '', album: (meta.album && meta.album.name) || '', albumId: (meta.album && meta.album.id) || '',
+              dzId: (!(window.Rights && Rights.ON) && /^\d+$/.test(String(meta.id))) ? String(meta.id) : undefined }
+          : { artist: meta.artist || '', title: '', album: meta.name || '', albumId: meta.id || '' };
+        Promise.resolve(VinalAudio.play(ask, 30)).then(function (ok) {
+          if (mine !== Sheet._pv) return;
+          b.classList.remove('is-loading');
+          if (!ok || ok === 'blocked') {
+            Sheet._pvOn = false;
+            say(ok === 'blocked' ? 'Tap again' : 'No preview', ok === 'blocked' ? 'needs-tap' : 'no-clip');
+            return;
+          }
+          b.classList.add('is-playing'); b.setAttribute('aria-pressed', 'true'); label.textContent = 'Playing';
+          /* Tap-to-audio, kept for measuring on a phone (Web Inspector: JSON.parse(localStorage.vinall_pv_log)).
+             ms = tap to the engine reporting play; atS = seconds since this page launched. Last 12 only. */
+          try {
+            var log = JSON.parse(localStorage.getItem('vinall_pv_log') || '[]');
+            log.push({ ms: Math.round(performance.now() - t0), atS: Math.round(t0 / 100) / 10, album: meta.name || '', when: new Date().toISOString() });
+            localStorage.setItem('vinall_pv_log', JSON.stringify(log.slice(-12)));
+          } catch (x) {}
+        }, function () { if (mine === Sheet._pv) { Sheet._pvOn = false; b.classList.remove('is-loading'); say('No preview', 'no-clip'); } });
+      });
+    }
   };
+  /* the clip ending, or another player taking over, puts the pill back */
+  try { if (window.VinalAudio) VinalAudio.on('end', function () { if (Sheet._pvOn) { Sheet._pvOn = false; var b = $('rs-play'); if (b) { b.classList.remove('is-playing'); b.setAttribute('aria-pressed', 'false'); var l = b.querySelector('.rs-play-l'); if (l) l.textContent = 'Preview'; } } }); } catch (x) {}
   window.RateSheet = Sheet;
   document.addEventListener('DOMContentLoaded', function () {
     var m = $('rs-modal');
@@ -559,6 +699,85 @@
       '<span class="rx-text"><b>' + e(m.name) + '</b><small>' + e(sub) + '</small></span>' + (right || ICON.chev) + '</button>';
   }
   function scorePill(s) { return '<span class="score-pill" style="--sc:' + hue(s) + '">' + s + '</span>'; }
+  function isU2() { return document.documentElement.classList.contains('u2'); }
+
+  /* UI2 (1.01 final polish): Rate is a one-screen dashboard. Search with its Albums | Songs
+     switch at the top, then Up next and the unrated shelf as sleeve rails, then Recently rated
+     as one grouped card that shows as many rows as the screen holds (fitRate). Every list keeps
+     a way to all of it: "See all" opens the whole queue or shelf in a sheet; "All N" opens
+     Ratings. Classic keeps the stacked rows below. */
+  function tileHTML(m, sub) {
+    return '<button type="button" class="rx-tile" data-rate=\'' + e(JSON.stringify(m)) + '\'>' +
+      '<img src="' + e(th(m.art, 160)) + '" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'">' +
+      '<b>' + e(m.name) + '</b><small>' + e(sub) + '</small></button>';
+  }
+  function secHead(title, n, act) {
+    return '<div class="rx-h"><h3 class="grp-title">' + title + (n ? ' <span>' + n + '</span>' : '') + '</h3>' + (act || '') + '</div>';
+  }
+  var _rxLists = { queue: [], shelf: [] };
+  var RxAll = (function () {
+    var modal, list, head;
+    function ensure() {
+      if (modal) return;
+      modal = document.createElement('div');
+      modal.className = 'modal'; modal.id = 'rx-all';
+      modal.setAttribute('role', 'dialog'); modal.setAttribute('aria-modal', 'true');
+      modal.innerHTML = '<div class="modal-panel rx-all-panel"><button type="button" class="rs-x modal-close" aria-label="Close">&times;</button>' +
+        '<h2 class="rx-all-h"></h2><div class="rx-list rx-card rx-all-list"></div></div>';
+      document.body.appendChild(modal);
+      head = modal.querySelector('.rx-all-h'); list = modal.querySelector('.rx-all-list');
+      modal.querySelector('.modal-close').addEventListener('click', close);
+      modal.addEventListener('click', function (ev) {
+        if (ev.target === modal) { close(); return; }
+        var r = ev.target.closest('[data-rate]');
+        if (r) { close(); try { Sheet.open(JSON.parse(r.dataset.rate)); } catch (x) {} }
+      });
+      document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && modal.classList.contains('open')) close(); });
+      if (window.__watchLayer) window.__watchLayer(modal);
+    }
+    function open(kind) {
+      ensure();
+      var rows = _rxLists[kind] || [];
+      head.textContent = kind === 'shelf' ? 'On your shelf, unrated' : 'Up next';
+      modal.setAttribute('aria-label', head.textContent);
+      list.innerHTML = rows.map(function (r) { return rowHTML(r.m, r.sub); }).join('');
+      list.scrollTop = 0;
+      modal.classList.add('open');
+      if (window.buzz) buzz('select');
+    }
+    function close() { if (modal) modal.classList.remove('open'); }
+    return { open: open, close: close };
+  })();
+  /* Recently rated shows only the rows that fit above the island: the page itself never scrolls
+     (search results scroll in their own list). Measured, never guessed: the nav at rest. */
+  function fitRate() {
+    if (!isU2() || window.currentMode !== 'rate') return;
+    var body = $('rate-body'), card = body && body.querySelector('.rx-rec .rx-card');
+    if (!card) return;
+    var rows = card.querySelectorAll('.rx-row');
+    // While search results are open they sit above the dashboard and push it down: measuring
+    // then would cut the card to nothing. Keep the last fit; re-fit when the results close.
+    var sug = $('suggestions');
+    if (sug && sug.classList.contains('open') && sug.children.length) return;
+    rows.forEach(function (r) { r.classList.remove('rx-cut'); });
+    // Only the phone layout is a one-screen dashboard; wider screens show every row.
+    if (!window.matchMedia('(max-width: 699px)').matches) return;
+    var nav = document.querySelector('nav.modes');
+    var floor = (nav && nav.offsetHeight ? nav.offsetTop : innerHeight - 90) - 14 + (window.scrollY || 0);
+    for (var i = rows.length - 1; i >= 0; i--) {
+      if (card.getBoundingClientRect().bottom + (window.scrollY || 0) <= floor &&
+          document.documentElement.scrollHeight <= innerHeight + 1) break;
+      rows[i].classList.add('rx-cut');
+    }
+  }
+  window.addEventListener('resize', function () { requestAnimationFrame(fitRate); });
+  function watchSug() {
+    var sug = $('suggestions');
+    if (sug) new MutationObserver(function () { requestAnimationFrame(fitRate); })
+      .observe(sug, { attributes: true, attributeFilter: ['class'], childList: true });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watchSug); else watchSug();
+
   var RateTab = {
     render: function () {
       moveSearch();
@@ -566,6 +785,7 @@
       if (!body) return;
       var albums = window.loadAlbums ? loadAlbums() : {};
       var html = '';
+      if (isU2()) { RateTab.renderU2(body, albums); return; }
 
       var sl = window.loadShortlist ? loadShortlist() : {};
       var queue = Object.keys(sl).map(function (k) { return sl[k]; })
@@ -608,9 +828,57 @@
       // Same rows as last time: leave them (1.1). Replacing them re-decoded
       // every sleeve on each visit to Rate.
       if (body._html !== html) { body.innerHTML = html; body._html = html; }
+    },
+    renderU2: function (body, albums) {
+      // The Albums | Songs switch sits on the title row, the field right under it.
+      var seg = $('search-seg'), head = document.querySelector('#view-rate .pg-head');
+      if (seg && head && seg.parentNode !== head) head.appendChild(seg);
+      var html = '';
+      var sl = window.loadShortlist ? loadShortlist() : {};
+      var queue = Object.keys(sl).map(function (k) { return sl[k]; })
+        .sort(function (a, b) { return (b.savedAt || 0) - (a.savedAt || 0); });
+      _rxLists.queue = queue.map(function (r) { return { m: { id: r.id, name: r.name, artist: r.artist, art: r.art }, sub: r.artist + (r.why ? ' · ' + r.why : '') }; });
+      if (queue.length) {
+        html += '<section class="rx-sec rx-q">' + secHead('Up next', queue.length, queue.length > 3 ? '<button type="button" class="rx-all-btn" data-rx-all="queue">See all</button>' : '') +
+          '<div class="rx-rail">' + queue.slice(0, 12).map(function (r) { return tileHTML({ id: r.id, name: r.name, artist: r.artist, art: r.art }, r.artist); }).join('') + '</div></section>';
+      }
+      var owned = (window.CollectionWorth && CollectionWorth.mine) ? CollectionWorth.mine() : [];
+      var unrated = owned.filter(function (r) {
+        var m = { id: r.album_id, name: r.album_name || r.name, artist: r.album_artist || r.artist };
+        return m.id && !existing(m);
+      });
+      _rxLists.shelf = unrated.map(function (r) { return { m: { id: r.album_id, name: r.album_name || r.name, artist: r.album_artist || r.artist, art: r.album_art || r.art }, sub: (r.album_artist || r.artist) + ' · you own it' }; });
+      if (unrated.length) {
+        // One compact row, not a second rail: the screen has room for one rail and the card.
+        html += '<section class="rx-sec rx-shelf"><button type="button" class="rx-shelf-row" data-rx-all="shelf">' +
+          '<span class="rx-stack">' + _rxLists.shelf.slice(0, 3).map(function (r) { return '<img src="' + e(th(r.m.art, 160)) + '" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'">'; }).join('') + '</span>' +
+          '<span class="rx-text"><b>On your shelf, unrated</b><small>' + unrated.length + (unrated.length === 1 ? ' record you own' : ' records you own') + ' and have not rated</small></span>' + ICON.chev + '</button></section>';
+      }
+      var recent = Object.keys(albums).map(function (k) { return albums[k]; })
+        .filter(function (a) { return typeof a.score === 'number'; })
+        .sort(function (a, b) { return (b.ratedAt || b.savedAt || 0) - (a.ratedAt || a.savedAt || 0); });
+      if (recent.length) {
+        html += '<section class="rx-sec rx-rec">' + secHead('Recently rated', 0,
+            '<button type="button" class="rx-all-btn rx-more" data-seg-go="albums" data-total="' + recent.length + '">All ' + recent.length + '</button>') +
+          '<div class="rx-list rx-card">' + recent.slice(0, 8).map(function (a) {
+            return rowHTML({ id: a.id, name: a.name, artist: a.artist, artistId: a.artistId, art: a.art, year: a.year }, a.artist, scorePill(a.score));
+          }).join('') + '</div></section>';
+      }
+      if (!html) {
+        html = '<div class="empty-quiet rx-empty"><p><b>Start with a record you know by heart.</b></p>' +
+          '<p>Search for it above. Your first three ratings unlock the first games in the Arcade.</p></div>';
+      }
+      if (body._html !== html) { body.innerHTML = html; body._html = html; }
+      fitRate();
+      requestAnimationFrame(fitRate);
+      [450, 1300].forEach(function (t) { setTimeout(fitRate, t); });
     }
   };
   window.RateTab = RateTab;
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest && ev.target.closest('#rate-body [data-rx-all]');
+    if (b) RxAll.open(b.dataset.rxAll);
+  });
   document.addEventListener('click', function (ev) {
     var r = ev.target.closest && ev.target.closest('#rate-body [data-rate]');
     if (!r) return;
@@ -681,7 +949,7 @@
      never a number held here. Zero hides the badge.
        Home     missions finished and not yet claimed (daily_missions_status,
                 reported by the Missions module after every render)
-       Arcade   today's daily games still to play: Recall, Daily Drop (both
+       Arcade   today's daily games still to play: Daily Drop (both
                 puzzles), Earworm, Cover Fire's Today's Ten — each only once its
                 unlock gate is passed
        Profile  achievements reached and not claimed: album milestones, plus
@@ -711,7 +979,6 @@
     }
     function arcade() {
       var n = 0;
-      try { if (!(window.Rights && Rights.gameOff('recall')) && window.Recall && Recall.dailyDone && !Recall.dailyDone()) n++; } catch (e) {}
       try { if (window.DropDaily && !DropDaily.done()) n++; } catch (e) {}
       try { if (open('ew-card') && window.EarwormDaily && !EarwormDaily.done()) n++; } catch (e) {}
       try { if (open('blitz-card') && window.Blitz && Blitz.dailyDone && !Blitz.dailyDone()) n++; } catch (e) {}
@@ -785,6 +1052,7 @@
   var Shell = {
     _pushedFrom: null,
     lastIn: function (place) { return LAST[place] || place; },
+    placeOf: function (mode) { return NAV_GROUP[mode] || mode; },
     onMode: function (mode) {
       var place = window.navTabFor ? navTabFor(mode) : mode;
       document.body.dataset.place = place;
@@ -805,7 +1073,7 @@
         // Focus only when nothing is queued: a keyboard popping over the queue
         // on every visit hides the thing the page is offering.
         var body = $('rate-body');
-        if (body && !body.querySelector('.rx-row') && window.matchMedia('(hover: hover)').matches) { var i = $('search-input'); if (i && !i.disabled) i.focus(); }
+        if (window.currentMode === 'rate' && body && !body.querySelector('.rx-row') && window.matchMedia('(hover: hover)').matches) { var i = $('search-input'); if (i && !i.disabled) i.focus(); }
       }, 60);
     }
   };
@@ -835,27 +1103,52 @@
 (function () {
   var nav = document.getElementById('modes');
   if (!nav || !window.matchMedia) return;
+  /* nav 1.01: stable compacting. The old loop flickered and oscillated on an
+     iPhone because (1) rubber-band overscroll at either end reads as a change of
+     direction, (2) the toolbar/keyboard changing innerHeight moves "the bottom"
+     under a still finger, (3) a restored or programmatic scroll was read as the
+     person scrolling, and (4) nothing stopped a fresh toggle while the last one
+     was still animating. Now y is clamped to the real range, a resize or a
+     programmatic scroll re-bases without toggling, and a state holds for at
+     least 320 ms (one transition) before it may flip back. */
   var phone = window.matchMedia('(max-width: 699px)');
-  var lastY = window.scrollY, anchor = lastY, lastDir = 0, ticking = false;
-  function set(min) { if (nav.classList.contains('is-min') !== min) nav.classList.toggle('is-min', min); }
+  var lastY = window.scrollY, anchor = lastY, lastDir = 0, ticking = false, lastH = innerHeight, flippedAt = 0, quietUntil = 0;
+  var DOWN = 36, UP = 20, TOP = 96, HOLD = 320;
+  function set(min, force) {
+    if (nav.classList.contains('is-min') === min) return;
+    var now = performance.now();
+    if (!force && now - flippedAt < HOLD) return;
+    flippedAt = now;
+    nav.classList.toggle('is-min', min);
+  }
   function blocked() {
     var b = document.body;
     return !phone.matches || b.dataset.section === 'foryou' || b.classList.contains('kb-up') ||
-      !!document.querySelector('#player-bar.up, .modal.open');
+      !!document.querySelector('#player-bar.up, .modal.open, .activity.open, .u2-sov, #u2-as');
   }
+  function rebase() { anchor = lastY = Math.max(0, window.scrollY); lastDir = 0; }
   function onFrame() {
     ticking = false;
-    var y = window.scrollY, max = document.documentElement.scrollHeight - innerHeight;
-    if (blocked() || y < 80 || y > max - 4) { set(false); anchor = lastY = y; return; }
+    var max = Math.max(0, document.documentElement.scrollHeight - innerHeight);
+    var y = Math.min(Math.max(window.scrollY, 0), max);
+    if (innerHeight !== lastH) { lastH = innerHeight; rebase(); return; }
+    if (performance.now() < quietUntil) { rebase(); return; }
+    if (blocked() || y < TOP || max - y < 8) { set(false, true); anchor = lastY = y; return; }
     var dir = y > lastY ? 1 : y < lastY ? -1 : 0;
     if (dir && dir !== lastDir) { anchor = lastY; lastDir = dir; } // turned: measure from here
-    if (dir > 0 && y - anchor > 28) set(true);
-    if (dir < 0 && anchor - y > 12) set(false);
+    if (dir > 0 && y - anchor > DOWN) set(true);
+    if (dir < 0 && anchor - y > UP) set(false);
     lastY = y;
   }
   window.addEventListener('scroll', function () { if (!ticking) { ticking = true; requestAnimationFrame(onFrame); } }, { passive: true });
-  nav.addEventListener('pointerdown', function () { set(false); }, true);
+  nav.addEventListener('pointerdown', function () { set(false, true); }, true);
+  // A scroll the person did not make (a restore, scrollTo on open) re-bases only.
+  window.addEventListener('vinall:programmatic-scroll', function () { quietUntil = performance.now() + 250; });
   // A new place starts with the full bar.
-  new MutationObserver(function () { set(false); anchor = lastY = window.scrollY; })
+  new MutationObserver(function () {
+    set(false, true);
+    quietUntil = performance.now() + 250;
+    requestAnimationFrame(rebase);
+  })
     .observe(document.body, { attributes: true, attributeFilter: ['data-place', 'data-section'] });
 })();

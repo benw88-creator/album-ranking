@@ -4,8 +4,7 @@
 
    TWO KINDS OF PROMPT.
    - CONTEXTUAL: about something true right now — a reward waiting to be
-     claimed, a game that just unlocked, a milestone two albums away, today's
-     Recall. Each is keyed by its instance ("milestone:25"), so the same
+     claimed, a game that just unlocked, a milestone two albums away. Each is keyed by its instance ("milestone:25"), so the same
      milestone is never mentioned twice but the next one can be.
    - INTRODUCTIONS: a feature somebody has not found yet (Passport, About you,
      Community Choice). Shown once, ever, and never for a feature already used.
@@ -87,19 +86,11 @@
         kicker: left + (left === 1 ? ' album to go' : ' albums to go'), title: m + ' albums pays ' + n(pay(m)) + ' Discs',
         cta: 'Rate one', act: rateSomething }];
     },
-    function recall() {
-      if (!window.Recall || !Recall.dailyDone || Recall.dailyDone()) return [];
-      if (window.Rights && Rights.gameOff('recall')) return [];
-      return [{ id: 'recall:' + (Recall.dayNo ? Recall.dayNo() : 0), ctx: 1, hue: 'var(--c-blue)', ico: 'wave',
-        where: ['home', 'crate', 'albums', 'songs', 'profile', 'rewards', 'collection'],
-        kicker: 'Today’s Recall', title: 'One second. Name the song.', cta: 'Play',
-        act: function () { go('games'); setTimeout(function () { if (window.openRecall) openRecall(); }, 250); } }];
-    },
     function intros() {
       var c = rated(), out = [];
-      if (window.Native && Native.on && window.Reminders && !Reminders.isOn() && (plays('recall') >= 1 || plays('rocketrun') >= 1)) out.push({
+      if (window.Native && Native.on && window.Reminders && !Reminders.isOn() && (plays('drop') >= 1 || plays('earworm') >= 1 || plays('blitz') >= 1)) out.push({
         id: 'reminders', hue: 'var(--gold)', ico: 'bell', where: ['games', 'home'],
-        kicker: 'Reminders', title: 'A nudge when the new song drops?', cta: 'Turn on',
+        kicker: 'Reminders', title: 'A nudge to keep your streak?', cta: 'Turn on',
         act: function () {
           Reminders.requestPermission().then(function (ok) {
             if (ok) Reminders.setOn(true);
@@ -159,6 +150,7 @@
   function remove() {
     clearTimeout(openT);
     if (!node) return;
+    if (node.notice) { var h = node.notice; node = null; cur = null; h.dismiss('code'); return; }
     var nd = node; node = null; cur = null;
     nd.classList.add('out');
     setTimeout(function () { if (nd.parentNode) nd.parentNode.removeChild(nd); }, 320);
@@ -175,6 +167,24 @@
     var s = read(); s.last = lastAt; write(s);
     retire(t.id, 'shown');
     cur = t;
+    /* nav 1.01: a prompt is a Notice like every other transient message: under
+       the status bar, swipe to dismiss, no edge tab, no glow. Swiping or the ×
+       retires it for good (the old ×); timing out only means it was seen. */
+    if (window.Notice) {
+      var mine = node = { notice: null };
+      mine.notice = Notice.show({ kind: 'prompt', kicker: t.kicker, title: t.title, icon: icon(t.ico), accent: t.hue,
+        action: { label: t.cta, fn: function () {
+          retire(t.id, 'acted'); if (window.buzz) buzz('tap');
+          try { t.act(); } catch (e) {}
+          if (window.track) track('tip_acted', { id: t.id });
+        } },
+        onDismiss: function (how) {
+          if (node === mine) { node = null; cur = null; }
+          if (how === 'swipe' || how === 'close') { retire(t.id, 'dismissed'); if (window.track) track('tip_dismissed', { id: t.id }); }
+        } });
+      if (window.track) track('tip_shown', { id: t.id });
+      return;
+    }
     node = document.createElement('aside');
     node.className = 'vx-tip';
     node.setAttribute('role', 'status');

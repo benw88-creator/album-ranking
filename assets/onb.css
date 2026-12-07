@@ -1,0 +1,374 @@
+/* VINALL onboarding, version 3 (Lab). Black and white interface; colour belongs to artwork, artist names and
+   flame only. Headlines and big numbers are the system display face, bold and tight (--onb-display; 1.01 final
+   replaced the thin editorial serif): the same SF the rest of VINALL speaks, NOT --font-display, which no
+   theme or screen may change. */
+
+.onb2 {
+  --onb-display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', system-ui, 'Segoe UI', 'Helvetica Neue', sans-serif;
+  --onb-ink: #f6f5f2;
+  --onb-dim: rgba(246, 245, 242, .56);
+  --onb-line: rgba(246, 245, 242, .2);
+  --onb-ease: cubic-bezier(.2, .8, .25, 1);
+  --onb-top: max(env(safe-area-inset-top, 0px), 12px);
+  --onb-bot: max(env(safe-area-inset-bottom, 0px), 14px);
+  position: fixed; inset: 0; z-index: 195;
+  display: none; flex-direction: column;
+  background: #000; color: var(--onb-ink);
+  overflow: hidden; overscroll-behavior: none; touch-action: manipulation;
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
+}
+.onb2.open { display: flex; animation: onb2In .6s ease backwards; }
+.onb2.leaving { opacity: 0; transition: opacity .45s ease; pointer-events: none; }
+@keyframes onb2In { from { opacity: 0; } }
+/* Opened under the sign-in screen or the boot cover: already there when that lifts, so no fade of its own. */
+.onb2.open.onb2-under { animation: none; }
+/* Boot cover for a tutorial being resumed (class set in <head>, removed once onboarding has decided). */
+html.vx-onb, html.vx-onb body { background: #000; }
+html.vx-onb body > :not(.onb2):not(.vx-auth):not(script):not(style):not(link) { visibility: hidden; }
+
+/* ---- backdrop: the sign-in's own photograph, so the two screens are one world ---- */
+.onb2-bg { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.onb2-bg::before { /* one cool-neutral highlight at the top-left corner, as in the reference */
+  content: ''; position: absolute; left: -30%; top: -14%; width: 80%; aspect-ratio: 1;
+  background: radial-gradient(closest-side, rgba(255, 255, 255, .09), transparent);
+}
+.onb2-rec {
+  position: absolute; left: 50%; bottom: 0; width: 175vw; max-width: 1100px; aspect-ratio: 1179 / 1276;
+  background: url('/assets/auth-hero.webp') center / 100% 100% no-repeat;
+  transform: translate(-50%, 19%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, transparent 36%, #000 52%, #000 100%);
+          mask-image: linear-gradient(to bottom, transparent 0, transparent 36%, #000 52%, #000 100%);
+  opacity: .9;
+}
+
+/* ---- chrome: back, wordmark, skip, progress ---- */
+.onb2-top {
+  position: relative; z-index: 2; flex: none;
+  display: grid; grid-template-columns: 64px 1fr 64px; align-items: center;
+  padding: calc(var(--onb-top) + 8px) 12px 0;
+}
+.onb2-back, .onb2-skip {
+  height: 44px; border: 0; background: none; color: var(--onb-ink); cursor: pointer; font: inherit;
+  display: grid; place-items: center; transition: opacity .25s ease, transform .2s ease;
+}
+.onb2-back { width: 44px; border-radius: 50%; }
+.onb2-back svg { width: 22px; height: 22px; }
+.onb2-back:active, .onb2-skip:active { opacity: .5; }
+.onb2-back[hidden], .onb2-skip[hidden] { display: grid; visibility: hidden; }
+.onb2-skip { justify-self: end; padding: 0 8px; font-size: 16px; color: var(--onb-dim); }
+.onb2-mark { justify-self: center; width: 78px; color: var(--onb-ink); }
+.onb2-mark svg { display: block; width: 100%; height: auto; fill: currentColor; overflow: visible; }
+
+.onb2-rail { position: relative; z-index: 2; flex: none; display: flex; gap: 6px; padding: 18px clamp(24px, 12vw, 56px) 0; }
+.onb2-rail i { position: relative; flex: 1; height: 3px; border-radius: 3px; background: rgba(246, 245, 242, .16); overflow: hidden; }
+.onb2-rail i::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; background: var(--onb-ink);
+  transform: scaleX(0); transform-origin: left; transition: transform .6s var(--onb-ease), opacity .4s ease;
+}
+.onb2-rail i.on::after, .onb2-rail i.now::after { transform: scaleX(1); }
+.onb2-rail i.on::after { opacity: .5; }
+.onb2-rail i.now::after { opacity: 1; box-shadow: 0 0 10px rgba(255, 255, 255, .5); }
+
+/* ---- stage ---- */
+.onb2-stage {
+  position: relative; z-index: 2; flex: 1; min-height: 0;
+  display: flex; flex-direction: column;
+  padding: 0 clamp(24px, 8vw, 40px);
+  transform: translateY(var(--onb-lift, 0px)); transition: transform .25s var(--onb-ease);
+}
+.onb2-step { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.onb2-step.out { opacity: 0; transform: translateY(-10px); transition: opacity .22s ease, transform .22s ease; pointer-events: none; }
+
+.onb2-h {
+  margin: 0; font-family: var(--onb-display); font-weight: 700; text-align: center; text-wrap: balance;
+  font-size: clamp(30px, 8.6vw, 38px); line-height: 1.08; letter-spacing: -.032em;
+}
+.onb2-sub { margin: 14px 0 0; text-align: center; color: var(--onb-dim); font-size: 16px; line-height: 1.4; text-wrap: balance; }
+
+/* entrance: backwards fill, never both (a pinned last keyframe would kill :hover) */
+.onb2-step > * { animation: onb2Rise .8s var(--onb-ease) backwards; }
+.onb2-step > :nth-child(1) { animation-delay: .08s; }
+.onb2-step > :nth-child(2) { animation-delay: .2s; }
+.onb2-step > :nth-child(3) { animation-delay: .32s; }
+@keyframes onb2Rise { from { opacity: 0; transform: translateY(16px); filter: blur(5px); } }
+
+/* ---- 1. name ---- */
+.onb2-name .onb2-h { margin-top: clamp(22px, calc((var(--app-h, 100dvh) - var(--kb, 0px) - 430px) / 1.6), 112px); }
+.onb2-field { position: relative; margin-top: clamp(30px, 6vh, 56px); }
+.onb2-field input {
+  display: block; width: 100%; box-sizing: border-box; padding: 6px 0 14px; border: 0; border-radius: 0; background: none; outline: none;
+  color: var(--onb-ink); caret-color: var(--onb-ink); text-align: center;
+  font: 600 clamp(30px, 8.4vw, 36px) / 1.15 var(--onb-display); letter-spacing: -.025em;
+  -webkit-appearance: none; appearance: none; user-select: text; -webkit-user-select: text;
+}
+/* UI2's html.u2 input[type="text"] (0,2,2) drew a capsule round this and shrank it to 17px; the field is a bare
+   line of type over a hairline. (0,3,1) */
+.onb2 .onb2-field input[type="text"] { padding: 6px 0 14px; border: 0; border-radius: 0; background: none; box-shadow: none;
+  font: 600 clamp(30px, 8.4vw, 36px) / 1.15 var(--onb-display); letter-spacing: -.025em; }
+@media (max-height: 700px) { .onb2 .onb2-field input[type="text"] { font-size: 29px; padding-bottom: 10px; } }
+.onb2-field input::placeholder { color: rgba(246, 245, 242, .26); opacity: 1; }
+.onb2-field::after { /* hairline that draws from the centre when you are typing */
+  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--onb-line);
+}
+.onb2-field::before {
+  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; z-index: 1; background: var(--onb-ink);
+  transform: scaleX(0); transition: transform .55s var(--onb-ease);
+}
+.onb2-field:focus-within::before { transform: scaleX(1); }
+.onb2-note {
+  margin: 18px 0 0; min-height: 22px; text-align: center; font-size: 15px; letter-spacing: .01em; color: var(--onb-dim);
+  opacity: 0; transform: translateY(4px); transition: opacity .35s ease, transform .35s var(--onb-ease);
+}
+.onb2-note.on { opacity: 1; transform: none; }
+
+.onb2-foot { padding: 26px 0 0; }
+.onb2-btn {
+  display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; max-width: 380px; height: 58px; margin: 0 auto;
+  border: 0; border-radius: 29px; cursor: pointer; font: 600 17px / 1 var(--font-body); letter-spacing: .005em;
+  background: var(--onb-ink); color: #0a0a0a;
+  transition: transform .18s var(--onb-ease), background-color .3s ease, color .3s ease, opacity .3s ease;
+}
+.onb2-btn svg { width: 20px; height: 20px; transition: transform .3s var(--onb-ease); }
+.onb2-btn:active:not(:disabled) { transform: scale(.975); }
+.onb2-btn:disabled { background: rgba(246, 245, 242, .09); color: rgba(246, 245, 242, .32); cursor: default; }
+.onb2-btn:disabled svg { transform: translateX(-3px); }
+.onb2-btn:focus-visible, .onb2-back:focus-visible, .onb2-skip:focus-visible { outline: 2px solid var(--onb-ink); outline-offset: 3px; }
+
+/* with the keyboard up the button rides on it; the record stays behind the glass of the keys */
+.onb2 { padding-bottom: var(--kb, 0px); transition: padding-bottom .25s var(--onb-ease); }
+
+/* short phones (SE) with the keyboard up: tighten, never clip */
+@media (max-height: 700px) {
+  .onb2-h { font-size: 28px; }
+  .onb2-rail { padding-top: 14px; }
+  .onb2-field { margin-top: 18px; }
+  .onb2-field input { font-size: 29px; padding-bottom: 10px; }
+  .onb2-note { margin-top: 10px; min-height: 18px; font-size: 14px; }
+  .onb2-foot { padding-top: 14px; }
+  .onb2-btn { height: 52px; border-radius: 26px; }
+  .onb2-name .onb2-h { margin-top: 20px; }
+}
+
+/* ================= shared for steps 2-8 ================= */
+.onb2-fx { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .9s ease; pointer-events: none; }
+.onb2.fx-on .onb2-fx { opacity: 1; }
+.onb2-rec { transition: opacity .9s ease; }
+.onb2.fx-on .onb2-rec { opacity: 0; }
+/* the photograph is the name screen's world; behind dense content it steps back so nothing competes with the text */
+.onb2[data-step="age"] .onb2-rec { opacity: .38; }
+.onb2[data-step="artists"] .onb2-rec, .onb2[data-step="album"] .onb2-rec { opacity: .16; }
+.onb2-step > :nth-child(4) { animation-delay: .44s; }
+.onb2-step:not(.onb2-name) .onb2-foot { margin-top: auto; padding: 14px 0 calc(var(--onb-bot) + 6px); }
+body.kb-up .onb2-step:not(.onb2-name) .onb2-foot { padding-bottom: 12px; }
+.onb2-fine { margin: 0 0 12px; min-height: 18px; text-align: center; font-size: 13px; color: var(--onb-dim); transition: opacity .3s; }
+.onb2-ghost { display: block; width: 100%; height: 48px; margin-top: 4px; border: 0; background: none; color: var(--onb-dim); font: 500 16px var(--font-body); cursor: pointer; }
+.onb2-ghost:active { opacity: .5; }
+.onb2-alt { border: 0; background: none; color: var(--onb-dim); font: 400 14px var(--font-body); padding: 10px 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.onb2-empty { grid-column: 1 / -1; margin: 40px 0; text-align: center; color: var(--onb-dim); font-size: 15px; }
+
+/* ---- 2. age ---- */
+.onb2-age .onb2-h { margin-top: clamp(22px, 5.5vh, 60px); }
+.onb2-opts { display: flex; flex-direction: column; gap: clamp(8px, 1.4vh, 12px); margin-top: clamp(22px, 4.6vh, 44px); }
+.onb2-opt {
+  height: clamp(50px, 6.6vh, 58px); border-radius: 999px; border: 1px solid rgba(246, 245, 242, .15); background: rgba(255, 255, 255, .04);
+  color: var(--onb-ink); font: 500 18px var(--font-body); cursor: pointer;
+  transition: background-color .25s ease, color .25s ease, border-color .25s ease, transform .2s var(--onb-ease);
+}
+.onb2-opt:active { transform: scale(.985); }
+.onb2-opt.on { color: #0a0a0a; border-color: transparent; background: transparent; }
+.onb2-opts { position: relative; }
+.onb2-opts .lens { position: absolute; left: 0; right: 0; top: 0; border-radius: 999px; background: linear-gradient(180deg, #fdfdfb, #cfcfca); box-shadow: 0 0 30px rgba(255, 255, 255, .16); opacity: 0; transition: transform .42s cubic-bezier(.3, 1.25, .45, 1), opacity .2s ease; pointer-events: none; }
+.onb2-opts .lens.on { opacity: 1; }
+.onb2-opt { position: relative; z-index: 1; }
+.onb2-opt:focus-visible { outline: 2px solid var(--onb-ink); outline-offset: 3px; }
+
+/* ---- 3. artists ---- */
+.onb2-arts .onb2-h { margin-top: clamp(10px, 2.4vh, 28px); font-size: clamp(27px, 7.8vw, 34px); }
+.onb2-arts .onb2-sub { margin-top: 10px; font-size: 15px; }
+/* while the keyboard is up for the search, the heading folds away so the results get the room */
+.onb2-arts > div:first-child { overflow: hidden; max-height: 220px; transition: max-height .25s var(--onb-ease), opacity .2s ease; }
+body.kb-up .onb2-arts > div:first-child { max-height: 0; opacity: 0; }
+.onb2-search { display: flex; align-items: center; gap: 10px; height: 46px; margin-top: 16px; padding: 0 16px; border-radius: 23px; box-sizing: border-box; cursor: text; border: 1px solid rgba(246, 245, 242, .13); background: rgba(255, 255, 255, .06); color: var(--onb-dim); }
+.onb2-search svg { width: 19px; height: 19px; flex: none; }
+/* ONE field: the label is the capsule, the input is bare text inside it. UI2's html.u2 input[type="search"] (0,2,2)
+   used to give the input its own 50px capsule with padding, drawn inside and to the right of this one. (0,3,1) here. */
+.onb2 .onb2-search input[type="search"] {
+  flex: 1; min-width: 0; width: auto; height: 100%; margin: 0; padding: 0; border: 0; border-radius: 0; outline: 0;
+  background: none; box-shadow: none; color: var(--onb-ink); font: 400 16px/1.2 var(--font-body); -webkit-appearance: none; appearance: none;
+}
+.onb2-search input::placeholder { color: var(--onb-dim); opacity: 1; }
+.onb2-search input::-webkit-search-cancel-button { display: none; }
+.onb2-search:focus-within { border-color: rgba(246, 245, 242, .45); }
+.onb2-grid-wrap { position: relative; flex: 1; min-height: 0; margin: 12px calc(-1 * clamp(24px, 8vw, 40px)) 0; overflow: hidden;
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 26px), transparent); mask-image: linear-gradient(#000 calc(100% - 26px), transparent); }
+/* Artist names as type (1.01 final): no photographs, no initials. A centred field of names, each in its own
+   colour (--h, from the name), a slow sheen across it. Unpicked names are quiet; a picked one comes up to full
+   colour with a small tick, so a glance at the field says what is chosen. */
+.onb2-grid { height: 100%; overflow-y: auto; display: flex; flex-wrap: wrap; justify-content: center; align-content: flex-start; gap: 2px 4px;
+  padding: 10px clamp(18px, 6vw, 32px) 34px; scrollbar-width: none; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch; }
+.onb2-grid::-webkit-scrollbar { display: none; }
+.onb2-art {
+  --s: 22%; --c1: hsl(var(--h) var(--s) 72%); --c2: hsl(calc(var(--h) + 34) calc(var(--s) + 14%) 82%);
+  position: relative; display: inline-flex; align-items: center; gap: 0; min-height: 44px; padding: 4px 8px; border: 0; background: none; cursor: pointer;
+  font: 700 clamp(17px, 4.9vw, 20px)/1.1 var(--onb-display); letter-spacing: -.022em; color: rgba(246, 245, 242, .34);
+  -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+  animation: onb2Rise .6s var(--onb-ease) backwards; animation-delay: calc(.2s + var(--i) * 22ms);
+  transition: transform .45s var(--onb-ease);
+}
+.onb2-art b {
+  font: inherit; white-space: nowrap; color: transparent;
+  background: linear-gradient(100deg, var(--c1) 0%, var(--c2) 45%, var(--c1) 90%) 0 0 / 220% 100%;
+  -webkit-background-clip: text; background-clip: text;
+  opacity: .44;
+  transition: opacity .35s ease;
+  animation: onb2Sheen 9s linear infinite; animation-delay: calc(var(--i) * -.37s);
+}
+@keyframes onb2Sheen { to { background-position: -220% 0; } }
+.onb2-art s { display: inline-grid; place-items: center; width: 0; height: 18px; margin-right: 0; overflow: hidden; color: var(--c2); transform: scale(.4); opacity: 0;
+  transition: width .38s var(--onb-ease), margin .38s var(--onb-ease), transform .38s cubic-bezier(.3, 1.5, .5, 1), opacity .25s ease; }
+.onb2-art s svg { width: 16px; height: 16px; flex: none; }
+.onb2-art:active { transform: scale(.96); }
+.onb2-art.on { --s: 64%; }
+.onb2-art.on b { opacity: 1; }
+.onb2-art.on s { width: 18px; margin-right: 6px; transform: none; opacity: 1; }
+.onb2-art:focus-visible { outline: 2px solid var(--onb-ink); outline-offset: 2px; border-radius: 10px; }
+body.kb-up .onb2-art b { animation-play-state: paused; }
+
+/* ---- 4. album: a ring of three records ---- */
+.onb2-album .onb2-h { margin-top: clamp(8px, 2.2vh, 26px); font-size: clamp(28px, 8.2vw, 36px); }
+.onb2-album .onb2-sub { margin-top: 8px; font-size: 15px; }
+.onb2-album .onb2-step > .onb2-car, .onb2-album > .onb2-car { animation-name: onb2RiseFlat; }   /* no blur on a sleeve, ever */
+@keyframes onb2RiseFlat { from { opacity: 0; transform: translateY(16px); } }
+.onb2-car { --cw: min(62vw, 276px, 33vh); position: relative; flex: none; height: calc(var(--cw) * 1.16); margin: clamp(10px, 2.4vh, 24px) calc(-1 * clamp(24px, 8vw, 40px)) 0;
+  touch-action: none; -webkit-user-select: none; user-select: none; outline: none; cursor: grab; opacity: 0; transition: opacity .5s ease; }
+.onb2-car.ready { opacity: 1; }
+.onb2-car:active { cursor: grabbing; }
+.onb2-car:focus-visible { outline: 2px solid rgba(246, 245, 242, .5); outline-offset: -6px; border-radius: 24px; }
+.onb2-floor { position: absolute; left: 50%; bottom: 3%; width: calc(var(--cw) * 1.5); height: calc(var(--cw) * .2); margin-left: calc(var(--cw) * -.75);
+  background: radial-gradient(closest-side, rgba(0, 0, 0, .75), transparent); filter: blur(2px); pointer-events: none; }
+.onb2-card { position: absolute; left: 50%; top: 46%; width: var(--cw); height: var(--cw); margin: calc(var(--cw) * -.5) 0 0 calc(var(--cw) * -.5); will-change: transform; backface-visibility: hidden; }
+.onb2-card .face { position: absolute; inset: 0; border-radius: 16px; overflow: hidden; background: #101010; box-shadow: 0 24px 50px rgba(0, 0, 0, .7), 0 0 0 1px rgba(255, 255, 255, .1); }
+.onb2-card .face::after { content: ''; position: absolute; inset: 0; pointer-events: none; /* a printed sleeve's gloss: one soft diagonal sheen, drawn over the picture, not through it */
+  background: linear-gradient(105deg, rgba(255, 255, 255, 0) 38%, rgba(255, 255, 255, .2) 49%, rgba(255, 255, 255, 0) 60%); background-size: 280% 100%; background-position: calc(50% + var(--gx, 0) * 1.5%) 0; }
+.onb2-card img { display: block; width: 100%; height: 100%; object-fit: cover; -webkit-user-drag: none; user-select: none; pointer-events: none; animation: onb2Fade .5s ease backwards; }
+.onb2-card .shade { position: absolute; inset: 0; border-radius: 16px; background: #000; opacity: 0; pointer-events: none; }
+.onb2-card .halo { position: absolute; inset: -3px; border-radius: 19px; pointer-events: none; opacity: 0; transition: opacity .35s ease; box-shadow: 0 0 0 1.5px var(--sc, #fff), 0 0 30px var(--sc, #fff); }
+.onb2-card.rated .halo { opacity: .7; }
+.onb2-card .chip { position: absolute; right: 10px; top: 10px; min-width: 38px; height: 28px; padding: 0 9px; border-radius: 14px; display: grid; place-items: center; box-sizing: border-box;
+  font: 600 15px var(--font-body); font-variant-numeric: tabular-nums; color: #0a0a0a; background: var(--sc, #fff); transform: scale(0); transition: transform .34s cubic-bezier(.3, 1.6, .5, 1); box-shadow: 0 2px 10px rgba(0, 0, 0, .5); pointer-events: none; }
+.onb2-card.rated .chip { transform: scale(1); }
+.onb2-meta { margin-top: 12px; text-align: center; transition: opacity .12s ease; min-height: 52px; }
+.onb2-meta.swap { opacity: 0; }
+.onb2-meta h3 { margin: 0; font: 600 20px/1.2 var(--font-body); letter-spacing: -.005em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.onb2-meta p { margin: 6px 0 0; font: 500 12px var(--font-body); letter-spacing: .18em; text-transform: uppercase; color: var(--onb-dim); }
+.onb2-swipe { margin: 10px 0 0; min-height: 1.3em; text-align: center; font-size: 14px; line-height: 1.3; color: var(--onb-dim); transition: color .3s ease; }
+.onb2-swipe.done { color: var(--onb-ink); }
+@media (max-height: 700px) { .onb2-swipe { margin-top: 6px; font-size: 13px; } }
+.onb2-dots { display: flex; justify-content: center; gap: 7px; margin-top: 10px; }
+.onb2-dots i { width: 7px; height: 7px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px rgba(246, 245, 242, .3); transition: background-color .25s, box-shadow .25s, transform .25s; }
+.onb2-dots i.now { box-shadow: inset 0 0 0 1.5px var(--onb-ink); transform: scale(1.25); }
+.onb2-dots i.done { background: var(--onb-ink); box-shadow: none; }
+.onb2-rate { display: grid; gap: 6px; justify-items: stretch; margin-top: clamp(8px, 1.8vh, 18px); }
+.onb2-score { display: grid; place-items: center; height: clamp(50px, 13vw, 60px); text-align: center; font: 700 clamp(40px, 11vw, 50px)/1.05 var(--onb-display); letter-spacing: -.04em; font-variant-numeric: tabular-nums; transition: color .25s ease; font-variant-numeric: tabular-nums; }
+.onb2-score.unset { color: rgba(246, 245, 242, .4); font: 500 16px var(--font-body); letter-spacing: .04em; }
+.onb2-trk { position: relative; height: 46px; touch-action: none; cursor: pointer; outline: none; -webkit-user-select: none; user-select: none; }
+.onb2-trk::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 8px; margin-top: -4px; border-radius: 4px;
+  background: linear-gradient(90deg, #ff453a, #ffd60a 50%, #30d158); transition: opacity .35s ease; }
+.onb2-trk.unset::before { opacity: .32; }
+.onb2-trk .knob { position: absolute; top: 50%; left: calc(var(--v, 50) * 1%); width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; background: #fff;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, .55); transition: background-color .3s ease, box-shadow .3s ease, transform .2s var(--onb-ease); }
+.onb2-trk.unset .knob { background: #0a0a0a; box-shadow: inset 0 0 0 2px rgba(246, 245, 242, .75); }
+.onb2-trk:active .knob { transform: scale(1.12); }
+.onb2-trk:focus-visible .knob { outline: 2px solid var(--onb-ink); outline-offset: 3px; }
+@media (max-height: 700px) { .onb2-album .onb2-sub { display: none; } .onb2-meta { min-height: 44px; } .onb2-meta h3 { font-size: 18px; } }
+
+/* ---- 5. ignite: the flame is the whole scene (no disc, no ash, no set) ---- */
+.onb2-ign { touch-action: none; -webkit-user-select: none; user-select: none; outline: none; }
+.onb2-igtop { transition: transform .9s var(--onb-ease); }
+.onb2-ign .onb2-h { margin-top: clamp(12px, 3.4vh, 40px); font-size: clamp(30px, 8.8vw, 38px); transition: opacity .28s ease; }
+.onb2-ign .onb2-sub { transition: opacity .4s; }
+.onb2-hint { margin-top: auto; padding-bottom: calc(var(--onb-bot) + 30px); display: grid; justify-items: center; gap: 8px; color: var(--onb-dim); transition: opacity .5s ease; }
+.onb2-hint.gone { opacity: 0 !important; pointer-events: none; }
+.onb2-hint .chev { display: grid; gap: 0; animation: onb2Hint 2.4s ease-in-out infinite; }
+.onb2-hint .chev svg { width: 28px; height: 15px; margin-top: -5px; }
+.onb2-hint .t { font-size: 16px; }
+@keyframes onb2Hint { 0%, 100% { transform: translateY(5px); opacity: .45; } 50% { transform: translateY(-4px); opacity: 1; } }
+/* after the ignition: the first day, and a way on */
+.onb2-day { position: absolute; left: 0; right: 0; top: calc(62% + 22px); text-align: center; opacity: 0; transform: translateY(10px); transition: opacity .9s ease, transform .9s var(--onb-ease); pointer-events: none; }
+.onb2-day b { display: block; font: 700 clamp(58px, 16vw, 74px)/.95 var(--onb-display); letter-spacing: -.05em; font-variant-numeric: tabular-nums; }
+.onb2-day small { display: block; margin-top: 6px; font: 500 13px var(--font-body); letter-spacing: .26em; text-transform: uppercase; color: var(--onb-dim); }
+.onb2-ign.lit .onb2-day { opacity: 1; transform: none; }
+.onb2-ign .onb2-after { position: absolute; left: 0; right: 0; bottom: 0; opacity: 0; transform: translateY(14px); pointer-events: none; transition: opacity .7s ease, transform .7s var(--onb-ease); padding-bottom: calc(var(--onb-bot) + 6px); }
+.onb2-ign .onb2-after.on { opacity: 1; transform: none; pointer-events: auto; }
+.onb2-step.onb2-ign > .onb2-after { animation: none; }
+.onb2-step.onb2-ign > .onb2-day { animation: none; }
+
+/* ---- 6. streak ---- */
+.onb2-streak .onb2-h { margin-top: clamp(12px, 3.4vh, 40px); font-size: clamp(29px, 8.4vw, 36px); }
+.onb2-goalbox { margin-top: clamp(6px, 2vh, 22px); text-align: center; }
+.onb2-days { display: flex; align-items: baseline; justify-content: center; gap: 10px; }
+.onb2-days span { font: 700 clamp(60px, 17vw, 76px)/.95 var(--onb-display); letter-spacing: -.05em; font-variant-numeric: tabular-nums; display: inline-block; }
+.onb2-days span.pop { animation: onb2Pop .45s var(--onb-ease); }
+@keyframes onb2Pop { from { transform: scale(.9); opacity: .4; } }
+.onb2-days small { font: 500 15px var(--font-body); letter-spacing: .18em; text-transform: uppercase; color: var(--onb-dim); }
+.onb2-reward { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 10px 0 0; font-size: 15px; color: var(--onb-dim); }
+.onb2-streak.onb2-step .onb2-foot { margin-top: 0; padding-top: 4px; }
+.onb2-reward svg { width: 18px; height: 18px; color: var(--onb-ink); flex: none; }
+.onb2-reward b { color: var(--onb-ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.onb2-dial { --p: 0; position: relative; height: 70px; margin: auto 4px 0; touch-action: none; outline: none; cursor: pointer; }
+.onb2-dial .rail, .onb2-dial .fill { position: absolute; left: 18px; right: 18px; top: 18px; height: 3px; border-radius: 2px; background: rgba(246, 245, 242, .2); }
+.onb2-dial .fill { right: auto; width: calc((100% - 36px) * var(--p)); background: var(--onb-ink); transition: width .36s var(--onb-ease); }
+.onb2-dial.drag .fill, .onb2-dial.drag .knob { transition: none; }
+.onb2-dial .stop { position: absolute; top: 0; left: calc(18px + (100% - 36px) * var(--p)); width: 56px; height: 66px; margin-left: -28px; padding: 0; border: 0; background: none; color: var(--onb-dim); cursor: pointer; font: inherit; }
+.onb2-dial .stop i { position: absolute; left: 50%; top: 14px; width: 11px; height: 11px; margin-left: -5.5px; border-radius: 50%; background: #1b1b1b; box-shadow: inset 0 0 0 1.5px rgba(246, 245, 242, .35); transition: background-color .25s, box-shadow .25s; }
+.onb2-dial .stop.on i { background: var(--onb-ink); box-shadow: none; }
+.onb2-dial .stop span { position: absolute; left: 0; right: 0; top: 36px; font: 500 15px var(--font-body); transition: color .25s; }
+.onb2-dial .stop.now span { color: var(--onb-ink); }
+.onb2-dial .knob { position: absolute; top: 8px; left: calc(18px + (100% - 36px) * var(--p)); width: 24px; height: 24px; margin-left: -12px; border-radius: 50%; background: #fff;
+  box-shadow: 0 3px 14px rgba(0, 0, 0, .6), 0 0 0 6px rgba(246, 245, 242, .1); transition: left .36s var(--onb-ease); pointer-events: none; }   /* same curve and time as .fill: they move as one */
+.onb2-dial:focus-visible .knob { outline: 2px solid var(--onb-ink); outline-offset: 5px; }
+
+/* ---- 8. the finale ---- */
+.onb2-fin { justify-content: space-between; }
+.onb2-fin .onb2-fin-top { margin-top: clamp(10px, 4.5vh, 48px); }
+.onb2-fin .onb2-h { font-size: clamp(27px, 7.8vw, 33px); min-height: 2.1em; display: grid; place-items: center; transition: opacity .17s ease, transform .17s ease, filter .17s ease; }
+.onb2-fin .onb2-h.swap { opacity: 0; transform: translateY(6px); }
+.onb2-fin .onb2-sub { margin-top: 12px; min-height: 1.4em; }
+.onb2-fin-bot { padding-bottom: calc(var(--onb-bot) + 14px); }
+.onb2-pct { display: flex; align-items: baseline; justify-content: center; gap: 4px; line-height: 1; }
+.onb2-pct b { font: 700 clamp(66px, 19vw, 84px)/.9 var(--onb-display); letter-spacing: -.05em; font-variant-numeric: tabular-nums; min-width: 1.7ch; text-align: right; transition: text-shadow .6s ease, color .4s ease; }
+.onb2-pct b.full { text-shadow: 0 0 40px rgba(255, 190, 110, .5); }
+.onb2-pct span { font: 600 clamp(24px, 6.4vw, 30px) var(--onb-display); color: var(--onb-dim); }
+.onb2-bar { position: relative; height: 4px; margin: 20px 4px 0; border-radius: 2px; background: rgba(246, 245, 242, .13); }
+.onb2-bar i { position: absolute; inset: 0; border-radius: inherit; transform-origin: left; transform: scaleX(0);
+  background: linear-gradient(90deg, rgba(246, 245, 242, .55), #fff 70%, #ffe7c2); box-shadow: 0 0 14px rgba(255, 190, 110, .45); }
+.onb2-bar s { position: absolute; top: 50%; left: 0; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, #fff, rgba(255, 214, 160, .7) 40%, rgba(255, 150, 60, 0) 72%); filter: blur(.5px); }
+.onb2-jobs { list-style: none; margin: 22px 0 0; padding: 0; display: grid; gap: 9px; }
+.onb2-jobs li { display: flex; align-items: center; gap: 11px; font-size: 14px; line-height: 1.3; color: rgba(246, 245, 242, .42); transition: color .4s ease; }
+.onb2-jobs .tick { flex: none; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; box-shadow: inset 0 0 0 1.5px rgba(246, 245, 242, .28); transition: background-color .35s ease, box-shadow .35s ease, transform .4s cubic-bezier(.3, 1.6, .5, 1); }
+.onb2-jobs .tick svg { width: 11px; height: 11px; color: #0a0a0a; opacity: 0; transition: opacity .2s ease .08s; }
+.onb2-jobs li.ok { color: var(--onb-ink); }
+.onb2-jobs li.ok .tick { background: var(--onb-ink); box-shadow: none; transform: scale(1.06); }
+.onb2-jobs li.ok .tick svg { opacity: 1; }
+.onb2-jobs li.bad { color: var(--onb-dim); }
+.onb2-jobs li.bad .tick { box-shadow: inset 0 0 0 1.5px rgba(246, 245, 242, .5); }
+.onb2-jobs li:not(.ok):not(.bad) .tick { animation: onb2Wait 1.6s ease-in-out infinite; }
+@keyframes onb2Wait { 50% { box-shadow: inset 0 0 0 1.5px rgba(246, 245, 242, .7); } }
+.onb2-fin.calm .onb2-jobs { margin-top: 0; }
+.onb2-fin.full .onb2-jobs, .onb2-fin.soft .onb2-jobs { opacity: .75; }
+.onb2.leaving { transition: opacity 1.1s ease; }
+
+@media (prefers-reduced-motion: reduce) {
+  .onb2.open, .onb2-step > * { animation: none; }
+  .onb2-hint .chev, .onb2-art, .onb2-art b, .onb2-card img, .onb2-days span.pop { animation: none; }
+  .onb2-rail i::after, .onb2-field::before, .onb2-note, .onb2-btn svg, .onb2-stage, .onb2-bg, .onb2 { transition-duration: 0s; }
+}
+
+/* Final loading screen (1.01 final): nothing under the bar. The job list still drives readiness and is still read
+   by VoiceOver, but it is not drawn; the number and the bar sit higher so the lower screen is not left empty.
+   Reduced motion has no bar, so there the list stays as the only progress. */
+.onb2-fin:not(.calm) .onb2-jobs { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.onb2-fin:not(.calm) .onb2-fin-bot { padding-bottom: calc(var(--onb-bot) + clamp(44px, 9vh, 96px)); }
+.onb2-fin:not(.calm) .onb2-bar { margin-top: 24px; }

@@ -1,4 +1,4 @@
-import { test, expect, start } from './fixtures.mjs';
+import { test, expect, start, UI2 } from './fixtures.mjs';
 // Liked songs, the liked-songs reminder, Daily Drop clues and one-guess
 // Earworm (2026-10-24).
 
@@ -210,7 +210,7 @@ test('Crate Minimal view: covers and one small number, remembered, still opens t
   const grid = page.locator('#albums-grid');
   await expect(grid).toHaveAttribute('data-view', 'standard');
   await expect(page.locator('#albums-grid .card-body').first()).toBeVisible();
-  await page.locator('#albums-view [data-view="minimal"]').click();
+  await page.locator(UI2 ? '#view-albums .u2-gridbtn' : '#albums-view [data-view="minimal"]').click();
   await expect(grid).toHaveAttribute('data-view', 'minimal');
   await expect(page.locator('#albums-view [data-view="minimal"]')).toHaveAttribute('aria-pressed', 'true');
   const card = page.locator('#albums-grid .card').first();
@@ -225,14 +225,13 @@ test('Crate Minimal view: covers and one small number, remembered, still opens t
   // Remembered across a reload.
   await page.reload();
   await page.waitForFunction(() => typeof window.goToView === 'function');
-  const go = page.locator('#splash-cta'); if (await go.isVisible()) await go.click();
   await page.evaluate(() => goToView('albums'));
   await expect(page.locator('#albums-grid')).toHaveAttribute('data-view', 'minimal');
   await page.locator('#albums-grid .card').first().click();
   await expect(page.locator('#view-album-detail')).toBeVisible();
   // And back.
   await page.evaluate(() => goToView('albums'));
-  await page.locator('#albums-view [data-view="standard"]').click();
+  await page.locator(UI2 ? '#view-albums .u2-gridbtn' : '#albums-view [data-view="standard"]').click();
   await expect(page.locator('#albums-grid')).toHaveAttribute('data-view', 'standard');
   await expect(page.locator('#albums-grid .card-body').first()).toBeVisible();
 });

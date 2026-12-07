@@ -4,6 +4,9 @@ export const album = id => ({ id: String(id), name: `Record ${id}`, album_type: 
 export const test = base.extend({
   page: async ({ page, browserName, baseURL }, use) => {
     await page.context().routeWebSocket('**/*', socket => socket.close());
+    // UI2=1 runs the whole suite with the redesign on (it is default-on only for the Lab host, never 127.0.0.1).
+    // A test that sets vinall_ui2 itself still wins; start() asserts html.u2 so a UI2 run can never silently test the old UI.
+    if (process.env.UI2 === '1') await page.addInitScript(() => { try { if (localStorage.getItem('vinall_ui2') === null) localStorage.setItem('vinall_ui2', '1'); } catch {} });
     if (browserName === 'webkit') {
       // Windows WebKit cannot decode the PCM fixture or run its Web Audio
       // transport. Exercise the real provider interface with a test clock;
@@ -54,6 +57,18 @@ export const test = base.extend({
     await use(page);
   }
 });
+export const UI2 = process.env.UI2 === '1';
+// The real way into a place: the nav tab in the classic UI; in UI2 (nav is Home / + / You) the Home tile
+// for For You, Moments, Arcade and the Crate.
+export async function openPlace(page, mode, how = 'click') {
+  if (UI2) { await page.evaluate(() => goToView('home')); await page.locator('#view-home [data-u2="' + mode + '"]')[how](); }
+  else await page.locator('#modes [data-mode="' + mode + '"]')[how]();
+}
+export const openForYou = (page, how) => openPlace(page, 'foryou', how);
+// Running animations finish (capped at 1.5 s) before a layout is measured: a sliding view is not an overflow.
+export const settled = page => page.evaluate(() => Promise.race([
+  Promise.all(document.getAnimations().filter(a => a.playState === 'running' && isFinite(a.effect?.getComputedTiming().endTime)).map(a => a.finished.catch(() => {}))),
+  new Promise(r => setTimeout(r, 1500))]));
 export async function start(page, { seeded = false } = {}) {
   await page.addInitScript(({ seeded }) => {
     window.__vinallTest = true;
@@ -65,7 +80,5 @@ export async function start(page, { seeded = false } = {}) {
   }, { seeded });
   await page.goto('/');
   await page.waitForFunction(() => typeof window.goToView === 'function');
-  const go = page.locator('#splash-cta');
-  if (await go.isVisible()) await go.click();
-  await expect(page.locator('#splash-gate')).toHaveCount(0);
+  if (process.env.UI2 === '1' && await page.evaluate(() => localStorage.getItem('vinall_ui2') === '1')) await expect(page.locator('html')).toHaveClass(/(^|\s)u2(\s|$)/);
 }

@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>VINALL 1.01: sound audition</title>
+<style>
+  :root { color-scheme: dark; font-family: -apple-system, system-ui, sans-serif; }
+  body { margin: 0; background: #000; color: #f2f2f7; padding: max(20px, env(safe-area-inset-top)) 18px 40px; }
+  h1 { font-size: 28px; margin: 8px 0 4px; }
+  p { color: #8e8e93; font-size: 14px; line-height: 1.45; margin: 6px 0 14px; }
+  .row { display: flex; align-items: center; gap: 10px; padding: 12px 0; border-bottom: 1px solid #1c1c1e; }
+  .row b { flex: 1; font-weight: 600; }
+  .row small { display: block; color: #8e8e93; font-weight: 400; font-size: 12px; margin-top: 2px; }
+  button { appearance: none; border: 0; border-radius: 999px; background: #2c2c2e; color: #fff; font: 600 14px/1 inherit; padding: 11px 14px; }
+  button:active { transform: scale(.96); }
+  #log { font: 12px ui-monospace, monospace; color: #8e8e93; white-space: pre-wrap; margin-top: 14px; }
+  label { display: block; margin: 16px 0 6px; font-size: 14px; }
+</style>
+</head>
+<body>
+<h1>Sound audition</h1>
+<p>The five VINALL sounds at their calibrated levels, through the app's own engine (<code>assets/sound.js</code>). Listen on the iPhone speaker and on AirPods, at your normal music volume. The ringer switch silences them (ambient session); "×20" plays the sound at a fast interaction pace to judge comfort over hundreds of uses.</p>
+<div id="rows"></div>
+<label>Over music: pick any song file, start it, then tap Like or Rate (only those two play over VINALL's own music; the other three stay silent while music plays)</label>
+<input type="file" id="song" accept="audio/*">
+<audio id="music" controls style="width:100%;margin-top:8px"></audio>
+<div id="log"></div>
+<script>window.__vinallTest = true;</script>
+<script src="/assets/sound.js?v=10"></script>
+<script>
+  var INFO = {
+    like: 'For You: liking a song. Extremely subtle.',
+    rate: 'For You: confirming a song rating.',
+    discs: 'Collecting Discs (milestones, daily ladder, streak goal).',
+    mission: 'Claiming a Daily Mission reward.',
+    fire: 'Onboarding: the flame igniting (4.4 s, settles out).'
+  };
+  var PACE = { like: 350, rate: 600, discs: 1000, mission: 700, fire: 0 };
+  var rows = document.getElementById('rows'), logEl = document.getElementById('log');
+  function why() { var l = Sfx._log[Sfx._log.length - 1]; return l ? (l.ok ? 'played' + (l.over ? ' (over music)' : '') : 'not played: ' + l.why) : ''; }
+  function say(s) { logEl.textContent = s + '\n' + logEl.textContent.slice(0, 2000); }
+  Sfx.names().forEach(function (n) {
+    var s = Sfx._spec[n], r = document.createElement('div');
+    r.className = 'row';
+    r.innerHTML = '<b>' + n + '<small>' + INFO[n] + ' Gain ' + s.gainDb + ' dB' + (s.over ? ', ' + s.over.gainDb + ' dB more over music' : '') + '</small></b>' +
+      '<button data-n="' + n + '">Play</button>' + (PACE[n] ? '<button data-r="' + n + '">×20</button>' : '');
+    rows.appendChild(r);
+  });
+  Sfx.preload('fire');
+  rows.addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    Sfx.unlock();
+    var n = b.dataset.n || b.dataset.r;
+    setTimeout(function () {
+      if (b.dataset.n) { Sfx.play(n); say(n + ': ' + why()); return; }
+      var i = 0, iv = setInterval(function () { Sfx.play(n); if (++i >= 20) { clearInterval(iv); say(n + ' ×20 done'); } }, PACE[n]);
+    }, 30);
+  });
+  document.getElementById('song').addEventListener('change', function (e) {
+    var f = e.target.files && e.target.files[0]; if (!f) return;
+    var a = document.getElementById('music'); a.src = URL.createObjectURL(f); a.play().catch(function () {});
+  });
+</script>
+</body>
+</html>

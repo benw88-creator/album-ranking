@@ -17,19 +17,13 @@
   'use strict';
 
   var GAMES = [
-    { g: 'rocketrun',   name: 'RocketRun',        short: 'RocketRun', hue: '#ff8a5c', modes: [['daily', 'Daily', 1]] },
-    { g: 'cover',       name: 'Guess the Cover',  short: 'Cover',     hue: 'var(--gold)', artist: true, modes: [['artist', '']] },
-    { g: 'coverx',      name: 'Cover EXTREME',    short: 'EXTREME',   hue: 'var(--hue-3)', artist: true, modes: [['artist', '']] },
     { g: 'tracklist',   name: 'Guess from Tracklist', short: 'Tracklist', hue: 'var(--hue-1)', artist: true, modes: [['artist', '']] },
     { g: 'year',        name: 'Guess the Year',   short: 'Year',      hue: 'var(--hue-4)', artist: true, modes: [['artist', '']] },
     { g: 'blitz',       name: 'Cover Fire',       short: 'Cover Fire', hue: 'var(--hue-6)', modes: [['daily', 'Today’s Ten', 1], ['solo', 'Solo']] },
-    { g: 'recall',      name: 'Recall',           short: 'Recall',    hue: 'var(--hue-recall, var(--hue-3))', modes: [['daily', 'Daily', 1], ['endless', 'Endless'], ['tutorial', 'Tutorial']] },
     { g: 'drop',        name: 'Daily Drop',       short: 'Daily Drop', hue: 'var(--hue-5)', modes: [['album', 'Album', 1], ['song', 'Song', 1]] },
     { g: 'earworm',     name: 'Earworm',          short: 'Earworm',   hue: 'var(--hue-2)', modes: [['daily', 'Daily', 1]] },
     { g: 'higherlower', name: 'Higher or Lower',  short: 'Higher/Lower', hue: 'var(--hue-7)', modes: [['streams', 'Value']] }
   ];
-  // Games held back in the Apple build have no board there (assets/apple.js).
-  if (window.Rights && Rights.ON) GAMES = GAMES.filter(function (x) { return !Rights.gameOff(x.g); });
   function gameOf(g) { for (var i = 0; i < GAMES.length; i++) if (GAMES[i].g === g) return GAMES[i]; return null; }
   function isDaily(g, m) { var x = gameOf(g); if (!x) return false; for (var i = 0; i < x.modes.length; i++) if (x.modes[i][0] === m) return !!x.modes[i][2]; return false; }
 
@@ -81,7 +75,7 @@
     return run;
   }
   function live(game) { var r = runs[game]; return r && !r.done ? r : null; }
-  /* A run that has to outlive the page (Recall's paused Endless run) is
+  /* A run that has to outlive the page (a paused run) is
      written down by its owner and handed back here, rather than started again:
      a new game_start voids the open run and restarts the server's clock, so a
      run resumed after a reload was refused as "too fast" for the songs it had
@@ -233,11 +227,9 @@
   var cache = {}, loadTok = 0, lastKey = '', lastPos = null;
 
   function boardKey() { return [st.game, st.mode, st.artist, periodDay(), st.friends ? 'f' : 'a'].join('|'); }
-  // RocketRun files on the UTC day (the server's), every other daily on the local one;
-  // reading RocketRun's Today with day() lagged an hour after midnight in BST.
   function periodDay() {
     if (!(isDaily(st.game, st.mode) && st.period === 'today')) return -1;
-    return st.game === 'rocketrun' ? Math.floor((Date.now() - Date.UTC(2020, 0, 1)) / 86400000) : day();
+    return day();
   }
 
   function open(o) {
@@ -282,8 +274,7 @@
         '<button type="button" data-who="0" class="' + (st.friends ? '' : 'on') + '" aria-pressed="' + !st.friends + '">Everyone</button>' +
         '<button type="button" data-who="1" class="' + (st.friends ? 'on' : '') + '" aria-pressed="' + st.friends + '">Friends</button></div>';
     elSub.textContent = gm.name + (gm.artist ? (st.artist === '*' ? ' · all artists, scored for pool size' : '') : '') +
-      (daily ? (st.period === 'today' ? ' · today' : ' · best single day') : '') +
-      (isTutorial() ? ' · everyone’s first song, Memories' : '');
+      (daily ? (st.period === 'today' ? ' · today' : ' · best single day') : '');
   }
 
   async function load() {
@@ -295,11 +286,7 @@
     if (!c) { elList.innerHTML = '<div class="gb-empty">Leaderboards need a connection.</div>'; elMe.innerHTML = ''; return; }
     if (st.friends && !signedIn()) { elList.innerHTML = '<div class="gb-empty">Sign in to see how you rank against people you follow.</div>'; elMe.innerHTML = ''; return; }
     try {
-      // The tutorial's round has its own table (recall_tutorial): everybody's
-      // first go at the same song, misses included. Same answer shape.
-      var r = isTutorial()
-        ? await c.rpc('recall_tutorial_board', { p_friends: st.friends, p_limit: 50 })
-        : await c.rpc('game_board', { p_game: st.game, p_mode: st.mode, p_artist: st.artist, p_day: periodDay(), p_friends: st.friends, p_limit: 50 });
+      var r = await c.rpc('game_board', { p_game: st.game, p_mode: st.mode, p_artist: st.artist, p_day: periodDay(), p_friends: st.friends, p_limit: 50 });
       if (tok !== loadTok) return;
       if (r.error) {
         report('game_board', r.error);
@@ -317,14 +304,13 @@
 
   function avatar(r, cls) {
     var nm = r.username || 'user';
+    if (window.Avatar) return '<span class="gb-av ' + (cls || '') + '">' + Avatar.html({ id: r.user_id, username: nm, avatar_url: r.avatar_url }) + '</span>';
     return '<span class="gb-av ' + (cls || '') + '">' + (r.avatar_url
       ? '<img src="' + E(r.avatar_url) + '" alt="" loading="lazy" decoding="async" onerror="this.remove()">'
       : '') + '<span>' + E(nm.charAt(0).toUpperCase()) + '</span></span>';
   }
-  function isTutorial() { return st.game === 'recall' && st.mode === 'tutorial'; }
   function subLine(r) {
     var gm = gameOf(st.game);
-    if (isTutorial()) return r.correct ? 'Heard ' + (r.heard || '') + 's' : 'Missed';
     if (gm.artist && st.artist === '*' && r.artist_label) return E(r.artist_label);
     if (!r.achieved_at) return '';
     var d = new Date(r.achieved_at);
@@ -345,7 +331,7 @@
     lastKey = key;
 
     if (!rows.length) {
-      elList.innerHTML = '<div class="gb-empty"><b>Nobody here yet.</b>' + (st.friends ? 'Nobody you follow has a run on this board.' : isTutorial() ? 'Every new account’s first Recall lands here.' : 'Play a run and the top spot is yours.') + '</div>';
+      elList.innerHTML = '<div class="gb-empty"><b>Nobody here yet.</b>' + (st.friends ? 'Nobody you follow has a run on this board.' : 'Play a run and the top spot is yours.') + '</div>';
     } else {
       var top = rows.slice(0, 3), rest = rows.slice(3);
       var order = top.length === 3 ? [top[1], top[0], top[2]] : top;

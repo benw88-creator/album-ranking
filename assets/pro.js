@@ -39,6 +39,9 @@
 
   var LAB = /(^|\.)vinall-lab[.-]|^localhost$|^127\.0\.0\.1$|\.localhost$/.test(location.hostname);
   var PRICE = { year: '£14.99', month: '£1.99', yearPerMonth: '£1.25', trialDays: 7 };
+  /* Pro is hidden until 1.02 (owner, 2026-12-05): no surface shows unless a tester opts in with ?pro=1
+     (remembered; ?pro=0 clears). Production already ships surface() off. */
+  var PREVIEW = (function () { try { var q = new URLSearchParams(location.search).get('pro'); if (q === '1') localStorage.setItem('vinall_pro', '1'); if (q === '0') localStorage.removeItem('vinall_pro'); return localStorage.getItem('vinall_pro') === '1'; } catch (e) { return false; } })();
   // Production: Pro is OFF everywhere, native included (it ships in a later release). Lab host and localhost only.
   function surface() { return !!LAB && !(window.Native && Native.on); } // capacitor://localhost also matches LAB, hence the Native check
   function $(id) { return document.getElementById(id); }
@@ -665,7 +668,7 @@
       A(q('.pa-state'), fade, { duration: T(600), delay: T(2450) });
       A(card, [{ opacity: 0, transform: 'perspective(900px) translateY(90px) rotateX(24deg) scale(.92)' }, { opacity: 1, transform: 'perspective(900px) translateY(0) rotateX(0) scale(1)' }], { duration: T(1200), delay: T(2650) });
       A(q('.pa-foot'), [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: T(700), delay: T(3500) });
-      at(T(1900), function () { el.classList.add('lit'); buzz('big'); if (window.Sfx) try { Sfx.play('celebrate'); } catch (e) {} });
+      at(T(1900), function () { el.classList.add('lit'); buzz('big'); });
       at(T(3500), function () { card.classList.add('shine'); });
       at(T(4500), function () { settle(false); });
     }
@@ -769,11 +772,11 @@
   function decorateProfile(host, prof) {
     if (!surface() || !prof || !prof.pro_until || new Date(prof.pro_until) <= new Date()) return;
     var L = cleanLook(prof.pro_look);
-    var head = host.querySelector('.prof-head'), nameEl = host.querySelector('.prof-name > span'), wrap = host.querySelector('.prof-head > .pa-wrap');
+    var head = host.querySelector('.prof-head, .yd-head'), nameEl = host.querySelector('.prof-name > span'), wrap = host.querySelector('.prof-head > .pa-wrap, .yd-head > .pa-wrap');   // .yd-head: the UI2 You dashboard
     if (head && L.bg) head.classList.add('prolook-bg-' + L.bg);
     if (wrap && L.vinyl) wrap.className = 'pa-wrap pro-vinyl pro-vinyl-' + L.vinyl;
     // A member with no vinyl ring and no Shop frame still wears the spectrum.
-    else if (wrap && !/fr-/.test(wrap.className)) wrap.classList.add('pro-ring');
+    else if (wrap && !/\bfr-/.test(wrap.className)) wrap.classList.add('pro-ring');
     if (nameEl && L.name) nameEl.className = 'pro-name-' + L.name;
     var nm = host.querySelector('.prof-name');
     if (nm && !nm.querySelector('.pro-badge')) nm.insertAdjacentHTML('beforeend', badge());

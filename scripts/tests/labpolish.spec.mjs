@@ -3,7 +3,7 @@
 // and sheet, scroll and place memory, Back, Profile sections and More menu.
 // Every request is answered locally by the fixtures; nothing reaches Supabase.
 // SHOTS=<dir> writes phone screenshots.
-import { test, expect, start } from './fixtures.mjs';
+import { test, expect, start, UI2, openForYou } from './fixtures.mjs';
 import path from 'node:path';
 
 const SHOTS = process.env.SHOTS;
@@ -34,6 +34,7 @@ async function settle(page) {
 }
 
 test('nav: five tabs, plus and controller icons, pill lands under the active tab', async ({ page }) => {
+  test.skip(UI2, 'classic UI layout and five-tab nav; UI2 has Home / + / You');
   await start(page, { seeded: true });
   await expect(page.locator('#modes button[data-mode="rate"] .nav-plus')).toHaveCount(1);
   await expect(page.locator('#modes')).toHaveClass(/nav-ready/);
@@ -55,7 +56,7 @@ test('nav: five tabs, plus and controller icons, pill lands under the active tab
 test('badges: Arcade counts unplayed dailies that are unlocked; none at zero', async ({ page }) => {
   await start(page, { seeded: true });   // 12 rated: Earworm (3) and Cover Fire (5) are open
   await page.evaluate(() => NavBadges.refresh());
-  await expect(page.locator('#modes [data-mode="games"] .nav-badge')).toHaveText('4');
+  await expect(page.locator('#modes [data-mode="games"] .nav-badge')).toHaveText('3');
   await expect(page.locator('#modes [data-mode="home"] .nav-badge')).toBeHidden();
   // Mark today's Earworm and Cover Fire done the way the games store them.
   await page.evaluate(() => {
@@ -63,10 +64,10 @@ test('badges: Arcade counts unplayed dailies that are unlocked; none at zero', a
     window.Blitz.dailyDone = () => ({ score: 1 });
     NavBadges.refresh();
   });
-  await expect(page.locator('#modes [data-mode="games"] .nav-badge')).toHaveText('2');
+  await expect(page.locator('#modes [data-mode="games"] .nav-badge')).toHaveText('1');
   // A fresh crate: Earworm and Cover Fire are open on day one since 1.1, so they still count.
   await page.evaluate(() => { localStorage.setItem('crate_albums_v1', '{}'); window.EarwormDaily.done = () => false; window.Blitz.dailyDone = () => null; NavBadges.refresh(); });
-  await expect(page.locator('#modes [data-mode="games"] .nav-badge')).toHaveText('4');
+  await expect(page.locator('#modes [data-mode="games"] .nav-badge')).toHaveText('3');
 });
 
 test('badges: Profile counts unclaimed milestones and drops on claim; Home counts claimable missions', async ({ page }) => {
@@ -85,26 +86,34 @@ test('badges: Profile counts unclaimed milestones and drops on claim; Home count
 });
 
 test('Arcade is the original: marquee, Featured / Party / Daily / Quick play', async ({ page }) => {
+  test.skip(UI2, 'classic UI layout and five-tab nav; UI2 has Home / + / You');
   await start(page, { seeded: true });
   await page.locator('#modes button[data-mode="games"]').click();
   await expect(page.locator('#view-games .arc-marquee .arc-title')).toBeVisible();
   const labels = await page.locator('#games-grid .arc-label').allTextContents();
-  expect(labels.map(s => s.trim())).toEqual(['Featured', 'Party', 'Daily', 'Quick play']);
+  expect(labels.map(s => s.trim())).toEqual(['Featured', 'Daily', 'Quick play']);
   await expect(page.locator('#games-grid .arc-row, #games-grid .arc-tile')).toHaveCount(0);
-  for (const id of ['recall-card', 'war-card', 'charades-card', 'drop-card', 'ew-card', 'blitz-card', 'cover-card', 'coverx-card', 'tracklist-card', 'year-card', 'hl-card'])
+  await expect(page.locator('#charades-card')).toHaveCount(0); // temporarily retired (CHARADES_RETIRED)
+  for (const id of ['war-card', 'drop-card', 'ew-card', 'blitz-card', 'tracklist-card', 'year-card', 'hl-card'])
     await expect(page.locator('#' + id)).toHaveCount(1);
   await shot(page, 'arcade');
 });
 
 test('scroll and place memory across tab switches', async ({ page }) => {
+  test.skip(UI2, 'classic UI layout and five-tab nav; UI2 has Home / + / You');
   await start(page, { seeded: true });
-  await page.locator('#modes button[data-mode="games"]').click();
-  await page.evaluate(() => window.scrollTo(0, 900));
+  // On a phone the tab bar is fixed; on this desktop layout it sits in the page
+  // header, and Playwright would scroll up to reach it (which really is the top).
+  // Tap it the way a fixed bar is tapped: without moving the page.
+  const tab = (m) => page.evaluate((m) => document.querySelector(`#modes button[data-mode="${m}"]`).click(), m);
+  await tab('games');
+  // The Arcade got shorter when four games were removed; give the view the height this test needs.
+  await page.evaluate(() => { document.getElementById('view-games').style.minHeight = '3000px'; window.scrollTo({ top: 900, behavior: 'instant' }); });
   await page.waitForTimeout(200);
-  await page.locator('#modes button[data-mode="profile"]').click();
+  await tab('profile');
   await page.locator('#view-profile .seg-main [data-seg-go="collection"]').click();
   await expect(page.locator('#view-collection')).toBeVisible();
-  await page.locator('#modes button[data-mode="games"]').click();
+  await tab('games');
   await page.waitForTimeout(400);
   expect(Math.abs(await page.evaluate(() => window.scrollY) - 900)).toBeLessThan(4);
   // Profile remembers its section.
@@ -117,6 +126,7 @@ test('scroll and place memory across tab switches', async ({ page }) => {
 });
 
 test('Back: album page returns where it was opened; pushed pages return to their parent', async ({ page }) => {
+  test.skip(UI2, 'classic UI layout and five-tab nav; UI2 has Home / + / You');
   await start(page, { seeded: true });
   await page.locator('#modes button[data-mode="games"]').click();
   await page.evaluate(() => openAlbum({ id: '100', name: 'Record 100', artist: 'Test Artist', artistId: '42', art: '/assets/icons/icon-512.png' }));
@@ -130,10 +140,12 @@ test('Back: album page returns where it was opened; pushed pages return to their
   await expect(page.locator('#view-passport')).toBeVisible();
   await page.locator('#view-passport .back-btn').click();
   await expect(page.locator('#view-about')).toBeVisible();
+  // nav 1.01: About You is a sibling tab of Account (it replaced that entry), and the
+  // tab bar keeps history as Home + the place you are in, so Back leaves for Home,
+  // never stepping through earlier tabs or tab-bar taps.
   await page.goBack();
-  await expect(page.locator('#view-profile')).toBeVisible();
-  await page.goBack();
-  await expect(page.locator('#view-games')).toBeVisible();
+  await expect(page.locator('#view-home')).toBeVisible();
+  expect(await page.evaluate(() => history.state.idx)).toBe(0);
   // A deep link (no history behind it) goes to the parent, not Home.
   await page.evaluate(() => { history.replaceState({ vinall: 1, view: 'achievements', idx: 0 }, ''); goToView('achievements', true); });
   await page.locator('#view-achievements .back-btn').click();
@@ -141,13 +153,14 @@ test('Back: album page returns where it was opened; pushed pages return to their
 });
 
 test('Profile: Account / Ratings / Records / About You / Shop, and the More menu', async ({ page }) => {
+  test.skip(UI2, 'classic UI layout and five-tab nav; UI2 has Home / + / You');
   await signIn(page);
   await start(page, { seeded: true });
   await settle(page);
   await page.locator('#modes button[data-mode="profile"]').click();
   // The Apple pass: signed in, the sections are a grouped list under the header
   // (the segmented bar stays on the sub-pages and for a signed-out profile).
-  await expect(page.locator('#view-profile .pf-row .pf-tx')).toHaveText(['Ratings', 'Records', 'About You', 'Shop', 'Replay', 'Music Passport']);
+  await expect(page.locator('#view-profile .pf-row .pf-tx')).toHaveText(['Ratings', 'Records', 'About You', 'Replay', 'Music Passport', 'Shop', 'Achievements', 'Log out']);
   await expect(page.locator('#view-profile > .seg-main')).toBeHidden();
   await page.locator('#pt-more').click();
   const m = page.locator('#pt-menu');
@@ -188,7 +201,7 @@ test('Discover: no control overlaps the sleeve, on a small and a large phone', a
   for (const vp of [{ width: 375, height: 667 }, { width: 430, height: 932 }]) {
     await page.setViewportSize(vp);
     await start(page, { seeded: true });
-    await page.locator('#modes button[data-mode="foryou"]').click();
+    await openForYou(page);
     await page.locator('#fy-feed .fy-art').first().waitFor();
     await page.waitForTimeout(600);
     const r = await page.evaluate(() => {
@@ -204,6 +217,7 @@ test('Discover: no control overlaps the sleeve, on a small and a large phone', a
 
 const POSTS = Array.from({ length: 9 }, (_, i) => ({ id: 'p' + i, user_id: 'u' + i, username: 'user' + i, avatar_url: '', album_id: String(100 + i), album_name: 'Record ' + (100 + i), album_artist: 'Test Artist', album_art: '/assets/icons/icon-512.png', score: 60 + i * 4, note: i % 3 ? '' : 'Front to back.', created_at: new Date().toISOString() }));
 test('Community: three across, a tap opens the full card, closing puts it back', async ({ page }) => {
+  test.skip(UI2, 'classic UI layout and five-tab nav; UI2 has Home / + / You');
   await page.route(/rest\/v1\/crate_feed/, r => r.fulfill({ json: POSTS, headers: { 'content-range': '0-8/9' } }));
   await start(page);
   await page.evaluate(() => goToView('crate'));
@@ -229,21 +243,16 @@ test('Community: three across, a tap opens the full card, closing puts it back',
   await expect(page.locator('#crate-feed .cf-card')).toHaveCount(9);
 });
 
-test('favourite artist: compact, most popular records first', async ({ page }) => {
+test('favourite artist: kept and shown on your profile (Favourites under UI2), never on Home', async ({ page }) => {
   await signIn(page, { fav_artist: { id: '42', name: 'Test Artist', image: '/assets/icons/icon-512.png' } });
-  const fans = [500, 90000, 1200, 40000, 7];
-  await page.route(/\/api\/catalogue/, (r) => {
-    const u = new URL(r.request().url());
-    if ((u.searchParams.get('path') || '') !== 'artist-albums') return r.fallback();
-    return r.fulfill({ json: { items: fans.map((f, i) => ({ id: String(200 + i), name: 'Album ' + i, album_type: 'album', kind: 'album', release_date: '20' + (10 + i) + '-01-01', fans: f, images: [{ url: '/assets/icons/icon-512.png' }], artists: [{ id: '42', name: 'Test Artist' }] })) } });
-  });
   await start(page, { seeded: true });
   await settle(page);
+  await page.evaluate(() => goToView('profile'));
+  await page.evaluate(() => goToView(window.U2 && U2.on ? 'favourites' : 'profile'));
+  await expect(page.locator('#fav-artist-line')).toContainText('Test Artist', { timeout: 8000 });
+  await expect(page.locator('#fav-artist-edit')).toBeVisible();
   await page.evaluate(() => goToView('home'));
-  await expect(page.locator('#artist-hero .ah-sleeve')).toHaveCount(4, { timeout: 8000 });
-  const titles = await page.locator('#artist-hero .ah-sleeve').evaluateAll(els => els.map(e => e.title));
-  expect(titles).toEqual(['Album 1', 'Album 3', 'Album 2', 'Album 0']);
-  const h = await page.evaluate(() => document.getElementById('artist-hero').getBoundingClientRect().height);
-  expect(h).toBeLessThan(140);
+  await page.waitForTimeout(1200);
+  expect(await page.evaluate(() => { const h = document.getElementById('artist-hero'); return h.getBoundingClientRect().height; })).toBe(0);
   await shot(page, 'home-artist');
 });

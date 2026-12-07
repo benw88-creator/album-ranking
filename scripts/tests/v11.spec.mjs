@@ -1,5 +1,5 @@
 // VINALL 1.1 sprint (2026-11-17): For You rated-song exclusion, the Rate
-// control, the favourite-artist gap, the iTunes credit, RocketRun copy.
+// control, the favourite-artist gap, the iTunes credit.
 // Every request is answered locally; nothing reaches Supabase.
 // SHOTS=<dir> writes phone screenshots.
 import { test, expect, start } from './fixtures.mjs';
@@ -32,30 +32,21 @@ async function settle(page) {
   if (await gate.isVisible().catch(() => false)) await gate.click();
 }
 
-test('home: favourite artist has no dead space under it', async ({ page }) => {
+// The favourite-artist hero was removed from Home (owner, 2026-12-06): it arrived late, grew above
+// the header and pushed Home off the screen for accounts that had one. Home must stay put.
+test('home: a favourite artist never appears on Home and never moves it', async ({ page }) => {
   await signIn(page, { fav_artist: { id: '42', name: 'Test Artist', image: '/assets/icons/icon-512.png' } });
-  await page.route(/\/api\/catalogue/, (r) => {
-    const u = new URL(r.request().url());
-    if ((u.searchParams.get('path') || '') !== 'artist-albums') return r.fallback();
-    return r.fulfill({ json: { items: [1, 2, 3, 4].map(i => ({ id: String(200 + i), name: 'Album ' + i, album_type: 'album', kind: 'album', release_date: '2010-01-01', fans: i, images: [{ url: '/assets/icons/icon-512.png' }], artists: [{ id: '42', name: 'Test Artist' }] })) } });
-  });
   await start(page, { seeded: true });
   await settle(page);
   await page.evaluate(() => goToView('home'));
-  await expect(page.locator('#artist-hero .ah-sleeve').first()).toBeVisible({ timeout: 8000 });
-  await page.waitForTimeout(900);
-  const m = await page.evaluate(() => {
-    const hero = document.getElementById('artist-hero');
-    const r = hero.getBoundingClientRect();
-    let inner = 0; hero.querySelectorAll('*').forEach(e => { const b = e.getBoundingClientRect(); if (b.height && getComputedStyle(e).visibility !== 'hidden' && getComputedStyle(e).position !== 'absolute') inner = Math.max(inner, b.bottom); });
-    // the first visible thing after the hero
-    let next = hero.nextElementSibling; while (next && !next.getBoundingClientRect().height) next = next.nextElementSibling;
-    const nb = next && next.getBoundingClientRect();
-    return { heroTop: r.top, heroBottom: r.bottom, innerBottom: inner, next: next && (next.id || next.tagName), nextTop: nb && nb.top,
-      css: { h: getComputedStyle(hero).height, mb: getComputedStyle(hero).marginBottom, pb: getComputedStyle(hero).paddingBottom } };
-  });
-  const head = await page.evaluate(() => { const h = document.querySelector('header'); return h.getBoundingClientRect().top + parseFloat(getComputedStyle(h).paddingTop); });
-  expect(head - m.heroBottom).toBeLessThan(24);
+  const before = await page.evaluate(() => { const h = document.querySelector('#u2-home, header'); return h ? Math.round(h.getBoundingClientRect().top) : 0; });
+  await page.waitForTimeout(2500);   // the hero used to land after a profile read
+  const m = await page.evaluate(() => { const h = document.getElementById('artist-hero'), t = document.querySelector('#u2-home, header');
+    return { shown: !!h && getComputedStyle(h).display !== 'none' && h.getBoundingClientRect().height > 0, top: t ? Math.round(t.getBoundingClientRect().top) : 0,
+      text: /Favourite artist/i.test(document.getElementById('view-home').innerText) }; });
+  expect(m.shown).toBe(false);
+  expect(m.text).toBe(false);
+  expect(m.top).toBe(before);
   await shot(page, 'home-artist-390');
 });
 

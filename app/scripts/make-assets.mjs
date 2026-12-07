@@ -9,6 +9,7 @@
  *     drawn at 66% so Android's circular mask does not crop the record.
  */
 import sharp from 'sharp';
+import { existsSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -18,10 +19,12 @@ const out = resolve(here, '..', 'assets');
 const BG = { r: 0x0a, g: 0x09, b: 0x08, alpha: 1 };
 
 const icon = resolve(root, 'assets/icons/icon-1024.png');
+// LAB: the Lab build carries its own icon (app/scripts/make-lab-icon.mjs) so it is never mistaken for the App Store app.
+const labIcon = resolve(root, 'app/lab/icon-1024.png');
 const maskable = resolve(root, 'assets/icons/icon-maskable-512.png');
 
 // The store icon, flattened — iOS rejects transparency here.
-await sharp(icon).flatten({ background: BG }).png().toFile(resolve(out, 'icon-only.png'));
+await sharp(existsSync(labIcon) ? labIcon : icon).flatten({ background: BG }).png().toFile(resolve(out, 'icon-only.png'));
 
 await sharp(maskable).resize(1024, 1024).flatten({ background: BG }).png()
   .toFile(resolve(out, 'icon-foreground.png'));

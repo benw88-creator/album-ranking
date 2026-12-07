@@ -104,7 +104,8 @@ public class VinallNativePlugin: CAPPlugin, CAPBridgedPlugin {
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "haptic", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "audioMode", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "webAuth", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "webAuth", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "appleSignIn", returnType: CAPPluginReturnPromise)
     ]
 
     private lazy var selection = UISelectionFeedbackGenerator()
@@ -180,6 +181,67 @@ public class VinallNativePlugin: CAPPlugin, CAPBridgedPlugin {
                 call.resolve(["error": "could not open the sign-in sheet"])
             }
         }
+    }
+
+    /// Sign in with Apple, natively (2026-12-06). Apple's own sheet rises over
+    /// VINALL: no browser page behind it, which is how the web flow in
+    /// ASWebAuthenticationSession looked. The page sends the SHA-256 of a
+    /// nonce it keeps; Apple signs an identity token carrying that hash; the
+    /// page hands token + raw nonce to Supabase (signInWithIdToken), which
+    /// checks Apple's signature, the audience (this bundle id) and the nonce.
+    /// Nothing secret lives here. Same Apple team as the web Services ID, so
+    /// Apple's user id — and therefore the Supabase account — is the same one
+    /// whichever way somebody signed in before.
+    /// Apple gives the name and email only the first time somebody authorises
+    /// the app; they come back to the page, which keeps the name.
+    private var appleCall: CAPPluginCall?
+    private var appleController: ASAuthorizationController?
+
+    @objc func appleSignIn(_ call: CAPPluginCall) {
+        guard let nonce = call.getString("nonce"), !nonce.isEmpty else { call.reject("nonce is required"); return }
+        DispatchQueue.main.async {
+            if self.appleCall != nil { call.resolve(["error": "A sign-in is already open."]); return }
+            let request = ASAuthorizationAppleIDProvider().createRequest()
+            request.requestedScopes = [.fullName, .email]
+            request.nonce = nonce
+            let controller = ASAuthorizationController(authorizationRequests: [request])
+            controller.delegate = self
+            controller.presentationContextProvider = self
+            self.appleCall = call
+            self.appleController = controller
+            controller.performRequests()
+        }
+    }
+
+    private func finishApple(_ result: [String: Any]) {
+        let call = appleCall
+        appleCall = nil; appleController = nil
+        call?.resolve(result)
+    }
+}
+
+extension VinallNativePlugin: ASAuthorizationControllerDelegate, ASAuthorizationControllerPresentationContextProviding {
+    public func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor {
+        return bridge?.viewController?.view.window ?? ASPresentationAnchor()
+    }
+    public func authorizationController(controller: ASAuthorizationController, didCompleteWithAuthorization authorization: ASAuthorization) {
+        guard let cred = authorization.credential as? ASAuthorizationAppleIDCredential,
+              let data = cred.identityToken, let token = String(data: data, encoding: .utf8) else {
+            finishApple(["error": "Apple did not send an identity token."]); return
+        }
+        var out: [String: Any] = ["idToken": token, "user": cred.user]
+        if let given = cred.fullName?.givenName { out["givenName"] = given }
+        if let family = cred.fullName?.familyName { out["familyName"] = family }
+        if let email = cred.email { out["email"] = email }
+        finishApple(out)
+    }
+    public func authorizationController(controller: ASAuthorizationController, didCompleteWithError error: Error) {
+        let code = (error as? ASAuthorizationError)?.code
+        if code == .canceled { finishApple(["cancelled": true]); return }
+        // .unknown (1000) is what a binary without the Sign in with Apple
+        // entitlement, or a device without an Apple ID, gets: the page falls
+        // back to the web flow rather than dead-ending.
+        finishApple(["error": error.localizedDescription, "code": (error as NSError).code, "fallback": code == .unknown || code == .notHandled])
     }
 }
 

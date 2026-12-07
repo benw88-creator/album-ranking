@@ -1,0 +1,255 @@
+/* ================================================================
+   UI2 — the VINALL 1.01 redesign ("DRAFT 1"), behind html.u2.
+   Everything here is scoped to html.u2, so the old UI is untouched when the
+   flag is off. Loaded AFTER ios.css. Every class is prefixed u2-.
+   Source of truth: DRAFT 1 UI UPDATE/ (kit.css, shared*.css). Values are the
+   draft's own; the draft's fixed 393px canvas is scaled with container units
+   (each tile defines --u = tile width / the draft's tile width).
+   ================================================================ */
+/* ---- ONE GEOMETRY FOR THE EDGES (2026-12-06) -------------------------------
+   Every first row of controls on every screen sits at --u2-head-y and is
+   --u2-head-h tall; nothing else adds the safe area again. --u2-sat/--u2-sab
+   stay as test overrides only; on a phone they are unset and env() is the
+   truth. The status-bar band ends at the inset: a control above
+   safe + 12px reads as cut off on an iPhone (Home was at safe - 12px). */
+html.u2 {
+  --u2-safe-t: var(--u2-sat, env(safe-area-inset-top, 0px));
+  --u2-safe-b: var(--u2-sab, env(safe-area-inset-bottom, 0px));
+  --u2-head-y: max(12px, calc(var(--u2-safe-t) + 12px));
+  --u2-head-h: 44px;
+}
+/* A SHEET COVERS THE NAV, BY RULE (iOS: a sheet hides the tab bar). The nav is
+   fixed at z 150-160 and sheets at 200+, but a sheet's own controls (Done, the
+   size and view segments) sit exactly where the island floats, and every layer
+   fix so far was a new z-index. While any sheet is up the island steps away. */
+html.u2 body:has(.modal.open, .activity.open, .u2-sov, #u2-as) nav.modes { opacity: 0; pointer-events: none; transition: opacity .16s ease; }
+html.u2 {
+  --u2-ground: #0c0c0f; --u2-ground2: #141418; --u2-line: rgba(255,255,255,.09);
+  --u2-t1: #fff; --u2-t2: rgba(255,255,255,.62); --u2-t3: rgba(255,255,255,.38);
+  --u2-fy: #5aa9e6; --u2-mo: #BF5AF2; --u2-ar: #ff7a45; --u2-cr: #d9a35b; --u2-yo: #7d6bff;
+  --u2-r-xl: 44px; --u2-r-l: 32px; --u2-r-m: 22px; --u2-r-s: 14px;
+  --u2-green: #30D158; --u2-red: #FF453A; --u2-gold: #FFB340;
+}
+
+/* ---- shared components (built once, reused by every slice) -------------- */
+html.u2 .u2-gb { width: 40px; height: 40px; border-radius: 20px; flex: none; display: inline-flex; align-items: center; justify-content: center;
+  color: #fff; background: rgba(40,40,44,.62); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+  border: 1px solid rgba(255,255,255,.12); font: 600 15px/1 var(--font-body, inherit); padding: 0; cursor: pointer; }
+html.u2 .u2-gb.on { background: #fff; color: #000; border-color: #fff; }
+html.u2 .u2-grain { position: absolute; inset: 0; z-index: 2; opacity: .16; mix-blend-mode: overlay; pointer-events: none;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
+html.u2 .u2-rim { position: absolute; inset: 0; border-radius: inherit; z-index: 3; pointer-events: none;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.22), inset 0 0 0 1px rgba(255,255,255,.06); }
+html.u2 .u2-sl { position: absolute; display: block; overflow: hidden; background: #1b1b1f;
+  box-shadow: 0 20px 44px rgba(0,0,0,.55), 0 0 0 .5px rgba(255,255,255,.2); }
+html.u2 .u2-sl img { display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .28s ease; }
+html.u2 .u2-sl img.ld { opacity: 1; }
+
+/* ---- Home --------------------------------------------------------------- */
+html.u2 #view-home .home-greet { display: none !important; }
+html.u2 #view-home { padding-top: 0; margin-top: 0; }
+html.u2 #u2-home { margin-bottom: 0; }
+
+.u2-top { display: flex; align-items: center; justify-content: space-between; box-sizing: border-box;
+  height: calc(var(--u2-head-y) + var(--u2-head-h)); padding: var(--u2-head-y) 20px 0; }
+.u2-top .u2-wm { display: block; width: 113px; height: auto; overflow: visible; }
+.u2-top .u2-wm polygon { fill: #fff; }
+.u2-top .u2-acts { display: flex; align-items: center; gap: 14px; }
+/* the REAL bell and Missions controls are moved in here (their listeners go with them) */
+html.u2 .u2-acts #notif-toggle { position: relative; width: 36px; height: 36px; padding: 0; border: 0; background: none; box-shadow: none;
+  color: #fff; display: inline-flex; align-items: center; justify-content: center; }
+html.u2 .u2-acts #notif-toggle svg { width: 26px; height: 26px; }
+html.u2 .u2-acts #dm-wrap { position: relative; top: auto; right: auto; margin: 0; }
+/* the Missions panel drops from its button, its right edge 16px from the screen's
+   (the bell 36 + avatar 38 + two 14px gaps + the row's 20px inset sit to its right),
+   and scrolls inside itself above the nav: Home itself never scrolls */
+html.u2 .u2-acts #dm-wrap .dm-panel { top: calc(100% + 10px); right: -106px; width: min(320px, calc(100vw - 32px)); max-width: none;
+  max-height: calc(var(--app-h, 100dvh) - var(--u2-top-h) - var(--u2-nav-sp) - 10px); overflow-y: auto; overscroll-behavior: contain; }
+html.u2 .u2-acts #dm-toggle { width: 36px; height: 36px; padding: 0; border-radius: 18px; background: rgba(255,255,255,.1);
+  border: 1px solid rgba(255,255,255,.12); color: #fff; display: inline-flex; align-items: center; justify-content: center; }
+html.u2 .u2-acts #dm-toggle > :not(svg), html.u2 .u2-acts #dm-toggle .dm-label { display: none !important; }
+html.u2 .u2-acts #dm-toggle { font-size: 0; }
+html.u2 .u2-acts #dm-toggle svg { width: 17px; height: 17px; }
+.u2-me { width: 38px; height: 38px; border-radius: 50%; border: 0; padding: 0; overflow: hidden; color: #fff; font: 600 16px/1 inherit; cursor: pointer;
+  background: radial-gradient(circle at 30% 25%, #6b5cff, #2a1f78);
+  box-shadow: 0 0 0 1.5px rgba(255,255,255,.9), 0 0 0 3.5px rgba(0,0,0,.55), 0 0 0 4.2px rgba(255,255,255,.22); }
+.u2-me img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+
+/* ---- Home: four entrances (1.01, matched to the owner's HOME SCREEN reference,
+   ~/Downloads/SIGN IN SCREEN/HOME SCREEN.jpeg, 2026-12-06) ------------------
+   One still screen. The grid fills exactly the space between the top row and
+   the nav capsule (--hm-h), measured from the real viewport, so nothing ever
+   scrolls and nothing sits under the nav or the status bar. Every tile is a
+   size container: its artwork is placed in a stage box with the reference's own
+   proportions, scaled by whichever of the tile's width or height runs out, so a
+   taller phone gets larger art rather than a different picture. Sleeves are
+   whole and unaltered (positioned, angled and shadowed only; owner decision on
+   the Apple build, 2026-12-06). */
+html.u2 {
+  --u2-sab-v: var(--u2-safe-b);
+  --u2-top-h: calc(var(--u2-head-y) + var(--u2-head-h) + 12px);
+  --u2-nav-sp: calc(66px + 8px + var(--u2-sab-v) + 14px);
+  --hm-gap: 10px;
+  --hm-w: min(calc(100vw - 24px), 560px);
+  --hm-h: min(900px, max(430px, calc(var(--app-h, 100dvh) - var(--u2-top-h) - var(--u2-nav-sp))));
+  --hm-col: calc((var(--hm-w) - var(--hm-gap)) / 2);
+  --hm-cr: clamp(128px, calc(var(--hm-h) * .27), 240px);
+  --hm-mo: min(var(--hm-col), calc((var(--hm-h) - var(--hm-cr) - var(--hm-gap)) * .44));
+}
+html.u2 #view-home > .u2-rest { display: none; }
+html.u2 body[data-section="home"] #view-home { padding-bottom: 0; margin-bottom: 0; min-height: 0; }
+/* The root lock reads an attribute setMode puts on <html> (1.01): WebKit did not
+   re-evaluate html:has(> body[data-section]) on leaving, so a page opened from a
+   static dashboard kept overflow: hidden and could not scroll. */
+html.u2[data-section="home"], html.u2 body[data-section="home"] { overflow: hidden; overscroll-behavior: none; }
+html.u2 body[data-section="home"] { padding-bottom: 0; }
+html.u2 body[data-section="home"] .wrap { padding-top: 0; }
+html.u2 body[data-section="home"] .site-foot { display: none; }
+
+html.u2 .u2-tiles { display: grid; box-sizing: border-box; width: var(--hm-w); height: var(--hm-h); margin: 12px 0 0 calc(50% - var(--hm-w) / 2); padding: 0;
+  grid-template-columns: 1fr 1fr; grid-template-rows: var(--hm-mo) minmax(0, 1fr) var(--hm-cr); gap: var(--hm-gap); }
+.u2-t { position: relative; overflow: hidden; isolation: isolate; container-type: size; color: #fff; text-align: left; min-width: 0; min-height: 0;
+  padding: 0; border: 0; font: inherit; cursor: pointer; background: none; -webkit-tap-highlight-color: transparent; transition: transform .18s ease; }
+.u2-t:active { transform: scale(.975); }
+.u2-t:focus-visible { outline: 2px solid rgba(255,255,255,.8); outline-offset: 3px; }
+.u2-in { position: absolute; inset: 0; z-index: 1; border-radius: inherit; }
+.hm-rim { position: absolute; inset: 0; z-index: 6; border-radius: inherit; pointer-events: none; }
+
+/* the sleeve: a frame with the record's colour, the image fades in once decoded */
+.hm-sl { position: absolute; aspect-ratio: 1; overflow: hidden; border-radius: 7%; background: #1b1b1f;
+  box-shadow: 0 1.4cqh 3cqh rgba(0,0,0,.55), 0 0 0 .5px rgba(255,255,255,.22); }
+.hm-sl img { display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .28s ease; }
+.hm-sl img.ld { opacity: 1; }
+
+/* one title language: big, then a quiet line, then a short lit bar */
+.hm-ttl { position: absolute; z-index: 5; left: 0; right: 0; bottom: 14px; text-align: center; pointer-events: none;
+  font: 700 clamp(21px, 14cqw, 34px)/1 var(--font-display); letter-spacing: -.035em; text-shadow: 0 2px 16px rgba(0,0,0,.45); }
+.hm-ttl small { display: block; margin-top: 5px; font: 500 clamp(11px, 6.6cqw, 15px)/1.2 var(--font-body, inherit); letter-spacing: -.005em; color: rgba(255,255,255,.74); }
+.hm-ttl i { display: block; width: 24px; height: 3px; margin: 10px auto 0; border-radius: 2px; background: var(--hm-bar); box-shadow: 0 0 10px var(--hm-bar); }
+
+/* For You: four records fanned under green light */
+.hm-fy { grid-column: 1; grid-row: 1 / 3; border-radius: 34px; --hm-bar: #34c759;
+  background:
+    radial-gradient(110% 55% at 0% 0%, rgba(86,214,120,.50), transparent 62%),
+    radial-gradient(80% 45% at 100% 26%, rgba(32,128,74,.38), transparent 72%),
+    radial-gradient(90% 40% at 50% 100%, rgba(0,0,0,.75), transparent 70%),
+    linear-gradient(162deg, #214f2f 0%, #0f2a19 42%, #07140c 74%, #040705 100%); }
+.hm-fy .hm-rim { box-shadow: inset 0 1px 0 rgba(170,255,200,.34), inset 0 0 0 1px rgba(120,255,160,.2), inset 1px 0 18px rgba(90,230,130,.16); }
+.hm-fy .hm-beam { position: absolute; inset: 0; z-index: 0; pointer-events: none; border-radius: inherit;
+  background: linear-gradient(118deg, transparent 26%, rgba(170,255,195,.10) 34%, transparent 43%, transparent 55%, rgba(170,255,195,.06) 61%, transparent 70%); }
+.hm-stage { position: absolute; z-index: 2; container-type: size; display: grid; place-items: center; pointer-events: none; }
+.hm-fy .hm-stage { inset: 4.5cqh 6cqw 25cqh; }
+.hm-fy .hm-box { position: relative; width: min(100cqw, calc(100cqh * .62)); aspect-ratio: .62; }
+
+/* Moments: a ring of light that moves like an equaliser (no tile behind it) */
+.hm-mo { grid-column: 2; grid-row: 1; justify-self: center; align-self: center; width: var(--hm-mo); height: var(--hm-mo); border-radius: 50%; overflow: visible; }
+.hm-mo .hm-glow { position: absolute; inset: 6%; border-radius: 50%; z-index: 0; pointer-events: none; opacity: .42; filter: blur(10px);
+  background: conic-gradient(from 0deg, #ffd60a, #64d2ff 14%, #5e5ce6 24%, #bf5af2 32%, #ff2d92 42%, #ff375f 50%, #4cd2ff 58%, #c6f24e 68%, #ff9f0a 80%, #ffd60a);
+  -webkit-mask: radial-gradient(closest-side, transparent 70%, #000 80%, #000 96%, transparent 100%); mask: radial-gradient(closest-side, transparent 70%, #000 80%, #000 96%, transparent 100%); }
+.hm-mo .u2-in { border-radius: 50%; background: radial-gradient(closest-side, #0d0b14 0 92%, rgba(13,11,20,0) 100%); box-shadow: 0 0 0 1px rgba(255,255,255,.07), 0 14px 34px rgba(0,0,0,.55); }
+.hm-mo .hm-core { position: absolute; inset: 17.5%; z-index: 1; border-radius: 50%;
+  background: radial-gradient(circle at 50% 30%, #1d1830, #0a0a10 72%); box-shadow: 0 0 0 1px rgba(255,255,255,.12), inset 0 0 22px rgba(120,90,255,.16), 0 10px 30px rgba(0,0,0,.6); }
+.hm-mo .hm-eq { position: absolute; inset: 0; z-index: 2; pointer-events: none;
+  -webkit-mask: radial-gradient(circle at 50% 50%, transparent 34.2cqw, #000 34.6cqw); mask: radial-gradient(circle at 50% 50%, transparent 34.2cqw, #000 34.6cqw); }
+.hm-mo .hm-eq i { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform: rotate(var(--a)); }
+.hm-mo .hm-eq b { position: absolute; left: -.7cqw; top: -47.5cqw; width: 1.4cqw; height: 14.5cqw; border-radius: .7cqw; background: var(--c);
+  box-shadow: 0 0 1.4cqw var(--c); transform: translate3d(0, calc(var(--y0) * 1cqw), 0); }
+.hm-mo.eq-on .hm-eq b { animation: hmEq var(--t) cubic-bezier(.45,0,.55,1) var(--w) infinite; will-change: transform; }
+.hm-mo.eq-pause .hm-eq b, body:has(.modal.open, .activity.open, .u2-sov, .u2-as) .hm-mo .hm-eq b { animation-play-state: paused; }
+@keyframes hmEq {
+  0%, 100% { transform: translate3d(0, calc(var(--y0) * 1cqw), 0); }
+  28% { transform: translate3d(0, calc(var(--y1) * 1cqw), 0); }
+  57% { transform: translate3d(0, calc(var(--y2) * 1cqw), 0); }
+  80% { transform: translate3d(0, calc(var(--y3) * 1cqw), 0); }
+}
+@media (prefers-reduced-motion: reduce) { html:not([data-motion="full"]) .hm-mo.eq-on .hm-eq b { animation: none; } }
+html[data-motion="none"] .hm-mo.eq-on .hm-eq b { animation: none; }
+.hm-mo .hm-ttl { top: 50%; bottom: auto; transform: translateY(-50%); z-index: 3; font-size: clamp(20px, 13.5cqw, 32px); }
+.hm-mo .hm-ttl small { font-size: clamp(11px, 6.4cqw, 15px); }
+
+/* Arcade: two records and a turntable under purple light */
+.hm-ar { grid-column: 2; grid-row: 2; border-radius: 30px; --hm-bar: #b46bff;
+  background:
+    radial-gradient(95% 50% at 50% 74%, rgba(186,82,255,.58), transparent 70%),
+    radial-gradient(70% 40% at 88% 14%, rgba(122,70,255,.34), transparent 72%),
+    linear-gradient(180deg, #2b1360 0%, #1b0b40 46%, #11062a 100%); }
+.hm-ar .hm-rim { box-shadow: inset 0 1px 0 rgba(225,180,255,.32), inset 0 0 0 1px rgba(200,140,255,.18); }
+.hm-ar .hm-stage { inset: max(40px, 15cqh) 4cqw 27cqh; }
+.hm-ar .hm-box { position: relative; width: min(100cqw, calc(100cqh * 1.2)); aspect-ratio: 1.2; }
+.hm-ar .hm-plat { position: absolute; left: 3%; right: 3%; top: 60%; height: 36%; border-radius: 50%; z-index: 2;
+  background: radial-gradient(closest-side, rgba(60,20,110,.9), rgba(30,10,60,.6) 70%, transparent);
+  border: 2px solid rgba(225,160,255,.95); box-shadow: 0 0 12px rgba(190,90,255,.95), inset 0 0 16px rgba(190,90,255,.55); }
+.hm-ar .hm-disc { position: absolute; left: 17%; width: 66%; top: 54%; height: 34%; border-radius: 50%; z-index: 3;
+  background:
+    radial-gradient(closest-side, #f4eaff 0 9%, #6c3aa8 10% 17%, transparent 18%),
+    repeating-radial-gradient(closest-side, #0b0b10 0 2.2%, #1e1e27 2.2% 4.4%);
+  box-shadow: 0 6px 14px rgba(0,0,0,.65), 0 0 0 1px rgba(255,255,255,.08); }
+.hm-ar .hm-disc::before { content: ""; position: absolute; inset: 0; border-radius: 50%;
+  background: conic-gradient(from 200deg, transparent 0 14%, rgba(255,255,255,.18) 21%, transparent 29% 62%, rgba(220,170,255,.16) 69%, transparent 77%); }
+.hm-ar .hm-note { position: absolute; left: 77%; top: 64%; width: 19%; aspect-ratio: 1; z-index: 4; border-radius: 24%; display: grid; place-items: center;
+  background: linear-gradient(145deg, #b073ff, #5a1fd0); border: 1.5px solid rgba(235,210,255,.95); box-shadow: 0 0 12px rgba(175,95,255,.95);
+  transform: perspective(200px) rotateX(18deg) rotate(-6deg); }
+.hm-ar .hm-note svg { width: 52%; height: 52%; color: #fff; }
+.hm-ar .hm-pill { position: absolute; z-index: 5; left: 10px; top: 10px; height: 28px; padding: 0 11px 0 9px; border-radius: 14px; display: inline-flex; align-items: center; gap: 6px;
+  font: 600 13px/1 var(--font-body, inherit); color: #fff; white-space: nowrap;
+  background: rgba(24,10,48,.55); border: 1px solid rgba(214,170,255,.38); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.hm-ar .hm-pill svg { width: 17px; height: 17px; color: #e6d2ff; flex: none; }
+.hm-ar .hm-ttl { display: flex; flex-direction: column; align-items: center; }
+.hm-ar .hm-ttl > span { display: inline-flex; align-items: center; gap: 7px; }
+.hm-ar .hm-inv { width: clamp(13px, 8cqw, 19px); height: auto; color: #b46bff; filter: drop-shadow(0 0 4px rgba(180,107,255,.8)); }
+
+/* Your Crate: a wall of records, angled away into the dark, under a warm lamp */
+.hm-cr { grid-column: 1 / -1; grid-row: 3; border-radius: 34px; --hm-bar: #ffb340; background: linear-gradient(180deg, #17110a, #0a0705); }
+.hm-cr .hm-rim { box-shadow: inset 0 1px 0 rgba(255,215,160,.28), inset 0 0 0 1px rgba(255,190,110,.13); }
+/* three rows, the middle and bottom ones whole: the left edge stays its size
+   (transform-origin), so the wall grows toward you on the right */
+.hm-cr .hm-wall { position: absolute; z-index: 1; top: calc(8cqh - 40cqh - 7px); left: 18cqw; display: grid; gap: 7px; pointer-events: none;
+  grid-template-rows: repeat(3, 40cqh); grid-auto-flow: column; grid-auto-columns: 40cqh;
+  transform: perspective(120cqw) rotateY(-36deg); transform-origin: 0 50%; }
+.hm-cr .hm-wall .hm-sl { position: relative; border-radius: 5%; box-shadow: 0 6px 14px rgba(0,0,0,.6), 0 0 0 .5px rgba(255,255,255,.16); }
+.hm-cr .hm-fade { position: absolute; inset: 0; z-index: 2; pointer-events: none; border-radius: inherit;
+  background:
+    radial-gradient(60% 120% at 6% 0%, rgba(255,176,70,.30), transparent 62%),
+    linear-gradient(90deg, #0a0705 0%, rgba(10,7,5,.94) 24%, rgba(10,7,5,.55) 40%, rgba(10,7,5,.12) 58%, transparent 72%),
+    linear-gradient(180deg, rgba(10,7,5,.55), transparent 24%, transparent 74%, rgba(10,7,5,.6)); }
+.hm-cr .hm-ttl { left: 7cqw; right: auto; top: 50%; bottom: auto; transform: translateY(-50%); text-align: left;
+  font-size: clamp(24px, min(8cqw, 21cqh), 38px); }
+.hm-cr .hm-ttl small { font-size: clamp(12px, min(3.8cqw, 9.5cqh), 16px); margin-top: 7px; }
+.hm-cr .hm-ttl i { margin: 12px 0 0; }
+
+/* Missions: the target dead centre of its round button */
+html.u2 .u2-acts #dm-toggle { position: relative; width: 36px; min-width: 36px; height: 36px; min-height: 36px; gap: 0; line-height: 0; }
+html.u2 .u2-acts #dm-toggle svg.dm-ico { position: absolute; left: 50%; top: 50%; width: 17px; height: 17px; margin: 0; transform: translate(-50%, -50%); }
+.u2-top { margin: 0 calc(var(--gutter) * -1); }
+
+/* ---- navigation: floating capsule Home · + · You ------------------------- */
+html.u2 nav.modes button[data-mode="foryou"], html.u2 nav.modes button[data-mode="games"] { display: none !important; }
+html.u2 nav.modes .nav-indicator { display: none !important; }
+html.u2 nav.modes::before { display: none !important; }
+html.u2 nav.modes {
+  width: min(292px, calc(100vw - 48px)); max-width: none;
+  display: grid !important; grid-template-columns: 1fr 1fr 1fr; align-items: center; padding: 0 6px !important; height: 66px; min-height: 0;
+  border-radius: 33px !important; gap: 0;
+  background: rgba(24,24,26,.74) !important; -webkit-backdrop-filter: blur(28px) saturate(1.4); backdrop-filter: blur(28px) saturate(1.4);
+  border: 1px solid rgba(255,255,255,.10) !important; box-shadow: 0 14px 44px rgba(0,0,0,.65), inset 0 1px 0 rgba(255,255,255,.07) !important;
+}
+html.u2 nav.modes button { min-height: 54px !important; height: 54px; border-radius: 27px !important; background: none !important; gap: 3px !important;
+  color: rgba(255,255,255,.55); }
+html.u2 nav.modes button .nl { font-size: 11.5px !important; font-weight: 500 !important; letter-spacing: 0 !important; color: inherit !important; }
+html.u2 nav.modes button.active { background: rgba(0,0,0,.62) !important; color: #fff; box-shadow: inset 0 0 0 1px rgba(255,255,255,.05); }
+html.u2 nav.modes button.nav-rate, html.u2 nav.modes button.nav-rate.active { position: relative !important; inset: auto !important; aspect-ratio: auto; justify-self: center; width: 50px; height: 50px !important; min-height: 50px !important; padding: 0 !important;
+  border-radius: 50% !important; background: #fff !important; color: #000; box-shadow: 0 4px 18px rgba(255,255,255,.18); }
+html.u2 nav.modes .nav-rate .nl { display: none !important; }
+html.u2 nav.modes .nav-rate .nav-lens { width: 22px; height: 22px; border: 0; background: none; border-radius: 0; }
+html.u2 nav.modes .nav-rate .nav-lens::before { display: none; }
+html.u2 nav.modes .nav-rate .nav-plus { width: 22px !important; height: 22px !important; color: #000 !important; stroke-width: 2.1; rotate: 0deg !important; }
+html.u2 nav.modes .u2-nav-av { width: 24px; height: 24px; border-radius: 50%; overflow: hidden; display: flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 600; color: #fff; background: radial-gradient(circle at 30% 25%, #6b5cff, #2a1f78); box-shadow: 0 0 0 1.5px rgba(255,255,255,.25); }
+html.u2 nav.modes .u2-nav-av img { width: 100%; height: 100%; object-fit: cover; }
+html.u2 nav.modes button.active .u2-nav-av { box-shadow: 0 0 0 1.5px #fff; }
+html.u2 nav.modes button[data-mode="profile"] > .nav-icon { display: none; }
+html.u2 nav.modes button[data-mode="home"] > .nav-icon { display: none; }
+html.u2 nav.modes .u2-nav-home { display: block; width: 26px; height: 26px; }
+html.u2 nav.modes button[data-mode="profile"] .nl { font-size: 0 !important; }
+html.u2 nav.modes button[data-mode="profile"] .nl::after { content: "You"; font-size: 11.5px; }

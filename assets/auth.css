@@ -1,0 +1,260 @@
+/* ============================================================
+   SIGN-IN — the cinematic screen for signed-out people.
+   Scene: assets/auth.js (WebGL). Everything here is prefixed vx-.
+
+   Rules this file lives by:
+   - Nothing blurs the canvas behind it. backdrop-filter over a live WebGL
+     surface re-blurs every frame; the panels are near-opaque instead.
+   - Entrance animations use `backwards`, never `both`: a button that ends an
+     animation holding transform cannot then take its :active scale (trap 12).
+   - Animations that already run are never replaced by a shorthand (trap 2):
+     the wordmark's reveal is on the svg, the per-letter motion on the polygons.
+   - No bare `header` anywhere (the global app-bar rule).
+   ============================================================ */
+:root { --vx-ease: cubic-bezier(.2, .8, .2, 1); --vx-ink: #fff; }
+
+.vx-auth {
+  position: fixed; inset: 0; z-index: 1000; display: none; overflow: hidden;
+  /* One layout, three users: this poster, the WebGL canvas (reads it back through a probe) and the wordmark.
+     The hero is 1179x1276 (cut from the owner's reference, 2026-12-06). In the reference the buttons start 1.089 hero
+     widths below the picture's top, where the last grooves have faded to black, so the picture is hung from the buttons:
+     no screen size can put a button on the record. On a phone it is 100-112% of the screen's width (the reference's frame is shorter than
+     a phone, so a little extra size fills the height the way the reference fills its frame; record runs off both edges); the top of the picture is open star-field on black, so a tall screen just gets
+     more night above it. Wide screens (desktop) cap the width so the wordmark stays below the top. */
+  --vx-bot: max(calc(env(safe-area-inset-bottom, 0px) + 40px), 9vh);
+  --vx-btop: calc(100dvh - var(--vx-bot) - 226px);
+  --vx-iw: max(100vw, min(112vw, calc((var(--vx-btop) - max(calc(env(safe-area-inset-top, 0px) + 52px), 8dvh)) * 1.221)));
+  --vx-ix: calc((100vw - var(--vx-iw)) / 2);
+  --vx-it: calc(var(--vx-btop) - var(--vx-iw) * 1.089);
+  background: #000 url(/assets/auth-hero.webp) no-repeat;
+  background-size: var(--vx-iw) auto; background-position: var(--vx-ix) var(--vx-it);
+  color: #f4f4f5; -webkit-tap-highlight-color: transparent;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased; touch-action: none; overscroll-behavior: none;
+}
+@media (min-aspect-ratio: 7/10) { .vx-auth { --vx-iw: min(100vw, calc((var(--vx-btop) - max(calc(env(safe-area-inset-top, 0px) + 52px), 8dvh)) * 1.221)); } }
+.vx-auth.open, .vx-auth.is-leaving, html.vx-gate .vx-auth { display: block; }
+/* First paint: the app underneath must not show for even a frame. */
+html.vx-gate body > :not(.vx-auth):not(script):not(style):not(link) { visibility: hidden; }
+html.vx-gate, html.vx-gate body { background: #000; overscroll-behavior: none; }
+/* While the sign-in (or the tutorial) is up the document has nothing to scroll (1.01 final, iPhone): the app under
+   it, hidden but full height, gave WebKit a page to scroll when a field took focus behind the keyboard, which is
+   the jump-up-then-back seen on the email form, and a drag on the welcome screen rubber-banded it. A fixed body is
+   exactly one screen tall, so there is no range to scroll. vx-lock is set by gateOpen() and the tutorial. */
+html.vx-gate body, html.vx-lock body { position: fixed; inset: 0; overflow: hidden; }
+/* Dissolve after a sign-in; the app is already underneath. */
+.vx-auth.is-leaving { pointer-events: none; animation: vxOut .6s var(--vx-ease) forwards; }
+@keyframes vxOut { to { opacity: 0; transform: scale(1.025); } }
+
+.vx-canvas {
+  position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+  opacity: 0; transition: opacity .5s ease;
+}
+.vx-auth.vx-live .vx-canvas { opacity: 1; }
+
+/* Legibility at the bottom, and a full dim for the form views. Two layers so
+   the dim can fade without re-painting the gradient. */
+.vx-scrim { position: absolute; inset: 0; pointer-events: none; }
+/* the picture already ends in black; nothing darkens it on the welcome view */
+.vx-scrim::after { content: ''; position: absolute; inset: 0; background: rgba(0,0,0,.5); opacity: 0; transition: opacity .5s ease; }
+.vx-auth:not([data-view="welcome"]) .vx-scrim::after { opacity: 1; }
+
+.vx-x {
+  display: none; position: absolute; top: max(14px, env(safe-area-inset-top)); right: 14px; z-index: 5;
+  width: 40px; height: 40px; border-radius: 50%; border: 0; color: #fff; font-size: 24px; line-height: 1;
+  background: rgba(255,255,255,.12); cursor: pointer;
+}
+html.vx-optional .vx-x { display: block; }
+
+/* ---- the wordmark ---------------------------------------------------- */
+.vx-mark {
+  position: absolute; left: 50%; top: calc(var(--vx-it) + var(--vx-iw) * .3253); width: min(52.32vw, 340px); pointer-events: none;
+  transform: translate(-50%, -50%);
+  transition: transform .7s var(--vx-ease), opacity .4s ease;
+}
+.vx-mark svg {
+  display: block; width: 100%; height: auto; overflow: visible;
+  filter: drop-shadow(0 0 2px rgba(255,255,255,.45)) drop-shadow(0 0 14px rgba(210,222,255,.16));
+  animation: vxMarkIn 2.2s .35s cubic-bezier(.25,.6,.2,1) backwards;
+}
+@keyframes vxMarkIn {
+  from { filter: blur(9px) drop-shadow(0 0 0 rgba(255,226,200,0)) drop-shadow(0 0 0 rgba(255,140,80,0)); }
+}
+.vx-l {
+  fill: var(--vx-ink); transform-box: fill-box; transform-origin: center;
+  animation: vxLetter 1.7s calc(.5s + var(--i) * .14s) cubic-bezier(.2,.7,.15,1) backwards;
+}
+@keyframes vxLetter {
+  from { opacity: 0; transform: translate(calc((var(--i) - 2.5) * 11px), 6px); }
+  45% { opacity: 1; }
+}
+.vx-auth:not([data-view="welcome"]) .vx-mark { transform: translate(-50%, -50%) translateY(-13vh) scale(.78); }
+body.kb-up .vx-auth:not([data-view="welcome"]) .vx-mark { opacity: 0; }
+
+/* ---- views ------------------------------------------------------------ */
+.vx-views { position: absolute; inset: 0; pointer-events: none; }
+.vx-view {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  padding: 0 clamp(20px, 10.5vw, 40px);
+  padding-bottom: calc(var(--kb, 0px) + var(--vx-bot));
+  opacity: 0; visibility: hidden; transform: translateY(16px);
+  transition: opacity .32s ease, transform .5s var(--vx-ease), visibility 0s .32s, padding-bottom .25s var(--vx-ease);
+}
+.vx-view[hidden] { display: block; }
+.vx-view:not([hidden]) {
+  opacity: 1; visibility: visible; transform: none; pointer-events: auto;
+  transition: opacity .42s .1s ease, transform .6s .06s var(--vx-ease), visibility 0s, padding-bottom .25s var(--vx-ease);
+}
+html.vx-return .vx-btns, html.vx-return .vx-legal { visibility: hidden; }
+
+.vx-btns { display: flex; flex-direction: column; gap: 12px; max-width: 360px; margin: 0 auto; }
+.vx-btn {
+  position: relative; display: flex; align-items: center; justify-content: center; gap: 14px;
+  width: 100%; height: 46px; border: 0; border-radius: 23px; cursor: pointer; isolation: isolate;
+  font: 500 17.5px/1 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  letter-spacing: -.01em; transition: transform .14s var(--vx-ease), opacity .2s, filter .2s;
+  animation: vxRise .8s calc(.2s + var(--n, 0) * .08s) var(--vx-ease) backwards;
+}
+.vx-btns .vx-btn:nth-child(1) { --n: 0; } .vx-btns .vx-btn:nth-child(2) { --n: 1; } .vx-btns .vx-btn:nth-child(3) { --n: 2; }
+@keyframes vxRise { from { opacity: 0; transform: translateY(14px); } }
+.vx-btn:active { transform: scale(.975); }
+.vx-btn:focus-visible, .vx-cta:focus-visible, .vx-input:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.vx-btn.is-busy { opacity: .72; }
+/* A sign-in is being handed off: nothing else on the screen can start a second one. */
+.vx-auth.is-busy .vx-views { pointer-events: none; }
+.vx-auth.is-busy .vx-view:not([hidden]) { opacity: .6; transition: opacity .3s ease; }
+.vx-btn:disabled { cursor: default; }
+.vx-light {
+  /* Brushed white metal: a cylinder lit from above. A cool top sheen, a soft grey belly, a bright lip at the
+     bottom where the light wraps round, darker ends, and a hairline rim that catches the scene's light. */
+  color: #101012;
+  background:
+    radial-gradient(120% 90% at 50% -20%, rgba(255,255,255,.95), rgba(255,255,255,0) 58%),
+    linear-gradient(90deg, rgba(0,0,0,.10), rgba(0,0,0,0) 14%, rgba(0,0,0,0) 86%, rgba(0,0,0,.10)),
+    linear-gradient(180deg, #fbfbfb 0%, #ececed 42%, #d6d6d9 78%, #e9e9eb 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.95), inset 0 -1.5px 0 rgba(255,255,255,.7), inset 0 -6px 10px rgba(0,0,0,.08),
+    0 0 0 .5px rgba(255,255,255,.55), 0 1px 0 rgba(255,255,255,.12), 0 12px 30px rgba(0,0,0,.62), 0 2px 6px rgba(0,0,0,.35);
+}
+.vx-dark {
+  /* Smoked black glass with a fine silver rim, brighter along the top edge. */
+  color: #f5f5f7;
+  background:
+    radial-gradient(110% 120% at 50% -30%, rgba(255,255,255,.10), rgba(255,255,255,0) 60%),
+    linear-gradient(180deg, #1c1c1f 0%, #0d0d0f 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.20), inset 0 0 0 1px rgba(255,255,255,.16), inset 0 -1px 0 rgba(255,255,255,.05),
+    0 12px 30px rgba(0,0,0,.55);
+}
+.vx-light span, .vx-dark span { letter-spacing: -.012em; }
+.vx-btn svg { flex: none; }
+.vx-last {
+  position: absolute; top: -11px; right: 18px; padding: 5px 11px; border-radius: 14px;
+  font: 500 13px/1 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; font-style: normal; letter-spacing: 0;
+  color: #eee; background: #26262a; box-shadow: inset 0 0 0 1px rgba(255,255,255,.09), 0 4px 12px rgba(0,0,0,.4);
+}
+.vx-last[hidden] { display: none; }
+.vx-note:empty { display: none; }
+.vx-note { margin: 12px auto 0; max-width: 340px; text-align: center; font-size: 14px; line-height: 1.35; color: #d8dce2; }
+.vx-legal { display: flex; align-items: center; justify-content: center; gap: 26px; margin: 30px 0 0; font-size: 13.5px; letter-spacing: .01em; }
+.vx-legal a { color: rgba(244,244,246,.5); text-decoration: none; padding: 8px 0; }
+.vx-legal a:active { color: #fff; }
+.vx-legal i { width: 1px; height: 16px; background: rgba(255,255,255,.28); }
+
+/* ---- the form panels -------------------------------------------------- */
+.vx-panel > * { max-width: 400px; margin-left: auto; margin-right: auto; }
+.vx-panel { text-align: left; }
+.vx-panel h2 { margin: 0 auto 4px; padding-left: 44px; font: 600 24px/44px -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif; letter-spacing: -.02em; color: #fff; min-height: 44px; }
+.vx-panel#auth-view-recovery h2 { padding-left: 0; }
+.vx-sub { margin: 0 auto 8px; font-size: 14.5px; color: rgba(244,244,246,.6); }
+.vx-sub:empty { display: none; }
+.vx-back {
+  position: absolute; left: clamp(20px, 10.5vw, 40px); margin-left: max(0px, calc((100% - 2 * clamp(20px, 10.5vw, 40px) - 400px) / 2));
+  width: 44px; height: 44px; border: 0; background: none; color: #fff; font-size: 34px; line-height: 40px; padding: 0 0 4px; cursor: pointer; border-radius: 22px;
+}
+.vx-back:active { background: rgba(255,255,255,.12); }
+.vx-label { display: block; margin: 14px 4px 7px; font-size: 13px; font-weight: 500; letter-spacing: .01em; color: rgba(244,244,246,.62); }
+.vx-input {
+  display: block; width: 100%; height: 52px; padding: 0 18px; border-radius: 16px; border: 0;
+  font: 400 17px/1 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; /* 16px+ stops iOS zooming the page on focus */
+  color: #fff; background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 1px rgba(255,255,255,.1);
+  -webkit-appearance: none; appearance: none; transition: background .2s, box-shadow .2s;
+}
+.vx-input::placeholder { color: rgba(244,244,246,.32); }
+.vx-input:focus { outline: none; background: rgba(255,255,255,.11); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.7); }
+.vx-cta {
+  display: block; width: 100%; height: 54px; margin-top: 22px; border: 0; border-radius: 27px; cursor: pointer;
+  font: 600 17px/1 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; color: #0a0a0b;
+  background: linear-gradient(#fafafa, #e4e4e6); box-shadow: inset 0 1px 0 rgba(255,255,255,.7), 0 10px 30px rgba(255,255,255,.1);
+  transition: transform .14s var(--vx-ease), opacity .2s;
+}
+.vx-cta:active { transform: scale(.98); }
+.vx-cta:disabled { opacity: .6; cursor: default; }
+.vx-err { min-height: 22px; margin-top: 12px; text-align: center; font-size: 14px; line-height: 1.35; color: #ff8f80; }
+.vx-alt { margin-top: 6px; text-align: center; font-size: 15px; color: rgba(244,244,246,.6); }
+.vx-alt button { background: none; border: 0; padding: 8px 6px; font: 600 15px/1 inherit; font-family: inherit; color: #fff; cursor: pointer; }
+.vx-alt button.vx-quiet { font-weight: 400; font-size: 14px; color: rgba(244,244,246,.5); }
+.vx-alt button:disabled { color: rgba(244,244,246,.4); cursor: default; }
+
+/* six-digit email code: one real input over drawn cells */
+.vx-code { position: relative; margin-top: 22px; }
+.vx-code input {
+  position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; border: 0; padding: 0; background: none;
+  font-size: 24px; color: transparent; caret-color: transparent; -webkit-text-fill-color: transparent; outline: none;
+}
+.vx-cells { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; pointer-events: none; }
+.vx-cells i {
+  height: 62px; border-radius: 16px; display: grid; place-items: center; font-style: normal;
+  font: 600 28px/1 -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif; color: #fff; font-variant-numeric: tabular-nums;
+  background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); transition: background .2s, box-shadow .2s, opacity .2s;
+}
+.vx-cells i.on { background: rgba(255,255,255,.11); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.7); }
+.vx-code.is-busy .vx-cells { opacity: .55; }
+.vx-code.is-bad .vx-cells { animation: vx-shake .36s ease; }
+@keyframes vx-shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+@media (prefers-reduced-motion: reduce) { .vx-code.is-bad .vx-cells { animation: none; } }
+#auth-view-code .vx-sub { overflow-wrap: anywhere; }
+.vx-panel {
+  /* Sits on the scene; opaque enough that nothing needs to blur it. */
+}
+.vx-panel > :first-child { margin-top: 0; }
+/* THE FORM CARD (1.01 final). The panel IS the card: it stands on the keyboard (bottom = --kb + a gap) instead of
+   carrying the keyboard as padding under a painted ::before, so on a small phone with the keys up the form scrolls
+   inside its own rounded box and the card can never end above its own links. Capped below the status bar. */
+.vx-views .vx-panel {
+  --vx-gap: max(calc(env(safe-area-inset-bottom, 0px) + 10px), 2vh);
+  left: clamp(12px, 6vw, 20px); right: clamp(12px, 6vw, 20px); max-width: 440px; margin: 0 auto;
+  bottom: calc(var(--kb, 0px) + var(--vx-gap));
+  padding: 22px clamp(8px, 4.5vw, 20px) 30px;
+  max-height: calc(100dvh - max(env(safe-area-inset-top, 0px), 12px) - 6px - var(--kb, 0px) - var(--vx-gap));
+  overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none;
+  border-radius: 30px; isolation: isolate;
+  background: linear-gradient(rgba(20,20,22,.58), rgba(6,6,7,.86)); -webkit-backdrop-filter: blur(26px) saturate(1.2); backdrop-filter: blur(26px) saturate(1.2);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.22), inset 0 0 0 1px rgba(255,255,255,.07), 0 -24px 70px rgba(0,0,0,.55);
+  transition: opacity .32s ease, transform .5s var(--vx-ease), visibility 0s .32s, bottom .25s var(--vx-ease), max-height .25s var(--vx-ease);
+}
+.vx-views .vx-panel:not([hidden]) {
+  transition: opacity .42s .1s ease, transform .6s .06s var(--vx-ease), visibility 0s, bottom .25s var(--vx-ease), max-height .25s var(--vx-ease);
+}
+.vx-views .vx-panel .vx-back { left: clamp(8px, 4.5vw, 20px); margin-left: max(0px, calc((100% - 2 * clamp(8px, 4.5vw, 20px) - 400px) / 2)); top: 22px; }
+.vx-views .vx-panel::-webkit-scrollbar { display: none; }
+/* Keys up: the same form, a little tighter, so most phones never need to scroll it at all. */
+body.kb-up .vx-views .vx-panel { padding-top: 16px; padding-bottom: 18px; }
+body.kb-up .vx-views .vx-panel .vx-back { top: 16px; }
+body.kb-up .vx-label { margin-top: 10px; }
+body.kb-up .vx-cta { margin-top: 16px; }
+body.kb-up .vx-err { margin-top: 8px; }
+
+html.is-native .vx-view:not(.vx-panel) { transition-duration: .25s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .vx-mark svg, .vx-l, .vx-btn { animation: none; }
+  .vx-view, .vx-view:not([hidden]), .vx-mark { transition: opacity .2s ease; }
+  .vx-auth.is-leaving { animation: none; opacity: 0; }
+}
+html[data-motion="none"] .vx-mark svg, html[data-motion="none"] .vx-l, html[data-motion="none"] .vx-btn { animation: none; }
+html[data-motion="full"] .vx-mark svg { animation: vxMarkIn 2.2s .35s cubic-bezier(.25,.6,.2,1) backwards; }
+
+/* Log out: the last row of your own profile list, where it can be found. */
+.pf-nav .pf-out { justify-content: center; }
+.pf-nav .pf-out .pf-tx { flex: none; color: #ff453a; font-weight: 600; }

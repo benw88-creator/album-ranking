@@ -1,7 +1,7 @@
 /* ================================================================
-   VINALL GAMES — the arcade, Recall, and the game sheets.
+   VINALL GAMES — the arcade and the game sheets.
 
-   Loaded last and scoped by id (#games-grid, #recall-modal, the game
+   Loaded last and scoped by id (#games-grid, the game
    modals), so nothing here can lose a source-order fight with the 300KB
    stylesheet above it — the trap this project has hit five times.
 
@@ -22,8 +22,6 @@
 :root {
   --arc-ease: cubic-bezier(.2, .8, .2, 1);
   --arc-spring: cubic-bezier(.34, 1.4, .64, 1);
-  /* Themed: the recall pair is the theme's pink and cyan slots. */
-  --hue-recall: var(--hue-3); --hue-recall-2: var(--hue-1);
 }
 
 /* ---- the arcade header: one marquee --------------------------------------
@@ -40,7 +38,7 @@
   padding: 26px 26px 24px; border-radius: 24px;
   background:
     radial-gradient(70% 140% at 0% 0%, color-mix(in srgb, var(--c-violet) 24%, transparent), transparent 62%),
-    radial-gradient(60% 140% at 100% 100%, color-mix(in srgb, var(--hue-recall) 20%, transparent), transparent 62%),
+    radial-gradient(60% 140% at 100% 100%, color-mix(in srgb, var(--hue-3) 20%, transparent), transparent 62%),
     linear-gradient(180deg, var(--surface), var(--bg));
   border: 1px solid color-mix(in srgb, var(--c-violet) 30%, rgba(255,255,255,.06));
 }
@@ -59,7 +57,7 @@
      letter-spacing ends that box before the last glyph's ink: the e lost
      its right edge. Pad the box, give the space back with the margin. */
   padding: .08em .14em .12em 0; margin: -.08em -.14em -.12em 0;
-  background: linear-gradient(90deg, var(--c-violet), var(--hue-recall) 55%, var(--c-cyan));
+  background: linear-gradient(90deg, var(--c-violet), var(--hue-3) 55%, var(--c-cyan));
   -webkit-background-clip: text; background-clip: text; color: transparent;
   filter: drop-shadow(0 0 22px color-mix(in srgb, var(--c-violet) 38%, transparent));
 }
@@ -88,13 +86,10 @@ html[data-motion="none"] #view-games .arc-title i { animation: none; }
 #games-grid.arcade .arc-label small { font: 400 12px/1 var(--font-body); letter-spacing: 0; text-transform: none; color: var(--text-faint); }
 
 /* Hues per GAME, not per position. */
-#recall-card    { --g: var(--hue-recall); }
 #drop-card      { --g: var(--c-violet); }
 #ew-card        { --g: var(--c-lime); }
 #war-card       { --g: var(--c-cyan); }
 #blitz-card     { --g: var(--hue-6); }
-#cover-card     { --g: var(--c-blue); }
-#coverx-card    { --g: color-mix(in srgb, var(--hue-3) 55%, var(--hue-6)); }
 #tracklist-card { --g: var(--gold); }
 #year-card      { --g: color-mix(in srgb, var(--hue-4) 60%, var(--hue-1)); }
 #hl-card        { --g: var(--hue-7); }
@@ -111,9 +106,8 @@ html[data-motion="none"] #view-games .arc-title i { animation: none; }
   box-shadow: none; transform: none;
   transition: transform 420ms var(--arc-ease), border-color 300ms var(--arc-ease), box-shadow 420ms var(--arc-ease);
 }
-/* The two flagships share the top row at the same size; neither is the
-   other's sidekick. */
-#games-grid.arcade .gc-feature { grid-column: span 6; min-height: 420px; padding: 30px; }
+/* The one flagship (Bid Wars) takes the whole top row. */
+#games-grid.arcade .gc-feature { grid-column: 1 / -1; min-height: 340px; padding: 30px; }
 #games-grid.arcade #drop-card, #games-grid.arcade #ew-card { grid-column: span 6; }
 
 /* The old layers, retired: the positional ::after motion and the corner
@@ -167,18 +161,6 @@ html[data-motion="none"] #view-games .arc-title i { animation: none; }
    rise), transform-only and slow. */
 #games-grid.arcade .gc-art { position: absolute; z-index: 1; pointer-events: none; top: 18px; right: 18px; transition: transform 520ms var(--arc-ease); }
 
-/* Recall: an equaliser that is the whole top of the card. */
-#recall-card .gc-art { justify-content: space-between; left: 30px; right: 30px; top: 30px; height: 44%; display: flex; align-items: flex-end; gap: 7px;
-  -webkit-mask-image: linear-gradient(to top, transparent, #000 45%); mask-image: linear-gradient(to top, transparent, #000 45%); }
-#recall-card .gc-art i { flex: 1; height: 100%; border-radius: 4px; transform-origin: bottom;
-  max-width: 9px; background: linear-gradient(180deg, var(--hue-recall-2), var(--hue-recall) 75%); opacity: .55;
-  animation: arcEq 2.4s ease-in-out infinite; }
-#recall-card .gc-art i:nth-child(4n+1) { animation-duration: 1.9s; animation-delay: -.3s; }
-#recall-card .gc-art i:nth-child(4n+2) { animation-duration: 2.7s; animation-delay: -1.1s; }
-#recall-card .gc-art i:nth-child(4n+3) { animation-duration: 2.2s; animation-delay: -.7s; }
-#recall-card .gc-art i:nth-child(5n)   { animation-duration: 3.1s; animation-delay: -1.9s; }
-@keyframes arcEq { 0%, 100% { transform: scaleY(.22); } 35% { transform: scaleY(.85); } 60% { transform: scaleY(.45); } 80% { transform: scaleY(.7); } }
-
 /* Daily Drop: a record turning, half off the card. */
 #drop-card .gc-art { top: -46px; right: -46px; width: 170px; height: 170px; border-radius: 50%;
   background:
@@ -219,12 +201,6 @@ html[data-motion="none"] #view-games .arc-title i { animation: none; }
 #blitz-card .gc-art i:nth-child(2) { background: linear-gradient(135deg, #2b2533, #1a1720); transform: translateX(-22px) rotate(-4deg); opacity: .9; }
 #blitz-card .gc-art i:nth-child(3) { background: linear-gradient(135deg, var(--g), color-mix(in srgb, var(--g) 40%, #0d0b12)); transform: rotate(7deg); }
 
-/* Guess the Cover: a sleeve with its picture in. */
-#cover-card .gc-art { width: 64px; height: 64px; border-radius: 10px; transform: rotate(6deg);
-  background: radial-gradient(circle at 60% 40%, color-mix(in srgb, var(--g) 80%, #fff) 0 14%, transparent 15%), linear-gradient(160deg, var(--g), color-mix(in srgb, var(--g) 30%, #0d0b12)); opacity: .85; }
-/* Cover EXTREME: a sleeve you only see the middle of. */
-#coverx-card .gc-art { width: 66px; height: 66px; border-radius: 10px; border: 1px dashed color-mix(in srgb, var(--g) 50%, transparent);
-  background: linear-gradient(var(--g), var(--g)) center / 22px 22px no-repeat; }
 /* Tracklist: a numbered list. */
 #tracklist-card .gc-art { display: grid; gap: 7px; width: 84px; }
 #tracklist-card .gc-art i { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--g) 55%, transparent); }
@@ -260,7 +236,6 @@ html[data-motion="none"] #view-games .arc-title i { animation: none; }
   #games-grid.arcade .game-card p { display: none; }
   #games-grid.arcade .gc-feature p { display: block; font-size: 14px; }
   #games-grid.arcade .gc-art { top: 14px; right: 14px; transform: scale(.78); transform-origin: top right; }
-  #recall-card .gc-art { left: 20px; right: 20px; top: 22px; transform: none; height: 40%; }
   #war-card .gc-art { left: 20px; right: 20px; top: 22px; transform: none; gap: 8px; }
   #war-card .bw-sleeves, #war-card .bw-bids { gap: 7px; }
   #war-card .bw-bids { height: 24px; }
@@ -274,232 +249,6 @@ html[data-motion="none"] #view-games .arc-title i { animation: none; }
   html:not([data-motion="full"]) #games-grid.arcade .gc-art, html:not([data-motion="full"]) #games-grid.arcade .gc-art i { animation: none !important; }
 }
 html[data-motion="none"] #games-grid.arcade .gc-art, html[data-motion="none"] #games-grid.arcade .gc-art i { animation: none !important; }
-
-/* ================================================================
-   RECALL — the stage
-   The record is the room. Rings of sound come off the sleeve, a record
-   slides out from behind it while the clip plays, the waveform and the
-   ladder of lengths are one instrument, and every answer lands with a
-   change of light rather than a line of text alone. Its own pink and
-   cyan, fixed: the sleeve's colours would give the answer away.
-   ================================================================ */
-#recall-modal .modal-panel {
-  --rc: var(--hue-recall); --rc2: var(--hue-recall-2); --rc-dim: color-mix(in srgb, var(--hue-recall) 16%, transparent);
-  max-width: 500px; padding: 26px 28px 26px; isolation: isolate;
-  /* Scrolls rather than clips: on a short desktop window the controls were
-     cut off below the panel with no way to reach them. x stays hidden for the
-     rings; the rings live in .rc-atmos, which is inset:0 and clips itself, so
-     their scale never adds scroll height. */
-  overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
-  background: radial-gradient(90% 55% at 50% 0%, color-mix(in srgb, var(--rc) 12%, var(--bg)), transparent 70%), var(--bg);
-  border: 1px solid rgba(255,255,255,.07);
-}
-#recall-modal .rc-atmos { position: absolute; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
-/* Centred on the sleeve, not on a guessed offset: --rx/--ry/--rs are the
-   art's measured centre and size (placeRings() in the Recall screen), and
-   the fallbacks only matter for the first frame. */
-#recall-modal .rc-atmos i {
-  position: absolute; left: var(--rx, 50%); top: var(--ry, 210px); width: var(--rs, 300px); height: var(--rs, 300px);
-  margin: calc(var(--rs, 300px) / -2) 0 0 calc(var(--rs, 300px) / -2); border-radius: 50%;
-  border: 1px solid color-mix(in srgb, var(--rc) 30%, transparent); opacity: 0;
-  animation: rcRingOut 7.5s linear infinite; will-change: transform, opacity;
-}
-#recall-modal .rc-atmos i:nth-child(2) { animation-delay: -2.5s; border-color: color-mix(in srgb, var(--rc2) 26%, transparent); }
-#recall-modal .rc-atmos i:nth-child(3) { animation-delay: -5s; }
-#recall-modal .rc-atmos b { position: absolute; left: -10%; right: -10%; bottom: -30%; height: 60%; border-radius: 50%;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--rc) 18%, transparent), transparent); transition: opacity 600ms var(--arc-ease); }
-@keyframes rcRingOut { 0% { transform: scale(.55); opacity: 0; } 15% { opacity: .9; } 100% { transform: scale(2.3); opacity: 0; } }
-#recall-modal.rc-playing .rc-atmos i { animation-duration: 2.6s; }
-#recall-modal.rc-miss .rc-atmos b { background: radial-gradient(closest-side, rgba(255,80,80,.28), transparent); }
-#recall-modal.rc-win .rc-atmos b { background: radial-gradient(closest-side, color-mix(in srgb, var(--rc2) 30%, transparent), transparent); }
-#recall-modal.rc-win .rc-atmos i { animation: rcRingWin 1.4s var(--arc-ease) both; border-width: 2px; }
-#recall-modal.rc-win .rc-atmos i:nth-child(2) { animation-delay: .12s; } #recall-modal.rc-win .rc-atmos i:nth-child(3) { animation-delay: .24s; }
-@keyframes rcRingWin { 0% { transform: scale(.7); opacity: 1; } 100% { transform: scale(2.6); opacity: 0; } }
-
-/* Head. */
-#recall-modal .rc-top { margin-bottom: 18px; }
-#recall-modal .rc-wordmark { font: 800 15px/1 var(--font-display); letter-spacing: .3em; }
-#recall-modal .rc-score { font: 700 20px/1 var(--font-mono); letter-spacing: -.02em;
-  background: linear-gradient(90deg, var(--rc), var(--rc2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
-#recall-modal .rc-streak { font: 600 11px/1 var(--font-mono); letter-spacing: .06em; padding: 7px 11px; }
-#recall-modal .rc-streak.lit { color: #fff; border-color: color-mix(in srgb, var(--rc) 45%, transparent); background: color-mix(in srgb, var(--rc) 16%, transparent); }
-#recall-modal .rc-streak.lit .rc-flame { color: var(--rc); }
-#recall-modal .modal-close { background: rgba(255,255,255,.05); border-color: rgba(255,255,255,.1); border-radius: 50%; width: 36px; height: 36px; }
-
-/* The record and its sleeve. */
-/* The sleeve gives way to the window's height first, so a 720px desktop
-   window or a phone with its keyboard up still shows the controls. */
-#recall-modal { --rc-w: clamp(150px, min(66vw, calc(var(--app-h, 100dvh) * .88 - 470px)), 268px); }
-#recall-modal .rc-deck { position: relative; width: var(--rc-w); margin: 4px auto 0; }
-#recall-modal .rc-disc {
-  position: absolute; inset: 4%; border-radius: 50%; z-index: 0;
-  background:
-    radial-gradient(circle, #0b0910 0 4%, var(--rc) 4.5% 14%, #160c18 14.5% 17%, transparent 17.5%),
-    conic-gradient(from 30deg, rgba(255,255,255,.08), transparent 18%, rgba(255,255,255,.05) 50%, transparent 68%, rgba(255,255,255,.08)),
-    repeating-radial-gradient(circle, rgba(255,255,255,.05) 0 1px, transparent 1px 4px),
-    radial-gradient(circle, #1a1620, #070609 75%);
-  box-shadow: 0 20px 40px rgba(0,0,0,.6);
-  translate: 0 0; transition: translate 700ms var(--arc-ease);
-  animation: rcSpin 3.2s linear infinite; animation-play-state: paused;
-}
-@keyframes rcSpin { to { transform: rotate(360deg); } }
-#recall-modal.rc-playing .rc-disc { translate: 26% 0; animation-play-state: running; }
-#recall-modal #recall-play.revealed .rc-disc { translate: 30% 0; }
-#recall-modal .rc-art {
-  max-width: none; width: 100%; position: relative; z-index: 1; border-radius: 18px;
-  background: radial-gradient(circle at 30% 25%, #2a2233, #120f17 70%);
-  box-shadow: 0 30px 60px -20px rgba(0,0,0,.9), 0 0 0 1px rgba(255,255,255,.07);
-  transition: box-shadow 700ms var(--arc-ease);
-}
-#recall-modal .rc-art.loading { animation: none; }
-#recall-modal .rc-art.loading::before {
-  content: ''; position: absolute; inset: 0; z-index: 2;
-  background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.07) 50%, transparent 70%);
-  animation: rcShimmer 1.3s linear infinite;
-}
-@keyframes rcShimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
-#recall-modal .rc-art.open { box-shadow: 0 30px 70px -18px rgba(0,0,0,.9), 0 0 0 1px rgba(255,255,255,.12), 0 0 60px -10px color-mix(in srgb, var(--rc) 45%, transparent); }
-#recall-modal.rc-win .rc-art.open { box-shadow: 0 30px 70px -18px rgba(0,0,0,.9), 0 0 0 2px color-mix(in srgb, var(--rc2) 70%, transparent), 0 0 80px -6px color-mix(in srgb, var(--rc2) 50%, transparent); }
-
-/* The tape: waveform and the ladder of lengths, one instrument. */
-#recall-modal .rc-tape { width: var(--rc-w); margin: 18px auto 0; }
-
-/* The ten-second clock: a bar that drains and the seconds left. */
-#recall-modal .rc-timer { width: var(--rc-w); margin: 12px auto 0; display: flex; align-items: center; gap: 10px; transition: opacity 300ms var(--arc-ease); }
-#recall-modal .rc-timer > b { flex: 1; height: 4px; border-radius: 4px; background: rgba(255,255,255,.08); overflow: hidden; }
-#recall-modal .rc-timer i { display: block; height: 100%; border-radius: inherit; transform-origin: left; background: linear-gradient(90deg, var(--rc2), var(--rc)); transition: transform 120ms linear; }
-#recall-modal .rc-timer span { min-width: 5.2ch; text-align: right; font: 700 13px/1 var(--font-mono); color: var(--text-dim); font-variant-numeric: tabular-nums; }
-#recall-modal .rc-timer.idle { opacity: .5; }
-#recall-modal .rc-timer.run span { color: #fff; }
-#recall-modal #recall-play.revealed .rc-timer { opacity: 0; }
-#recall-modal .rc-wave { max-width: none; height: 44px; margin: 0; align-items: center; gap: 3px; }
-#recall-modal .rc-wave i { border-radius: 2px; background: rgba(255,255,255,.12); transform-origin: center; transition: background-color 400ms var(--arc-ease); }
-#recall-modal .rc-wave i.lit { background: linear-gradient(180deg, var(--rc2), var(--rc)); }
-#recall-modal.rc-playing .rc-wave i.lit { animation: rcBarLive 900ms ease-in-out infinite alternate; }
-#recall-modal.rc-playing .rc-wave i.lit:nth-child(3n) { animation-duration: 700ms; }
-#recall-modal.rc-playing .rc-wave i.lit:nth-child(4n+1) { animation-duration: 1100ms; }
-@keyframes rcBarLive { from { transform: scaleY(.75); } to { transform: scaleY(1.08); } }
-#recall-modal .rc-wave .rc-head { background: #fff; box-shadow: 0 0 12px rgba(255,255,255,.7); }
-#recall-modal .rc-steps { position: relative; height: 26px; margin-top: 8px; display: block; }
-#recall-modal .rc-steps i {
-  position: absolute; top: 0; transform: translateX(-50%); padding: 5px 8px; border-radius: 999px; font: 600 10.5px/1 var(--font-mono);
-  color: var(--text-faint); background: none; border: 1px solid transparent; white-space: nowrap;
-}
-#recall-modal .rc-steps i:last-child { transform: translateX(-90%); }
-#recall-modal .rc-steps i::before { content: ''; position: absolute; left: 50%; top: -7px; width: 1px; height: 6px; background: rgba(255,255,255,.2); }
-#recall-modal .rc-steps i.done { color: color-mix(in srgb, var(--rc) 70%, #fff); }
-#recall-modal .rc-steps i.now { color: #fff; background: color-mix(in srgb, var(--rc) 24%, transparent); border-color: color-mix(in srgb, var(--rc) 60%, transparent); animation: rcStepIn 520ms var(--arc-spring) both; }
-@keyframes rcStepIn { from { scale: .6; opacity: 0; } to { scale: 1; opacity: 1; } }
-
-/* The play control: a tactile pill whose own body fills with the clip. */
-#recall-modal .rc-hear {
-  position: relative; overflow: hidden; isolation: isolate; margin: 14px auto 0;
-  min-width: 176px; height: 58px; padding: 0 26px 0 10px; gap: 14px; justify-content: flex-start;
-  border-radius: 999px; color: #fff; font: 600 18px/1 var(--font-mono); letter-spacing: -.02em;
-  background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.03));
-  border: 1px solid rgba(255,255,255,.12);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 14px 30px -14px rgba(0,0,0,.8);
-  transition: transform 160ms var(--arc-ease), border-color 300ms var(--arc-ease), box-shadow 300ms var(--arc-ease);
-}
-#recall-modal .rc-hear::before {
-  content: ''; position: absolute; inset: 0; z-index: -1; transform-origin: left; transform: scaleX(var(--p, 0));
-  background: linear-gradient(90deg, color-mix(in srgb, var(--rc) 40%, transparent), color-mix(in srgb, var(--rc2) 32%, transparent));
-}
-#recall-modal .rc-hear .rc-play-ico {
-  width: 38px; height: 38px; border: 0; border-radius: 50%; flex: 0 0 auto; position: relative;
-  background: linear-gradient(135deg, var(--rc), color-mix(in srgb, var(--rc) 60%, var(--rc2)));
-  box-shadow: 0 6px 16px -4px color-mix(in srgb, var(--rc) 70%, transparent);
-}
-#recall-modal .rc-hear .rc-play-ico::after { content: ''; position: absolute; left: 15px; top: 12px; border-left: 11px solid #fff; border-top: 7px solid transparent; border-bottom: 7px solid transparent; }
-#recall-modal .rc-hear.on { border-color: color-mix(in srgb, var(--rc) 55%, transparent); box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 0 0 5px color-mix(in srgb, var(--rc) 14%, transparent); }
-#recall-modal .rc-hear.on .rc-play-ico::after { left: 13px; top: 12px; width: 4px; height: 14px; border: 0; background: #fff; box-shadow: 8px 0 0 #fff; }
-#recall-modal .rc-hear:active:not(:disabled) { transform: scale(.965); }
-#recall-modal .rc-hear:disabled { opacity: .45; }
-
-/* The answer. */
-#recall-modal .rc-answer { margin-top: 22px; }
-#recall-modal .rc-answer input {
-  height: 56px; padding: 0 52px 0 18px; border-radius: 16px; font-size: 16px;
-  background: rgba(255,255,255,.04); border: 1.5px solid rgba(255,255,255,.12);
-  transition: border-color 220ms var(--arc-ease), box-shadow 220ms var(--arc-ease), background-color 220ms var(--arc-ease);
-}
-#recall-modal .rc-answer input:focus { border-color: var(--rc); background: rgba(255,255,255,.06); box-shadow: 0 0 0 4px color-mix(in srgb, var(--rc) 16%, transparent); }
-#recall-modal .rc-key { position: absolute; right: 12px; top: 28px; transform: translateY(-50%); pointer-events: none;
-  min-width: 28px; height: 26px; display: grid; place-items: center; border-radius: 7px; font: 600 13px/1 var(--font-mono);
-  color: var(--text-faint); background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); border-bottom-width: 2px; }
-#recall-modal .rc-answer.picked input { border-color: var(--rc2); box-shadow: 0 0 0 4px color-mix(in srgb, var(--rc2) 14%, transparent); }
-#recall-modal .rc-answer.picked .rc-key { color: #06222a; background: var(--rc2); border-color: var(--rc2); }
-#recall-modal .rc-answer.shake input { border-color: #ff6b6b; }
-#recall-modal .rc-sugg { top: calc(100% + 8px); background: var(--surface-2); border-color: rgba(255,255,255,.1); border-radius: 16px; padding: 6px; box-shadow: 0 24px 50px -16px rgba(0,0,0,.9); }
-#recall-modal .rc-sug { min-height: 46px; padding: 10px 12px; border-radius: 10px; align-items: center; }
-#recall-modal .rc-sug + .rc-sug { border-top: 0; }
-#recall-modal .rc-sug span { font-weight: 600; }
-#recall-modal .rc-sug:hover { background: rgba(255,255,255,.05); }
-#recall-modal .rc-sug.on { background: color-mix(in srgb, var(--rc) 16%, transparent); box-shadow: inset 3px 0 0 var(--rc); }
-#recall-modal .rc-verdict { min-height: 20px; margin-top: 12px; font-size: 13.5px; color: var(--text-dim); }
-#recall-modal .rc-verdict.bad { color: #ff8a8a; }
-#recall-modal .rc-controls { margin-top: 10px; gap: 10px; }
-#recall-modal .rc-controls .btn-primary { height: 52px; border-radius: 16px; background: linear-gradient(100deg, var(--rc), color-mix(in srgb, var(--rc) 45%, var(--rc2)) 60%, var(--rc2)); color: #12060d; font-size: 16px; }
-#recall-modal .rc-skip { height: 52px; border-radius: 16px; padding: 0 18px; background: rgba(255,255,255,.03); border-color: rgba(255,255,255,.12); color: var(--text-dim); }
-#recall-modal .rc-skip:hover { border-color: rgba(255,255,255,.3); color: #fff; }
-
-/* The reveal. */
-#recall-modal .rc-reveal.on { margin-top: 22px; animation: rcRevealIn 600ms var(--arc-ease) both; }
-@keyframes rcRevealIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
-#recall-modal .rc-rev-head { font-size: 11px; letter-spacing: .24em; }
-#recall-modal .rc-rev-head.good { color: var(--rc2); }
-#recall-modal .rc-rev-head.bad { color: #ff8a8a; }
-#recall-modal .rc-rev-head b { font: 700 24px/1 var(--font-mono); background: linear-gradient(90deg, var(--rc), var(--rc2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
-#recall-modal .rc-rev-title { font: 800 clamp(26px, 6vw, 34px)/1.05 var(--font-display); letter-spacing: -.04em; margin-top: 10px; }
-#recall-modal .rc-rev-actions .btn-primary { height: 50px; border-radius: 16px; background: #fff; color: #0b0910; }
-
-/* Lobby and summary. */
-#recall-modal .rc-lobby-art { position: relative; height: 190px; margin: 0 0 18px; display: grid; place-items: center; }
-#recall-modal .rc-lobby-art .rc-disc { inset: auto; position: relative; width: 170px; height: 170px; translate: none; animation-duration: 6s; animation-play-state: running; }
-#recall-modal .rc-ladder { position: absolute; left: 0; right: 0; bottom: 4px; display: flex; justify-content: center; gap: 8px; }
-#recall-modal .rc-ladder i { font: 600 11px/1 var(--font-mono); font-style: normal; padding: 7px 10px; border-radius: 999px; background: rgba(11,9,16,.8); border: 1px solid rgba(255,255,255,.12); color: var(--text-dim); backdrop-filter: blur(6px); }
-#recall-modal .rc-ladder i:first-child { color: #fff; border-color: color-mix(in srgb, var(--rc) 60%, transparent); background: color-mix(in srgb, var(--rc) 22%, rgba(11,9,16,.85)); }
-#recall-modal .rc-pitch { font: 650 clamp(22px, 5vw, 28px)/1.15 var(--font-display); letter-spacing: -.03em; color: var(--text); margin-bottom: 22px; }
-#recall-modal #recall-lobby .rc-big { height: 58px; border-radius: 18px; font-size: 17px; background: linear-gradient(100deg, var(--rc), var(--rc2)); color: #12060d; }
-#recall-modal .rc-second { height: 52px; border-radius: 16px; background: rgba(255,255,255,.03); border-color: rgba(255,255,255,.12); }
-#recall-modal .rc-final { font: 800 clamp(64px, 18vw, 96px)/1 var(--font-display); letter-spacing: -.05em; background: linear-gradient(90deg, var(--rc), var(--rc2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
-
-@media (max-width: 699px) {
-  #recall-modal .modal-panel { padding: 22px 20px 20px; }
-  #recall-modal { --rc-w: clamp(150px, min(62vw, calc(var(--app-h, 100dvh) * .84 - 450px)), 232px); }
-  /* Keyboard up: everything a round needs fits above the keys with no
-     scrolling (2026-11-02, measured at 375pt with a 308pt keyboard: the
-     stack was 569px for 481px of room). The sleeve gives way first, then
-     the air between the pieces; nothing is hidden. */
-  body.kb-up #recall-modal .modal-panel { padding: 14px 18px 12px; }
-  body.kb-up #recall-modal { --rc-w: 76px; }
-  body.kb-up #recall-modal .rc-top { margin-bottom: 4px; }
-  body.kb-up #recall-modal .rc-deck { margin-top: 0; }
-  body.kb-up #recall-modal .rc-art { border-radius: 12px; }
-  body.kb-up #recall-modal .rc-tape { width: min(100%, 260px); margin-top: 10px; }
-  body.kb-up #recall-modal .rc-wave { height: 26px; }
-  body.kb-up #recall-modal .rc-steps { margin-top: 6px; }
-  body.kb-up #recall-modal .rc-timer { width: min(100%, 260px); margin-top: 6px; }
-  body.kb-up #recall-modal .rc-hear { height: 46px; margin-top: 8px; }
-  body.kb-up #recall-modal .rc-hear .rc-play-ico { width: 32px; height: 32px; }
-  body.kb-up #recall-modal .rc-hear .rc-play-ico::after { left: 12px; top: 9px; }
-  body.kb-up #recall-modal .rc-hear.on .rc-play-ico::after { left: 10px; top: 9px; }
-  body.kb-up #recall-modal .rc-answer { margin-top: 12px; }
-  body.kb-up #recall-modal .rc-answer input { height: 50px; }
-  body.kb-up #recall-modal .rc-key { top: 25px; }
-  body.kb-up #recall-modal .rc-verdict { min-height: 0; margin-top: 6px; }
-  body.kb-up #recall-modal .rc-verdict:empty { margin-top: 0; }
-  body.kb-up #recall-modal .rc-controls { margin-top: 8px; }
-  body.kb-up #recall-modal .rc-controls .btn-primary, body.kb-up #recall-modal .rc-skip { height: 46px; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  html:not([data-motion="full"]) #recall-modal .rc-atmos i, html:not([data-motion="full"]) #recall-modal .rc-disc,
-  html:not([data-motion="full"]) #recall-modal .rc-wave i, html:not([data-motion="full"]) #recall-modal .rc-art.loading::before { animation: none !important; }
-  html:not([data-motion="full"]) #recall-modal .rc-atmos i { opacity: .25; transform: scale(1.2); }
-}
-html[data-motion="none"] #recall-modal .rc-atmos i, html[data-motion="none"] #recall-modal .rc-disc,
-html[data-motion="none"] #recall-modal .rc-wave i, html[data-motion="none"] #recall-modal .rc-art.loading::before { animation: none !important; }
 
 /* ================================================================
    THE OTHER GAME SHEETS — one family, each in its own colour
@@ -541,7 +290,7 @@ html[data-motion="none"] #recall-modal .rc-wave i, html[data-motion="none"] #rec
 :is(#game, #drop-modal, #ew-modal, #blitz-modal, #hl-modal, #war-modal) :is(.seg, .drop-mode, .ew-mode, .hl-mode) button.active { background: var(--gh); color: #0b0910; }
 :is(#game, #drop-modal, #ew-modal, #blitz-modal, #hl-modal, #war-modal) .btn-primary { min-height: 50px; border-radius: 14px; }
 
-/* Guess the Cover / Tracklist / Year: a HUD, and a sleeve worth looking at. */
+/* Tracklist / Year: a HUD, and a sleeve worth looking at. */
 #game .g-bar { padding: 10px 16px; border-radius: 999px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); font: 600 12px/1 var(--font-mono); }
 #game .g-cover-wrap { border-radius: 18px; box-shadow: 0 30px 60px -24px rgba(0,0,0,.9), 0 0 0 1px rgba(255,255,255,.08); }
 #game .g-final-num { font: 800 clamp(64px, 16vw, 96px)/1 var(--font-display); letter-spacing: -.05em; color: var(--gh); }

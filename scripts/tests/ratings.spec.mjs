@@ -20,15 +20,21 @@ test('rating edits preserve history, and deletion requires confirmation', async 
   await page.locator('#ask-yes').click();
   await expect.poll(() => page.evaluate(() => !!loadAlbums()['100'])).toBeFalsy();
 });
+// Since the cinematic sign-in (2026-12-03) the sheet opens on its welcome view, and
+// authMsg() turns the backend's invalid_credentials into plain words; the raw
+// "Invalid login credentials" is never what a person reads.
 test('a failed sign-in restores the form and shows the backend error', async ({ page }) => {
   await start(page);
   await page.evaluate(() => goToView('profile'));
   await page.locator('#prof-login').click();
+  await page.locator('#auth-email-open').click();
   await page.locator('#auth-email').fill('local-test@example.test');
   await page.locator('#auth-pass').fill('wrong-password');
   await page.route('**/auth/v1/token?**', route => route.fulfill({ status: 400, json: { code: 'invalid_credentials', msg: 'Invalid login credentials' } }));
   await page.locator('#auth-submit').click();
-  await expect(page.locator('#auth-error')).toContainText('Invalid login credentials');
+  await expect(page.locator('#auth-error')).toContainText(/email and password don.t match/);
+  await expect(page.locator('#auth-error')).not.toContainText('Invalid login credentials');
+  await expect(page.locator('#auth-pass')).toHaveValue('wrong-password');
   await expect(page.locator('#auth-submit')).toBeEnabled();
   await page.keyboard.press('Escape');
   await expect(page.locator('#auth-modal')).not.toHaveClass(/open/);
@@ -37,7 +43,12 @@ test('nested confirmations keep their parent open and restore its focus', async 
   await start(page);
   await page.evaluate(() => goToView('profile'));
   await page.locator('#prof-login').click();
+  // The cinematic sign-in opens on its welcome view; the password field lives
+  // in the email view behind "Continue with email".
+  await page.locator('#auth-email-open').click();
+  await expect(page.locator('#auth-pass')).toBeVisible();
   await page.locator('#auth-pass').focus();
+  await expect(page.locator('#auth-pass')).toBeFocused();
   await page.evaluate(() => { window.confirmationAnswer = null; ask({ title: 'Local confirmation', danger: true }).then(v => { window.confirmationAnswer = v; }); });
   await expect(page.locator('#ask-no')).toBeFocused();
   await page.keyboard.press('Escape');

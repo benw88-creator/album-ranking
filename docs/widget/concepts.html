@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><title>VINALL widget concepts</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--w:158px;--f:-apple-system,"SF Pro Display","SF Pro",Inter,"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif}
+*{box-sizing:border-box;margin:0}
+body{background:#2b2b2e;color:#fff;font-family:var(--f);padding:28px 32px 40px;width:1180px}
+h1{font-size:15px;font-weight:600;letter-spacing:.04em;margin-bottom:4px}
+p.sub{font-size:12px;color:#9a9aa0;margin-bottom:22px}
+.row{display:flex;align-items:flex-start;gap:22px;margin-bottom:30px}
+.lab{width:150px;flex:none;padding-top:6px}
+.lab b{display:block;font-size:13px;font-weight:600;margin-bottom:4px}
+.lab span{font-size:11px;line-height:1.4;color:#9a9aa0;display:block}
+.lab i{font-style:normal;font-size:11px;font-weight:600;display:inline-block;margin-top:6px;padding:2px 7px;border-radius:99px}
+.keep{background:#fff;color:#000}.kill{background:#48484c;color:#d0d0d4}
+.cap{font-size:10px;color:#8a8a90;margin-top:6px;text-align:center;letter-spacing:.03em}
+.w{width:var(--w);height:var(--w);background:#000;border-radius:22px;position:relative;overflow:hidden;font-family:var(--f);box-shadow:0 0 0 .5px #ffffff22}
+.lock{width:72px;height:72px;border-radius:50%;background:#ffffff1f;position:relative;display:grid;place-items:center}
+svg{position:absolute;inset:0;width:100%;height:100%}
+.num{position:absolute;font-weight:700;letter-spacing:-.03em;line-height:1;color:#fff}
+.lbl{position:absolute;font-size:9px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:#ffffff8c}
+.hollow{color:transparent;-webkit-text-stroke:1.6px #ffffffd0}
+.center{left:0;right:0;text-align:center}
+</style></head><body>
+<h1>VINALL widget — small (158 × 158 pt) · concepts</h1>
+<p class="sub">Black ground, white only, no gradients, no icons from the catalogue. Rendered with a fallback font (no SF Pro on Windows); the native widget uses SF Pro. Left of each pair = streak banked today · right = not yet today.</p>
+<div id="root"></div>
+<script>
+const C=(r)=>2*Math.PI*r;
+function ring(r,frac,w=2.6,op=1,extra=''){const c=C(r);return `<circle cx="79" cy="79" r="${r}" fill="none" stroke="#fff" stroke-opacity="${op}" stroke-width="${w}" stroke-linecap="round" stroke-dasharray="${frac*c} ${c}" transform="rotate(-90 79 79)" ${extra}/>`}
+function track(r,op=.14){return `<circle cx="79" cy="79" r="${r}" fill="none" stroke="#fff" stroke-opacity="${op}" stroke-width="2.6"/>`}
+const W=(inner,cap)=>`<div><div class="w">${inner}</div><div class="cap">${cap}</div></div>`;
+const row=(t,d,tag,kind,items)=>`<div class="row"><div class="lab"><b>${t}</b><span>${d}</span><i class="${kind}">${tag}</i></div>${items.join('')}</div>`;
+const R=[];
+
+// A numeral only
+R.push(row('A · Numeral','Number and one status mark. Cleanest, but a status mark that small is the only state cue.','Fallback','kill',[
+ W(`<div class="lbl" style="left:16px;top:16px">Day streak</div><svg><circle cx="132" cy="22" r="7" fill="#fff"/><path d="M128.6 22.2l2.6 2.6 4.4-5" stroke="#000" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="num" style="left:14px;bottom:10px;font-size:92px">47</div>`,'done'),
+ W(`<div class="lbl" style="left:16px;top:16px">Day streak</div><svg><circle cx="132" cy="22" r="6.3" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1.5"/></svg><div class="num hollow" style="left:14px;bottom:10px;font-size:92px">47</div>`,'not yet')]));
+
+// C week dots (the reference, monochrome)
+const dots=(n)=>[0,1,2,3,4,5,6].map(i=>`<circle cx="${22+i*19}" cy="132" r="6" ${i<n?'fill="#fff"':'fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="1.4"'}/>`).join('');
+R.push(row('C · Week dots','The mock-up\'s pattern in black and white. Seven dots at 158 pt are 6 pt each: reads as a habit tracker, not VINALL, and "Thu" cannot be shown without a locale.','Reject','kill',[
+ W(`<div class="lbl" style="left:16px;top:16px">Day streak</div><div class="num" style="left:16px;top:34px;font-size:60px">47</div><svg>${dots(5)}</svg>`,'done'),
+ W(`<div class="lbl" style="left:16px;top:16px">Day streak</div><div class="num" style="left:16px;top:34px;font-size:60px">47</div><svg>${dots(4)}</svg>`,'not yet')]));
+
+// D needle
+const grooves=[50,42,34].map(r=>`<circle cx="79" cy="86" r="${r}" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="1"/>`).join('');
+R.push(row('D · Needle','Tonearm down on the record = banked; lifted and resting = not yet. On-brand idea, but the arm is 2 px at this size and the state is not readable at arm\'s length.','Reject','kill',[
+ W(`<svg><circle cx="79" cy="86" r="58" fill="#0b0b0b" stroke="#fff" stroke-opacity=".5"/>${grooves}<circle cx="79" cy="86" r="9" fill="#fff"/><path d="M142 14 L112 44 L96 66" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="142" cy="14" r="5" fill="#fff"/></svg><div class="num" style="left:14px;bottom:9px;font-size:30px">47</div>`,'needle down'),
+ W(`<svg><circle cx="79" cy="86" r="58" fill="#0b0b0b" stroke="#fff" stroke-opacity=".5"/>${grooves}<circle cx="79" cy="86" r="9" fill="#fff" fill-opacity=".5"/><path d="M142 14 L148 54 L146 72" stroke="#fff" stroke-opacity=".6" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="142" cy="14" r="5" fill="#fff" fill-opacity=".6"/></svg><div class="num" style="left:14px;bottom:9px;font-size:30px;opacity:.6">47</div>`,'needle up')]));
+
+// B ring static
+R.push(row('B · Groove ring (static)','Number inside one record-groove ring. Banked = closed solid ring, numeral solid. Not yet = open ring with a gap, hollow numeral. Two states, one glance.','Good','keep',[
+ W(`<svg>${track(66)}${ring(66,1,2.8)}</svg><div class="num center" style="top:42px;font-size:62px">47</div><div class="lbl center" style="top:108px">Day streak</div>`,'done'),
+ W(`<svg>${track(66)}${ring(66,.82,2.8,.9)}</svg><div class="num center hollow" style="top:42px;font-size:62px">47</div><div class="lbl center" style="top:108px">Open to keep it</div>`,'not yet')]));
+
+// B+ draining (recommended)
+const tail=(frac)=>{const a=(-90+frac*360)*Math.PI/180;return `<circle cx="${79+66*Math.cos(a)}" cy="${79+66*Math.sin(a)}" r="4.2" fill="#fff"/>`};
+R.push(row('E · Groove ring, draining (recommended)','As B, but when not banked the ring is the time left in the streak day (UTC). A bright bead rides the end of the arc. It shortens through the day with no network and no reloads. Adults only; 13–17 get static B.','Recommend','keep',[
+ W(`<svg>${track(66)}${ring(66,1,2.8)}</svg><div class="num center" style="top:42px;font-size:62px">47</div><div class="lbl center" style="top:108px">Day streak</div>`,'banked · ring closed'),
+ W(`<svg>${track(66)}${ring(66,.78,2.8)}${tail(.78)}</svg><div class="num center hollow" style="top:42px;font-size:62px">47</div><div class="lbl center" style="top:108px">Ends 1:00 am</div>`,'not yet · 18 h left'),
+ W(`<svg>${track(66)}${ring(66,.16,2.8)}${tail(.16)}</svg><div class="num center hollow" style="top:42px;font-size:62px">47</div><div class="lbl center" style="top:108px">Ends 1:00 am</div>`,'not yet · 3 h 50 left'),
+ W(`<svg>${track(66)}</svg><div class="num center" style="top:42px;font-size:62px;opacity:.9">0</div><div class="lbl center" style="top:108px">Start a streak</div>`,'streak ended'),
+ W(`<svg>${track(66)}</svg><div class="num center" style="top:56px;font-size:20px;letter-spacing:.3em;padding-left:.3em">VINALL</div><div class="lbl center" style="top:104px">Sign in to begin</div>`,'signed out')]));
+
+// lock screen
+R.push(row('Lock Screen (iOS 16+)','accessoryCircular. System tints it; ring + numeral survive monochrome. Cheap second surface.','Include','keep',[
+ `<div><div class="lock"><svg viewBox="0 0 72 72"><circle cx="36" cy="36" r="31" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="3"/><circle cx="36" cy="36" r="31" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-dasharray="${C(31)} ${C(31)}" transform="rotate(-90 36 36)"/></svg><div style="font-size:26px;font-weight:700;letter-spacing:-.03em;position:relative">47</div></div><div class="cap">banked</div></div>`,
+ `<div><div class="lock"><svg viewBox="0 0 72 72"><circle cx="36" cy="36" r="31" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="3"/><circle cx="36" cy="36" r="31" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-dasharray="${.4*C(31)} ${C(31)}" transform="rotate(-90 36 36)"/></svg><div style="font-size:26px;font-weight:700;letter-spacing:-.03em;position:relative;opacity:.7">47</div></div><div class="cap">not yet</div></div>`]));
+document.getElementById('root').innerHTML=R.join('');
+</script></body></html>

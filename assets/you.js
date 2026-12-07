@@ -268,6 +268,7 @@
     var g = gather();
     ym.counts = { albums: g.albums.length, songs: g.songs.length };
     if (!g.any) {
+      if (U2) setOn(false);
       host.innerHTML = '<div class="ym-empty"><span class="ym-kicker">Your music</span><h1 class="ym-title">Bring your library in.</h1>' +
         '<p>Your music turns what you saved and played on Spotify into ratings, one record at a time. Start by importing your Spotify data.</p>' +
         '<button class="btn-primary" data-ym-act="import">Import from Spotify</button></div>';
@@ -284,6 +285,8 @@
     var head = '<div class="ym-head"><div><span class="ym-kicker">Your music</span><h1 class="ym-title">Rate what you play.</h1></div>' +
       '<div class="ym-ring" style="--p:' + pct + '"><b>' + done + '</b><small>of ' + ym.goal + '</small></div></div>' +
       '<div class="ym-tabs" role="tablist">' + ['albums', 'songs'].map(function (t) { return '<button role="tab" data-ym-tab="' + t + '" aria-selected="' + (ym.tab === t) + '">' + (t === 'albums' ? 'Albums' : 'Songs') + '<em>' + n(ym.counts[t]) + '</em></button>'; }).join('') + '</div>';
+    if (x && U2) { paintCard(host, x); return; }
+    if (U2) setOn(false);
     if (x && ym.tab === 'songs') { paintFeed(host, head); return; }
     feedStop();
     if (!x) {
@@ -313,6 +316,157 @@
     var sl = $('ym-slider');
     if (sl && window.GlowSlider) GlowSlider.enhance(sl, { className: 'gs-ym' });
     prefetch();
+  }
+  /* ================================================================
+     UI2 (1.01 final repairs): ONE SCREEN, FOR YOU'S CARD
+     ================================================================
+     Your music under UI2 is For You's card (the same .fy-* component and its
+     CSS in ui2-discover.css), filled with your imports: the reason pill says how
+     you know it, the sleeve plays the song's clip, title + artist sit beside
+     three small circles (previous, undo, skip), and the slim score tray rates
+     it: songs 1–10, albums 1–100, letting go of the slider IS the rating, as on
+     For You. Nothing scrolls: ‹ › and a sideways swipe on the sleeve move
+     through the queue. The import panel opens over it from the top row. */
+  var U2 = document.documentElement.classList.contains('u2');
+  var IC2 = {
+    prev: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg>',
+    next: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 5.5 16 12l-6.5 6.5"/></svg>',
+    undo: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7 4.5 11.5 9 16"/><path d="M5 11.5h9a5 5 0 0 1 0 10h-2"/></svg>',
+    imp: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/><path d="M5 19.5h14"/></svg>'
+  };
+  function setOn(on) {
+    var v = $('view-yourmusic'); if (!v) return;
+    v.classList.toggle('ym2-on', !!on); if (!on) v.classList.remove('ym2-manage');
+    document.documentElement.classList.toggle('ym2-static', !!on && document.body.dataset.section === 'yourmusic');
+    // The top row lives in the back bar, beside the back circle (one row, aligned by the bar itself).
+    var bb = v.querySelector('.back-bar'), old = bb && bb.querySelector('.ym2-top'), top = $('ym-body').querySelector('.ym2-top');
+    if (old && (top || !on)) old.remove();
+    if (on && bb && top) bb.appendChild(top);
+  }
+  function paintCard(host, x) {
+    feedStop();
+    var isAlb = x.kind === 'album', max = isAlb ? 100 : 10;
+    var am = !!(window.Rights && Rights.ON);
+    var done = ym.session.length, pct = Math.min(100, done / ym.goal * 100);
+    var chips = [];
+    if (x.plays) chips.push('Played ' + n(x.plays) + (x.plays === 1 ? ' time' : ' times'));
+    if (x.liked) chips.push('Liked on Spotify');
+    if (x.saved) chips.push('Saved on Spotify');
+    if (isAlb && x.tracks > 1) chips.push(x.tracks + ' of its songs imported');
+    var why = chips.slice(0, 2).join(' · ') || 'From your Spotify';
+    var sub2 = esc(x.artist || '') + (!isAlb && x.album ? ' · ' + esc(x.album) : '');
+    host.innerHTML =
+      '<div class="ym2-top">' +
+        '<div class="fy-seg ym2-seg" role="tablist">' + ['songs', 'albums'].map(function (t) { return '<button role="tab" data-ym-tab="' + t + '" aria-selected="' + (ym.tab === t) + '" class="' + (ym.tab === t ? 'active' : '') + '">' + (t === 'albums' ? 'Albums' : 'Songs') + ' <em>' + n(ym.counts[t]) + '</em></button>'; }).join('') + '</div>' +
+        '<span class="ym-ring ym2-ring" style="--p:' + pct + '" aria-label="' + done + ' of ' + ym.goal + ' rated this session"><b>' + done + '</b></span>' +
+        '<button class="ym2-imp" data-ym-act="manage" aria-label="Import and listening data">' + IC2.imp + '</button>' +
+      '</div>' +
+      '<article class="fy-card fy-unset ym2-card" id="ym-card" data-kind="' + x.kind + '" style="--fy-tint:#ffb340">' +
+        '<div class="fy-why">' + esc(why) + '</div>' +
+        '<div class="fy-art-wrap"><button class="fy-art" data-ym-play aria-label="' + (isAlb ? esc(x.name) : 'Play or pause the preview of ' + esc(x.name)) + '">' +
+          (x.art ? '<img class="fy-main" src="' + esc(th(x.art, 600)) + '" alt="" decoding="async" draggable="false">' : '<span class="ymf-noart"></span>') +
+          '<span class="fy-cue"></span></button></div>' +
+        '<div class="fy-meta"><div class="fy-mrow"><div class="fy-mtext">' +
+          '<div class="fy-head"><span class="fy-eq" aria-hidden="true"><i></i><i></i><i></i></span><span class="fy-title">' + esc(x.name) + '</span></div>' +
+          '<div class="fy-sub">' + sub2 + '</div></div>' +
+          '<div class="fy-acts">' +
+            '<button class="fy-like" data-ym-act="prev" aria-label="Previous"' + (ym.i > 0 ? '' : ' disabled') + '>' + IC2.prev + '</button>' +
+            '<button class="fy-like" data-ym-act="undo" aria-label="Undo last rating"' + (ym.undo.length ? '' : ' disabled') + '>' + IC2.undo + '</button>' +
+            '<button class="fy-like" data-ym-act="skip" aria-label="Skip for now">' + IC2.next + '</button>' +
+          '</div></div>' +
+          (am && !isAlb ? '<div class="fy-am">' + Rights.badge(x.link || ('https://music.apple.com/gb/search?term=' + encodeURIComponent((x.artist || '') + ' ' + (x.name || ''))), 's') + '<span>' + Rights.courtesy + '</span></div>' : '') +
+        '</div>' +
+        '<div class="fy-rate"><div class="fy-rl"><span class="fy-rk">Your score</span>' +
+          '<output id="ym-val">–</output>' +
+          '<button class="btn-primary fy-save" data-ym-act="rate2">Drag to score</button></div>' +
+          '<input type="range" id="ym-slider" min="1" max="' + max + '" step="1" value="' + (isAlb ? ym.val : 7) + '" aria-label="Your score for this ' + (isAlb ? 'album, out of 100' : 'song, out of 10') + '">' +
+        '</div>' +
+      '</article>';
+    setOn(true);
+    var sl = $('ym-slider'), card = $('ym-card');
+    if (sl && window.GlowSlider) GlowSlider.enhance(sl, { className: 'gs-fy', axis: true, onRelease: function () {
+      card.classList.remove('fy-unset'); paintVal2(); rateCur(+sl.value);
+    } });
+    fitCard();
+    prefetch();
+  }
+  function paintVal2() {
+    var sl = $('ym-slider'), o = $('ym-val'), card = $('ym-card'); if (!sl || !o || !card) return;
+    var v = +sl.value, s100 = +sl.max === 10 ? v * 10 : v;
+    o.textContent = v; card.style.setProperty('--fy-tint', col(s100));
+    var b = card.querySelector('.fy-save'); if (b) b.textContent = 'Rate ' + v;
+  }
+  // The card's measured edges, as For You's fitFeed does: under the top row, over the nav.
+  function fitCard() {
+    var card = $('ym-card'); if (!card) return;
+    var top = document.querySelector('#view-yourmusic .ym2-top'), nav = document.getElementById('modes');
+    var ceil = top ? Math.round(top.getBoundingClientRect().bottom) + 10 : 110;
+    var floor = nav && innerWidth < 700 ? Math.round(innerHeight - nav.getBoundingClientRect().top) + 14 : 24;
+    var h = innerHeight - ceil - floor;
+    card.style.height = Math.max(320, h) + 'px';
+    var cs = getComputedStyle(card), avail = h - (parseFloat(cs.paddingTop) || 0) - (parseFloat(cs.paddingBottom) || 0);
+    var w = card.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+    var rows = [].filter.call(card.querySelectorAll('.fy-why, .fy-mrow, .fy-am, .fy-rate'), function (r) { return r.getClientRects().length; });
+    rows.forEach(function (r) { avail -= r.getBoundingClientRect().height; });
+    avail -= (parseFloat(cs.rowGap) || 0) * rows.length;
+    card.style.setProperty('--fy-art', Math.max(96, Math.floor(Math.min(w, avail))) + 'px');
+  }
+  function playCard2(gesture) {
+    var x = cur(), c = $('ym-card');
+    if (!x || !c || x.kind !== 'song' || !window.VinalAudio) return;
+    if (c.classList.contains('is-playing')) { _playTok++; try { VinalAudio.stop(); } catch (e) {} c.classList.remove('is-playing'); return; }
+    var mine = ++_playTok;
+    try { VinalAudio.stop(); if (gesture) VinalAudio.prime(); } catch (e) {}
+    c.classList.add('is-loading');
+    Promise.resolve(VinalAudio.play({ artist: x.artist, title: x.name, album: x.album || '' }, 30)).catch(function () { return false; }).then(function (ok) {
+      if (mine !== _playTok || !c.isConnected) return;
+      c.classList.remove('is-loading');
+      if (ok === true) { c.classList.add('is-playing'); _unlocked = true; } else c.classList.add('no-clip');
+    });
+  }
+  function move(d) {
+    var to = ym.i + d;
+    if (to < 0 || to >= ym.queue.length) { if (to >= ym.queue.length) { ym.i = ym.queue.length; paintYm(); } return; }
+    _playTok++; try { if (window.VinalAudio) VinalAudio.stop(); } catch (e) {}
+    ym.i = to; paintYm();
+    if (_unlocked && ym.tab === 'songs') setTimeout(function () { playCard2(false); }, 60);
+  }
+  function wireCard() {
+    var v = $('view-yourmusic'); if (!v || v._ym2) return; v._ym2 = true;
+    v.addEventListener('click', function (e) {
+      var b = e.target.closest('button, .ym2-scrim'); if (!b || !$('ym-card') && !b.classList.contains('ym2-scrim') && !b.classList.contains('ym2-close')) return;
+      if (b.hasAttribute('data-ym-play')) { e.stopPropagation(); if (v._swiped) return; playCard2(true); return; }
+      var a = b.dataset.ymAct;
+      if (a === 'prev') { e.stopPropagation(); move(-1); }
+      else if (a === 'manage') {
+        e.stopPropagation();
+        var li = document.getElementById('listening-import');
+        if (li && !li.querySelector('.ym2-close')) { var x = document.createElement('button'); x.type = 'button'; x.className = 'ym2-close'; x.setAttribute('aria-label', 'Close'); x.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>'; li.insertBefore(x, li.firstChild); }
+        // the panel when it has something to show; otherwise the import flow itself
+        if (li && li.closest('#view-yourmusic') && li.querySelector('.section-head')) v.classList.add('ym2-manage'); else if (window.SpotifyBridge) SpotifyBridge.open('intro');
+      }
+      else if (a === 'rate2') { e.stopPropagation(); var c = $('ym-card'), sl = $('ym-slider'); if (c && sl && !c.classList.contains('fy-unset')) rateCur(+sl.value); }
+      else if (b.classList.contains('ym2-scrim') || b.classList.contains('ym2-close')) { e.stopPropagation(); v.classList.remove('ym2-manage'); }
+    }, true);
+    v.addEventListener('input', function (e) { if (e.target.id === 'ym-slider' && $('ym-card')) { $('ym-card').classList.remove('fy-unset'); paintVal2(); } });
+    // Sideways on the sleeve moves through the queue; a vertical move is left alone.
+    var sx = 0, sy = 0, on = false;
+    v.addEventListener('pointerdown', function (e) { if (!e.target.closest('#ym-card .fy-art')) return; on = true; sx = e.clientX; sy = e.clientY; v._swiped = false; });
+    v.addEventListener('pointerup', function (e) {
+      if (!on) return; on = false;
+      var dx = e.clientX - sx, dy = e.clientY - sy;
+      if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4) { v._swiped = true; setTimeout(function () { v._swiped = false; }, 350); move(dx < 0 ? 1 : -1); }
+    });
+    v.addEventListener('pointercancel', function () { on = false; });
+    window.addEventListener('resize', function () { if ($('ym-card')) fitCard(); });
+    // Leaving Your music: the screen lock goes with it.
+    new MutationObserver(function () { if (document.body.dataset.section !== 'yourmusic') { document.documentElement.classList.remove('ym2-static'); var c = $('ym-card'); if (c) c.classList.remove('is-playing', 'is-loading'); } else if ($('ym-card')) { document.documentElement.classList.add('ym2-static'); fitCard(); } })
+      .observe(document.body, { attributes: true, attributeFilter: ['data-section'] });
+    // The import panel over the card: a scrim and a close circle around #listening-import.
+    var li = document.getElementById('listening-import');
+    if (li && !v.querySelector('.ym2-scrim')) {
+      var s = document.createElement('button'); s.type = 'button'; s.className = 'ym2-scrim'; s.setAttribute('aria-label', 'Close'); v.appendChild(s);
+    }
   }
   // The next few records' details, so rating one never waits on the network.
   function prefetch() {
@@ -345,6 +499,7 @@
       }
       ym.undo.push(x); ym.session.push({ kind: x.kind, art: x.art, score: score });
       if (window.buzz) buzz('tap');
+      if (U2 && $('ym-card')) { if (ym.session.length % 10 === 0 && window.toast) toast(ym.session.length + ' rated'); $('ym-card').classList.add('out'); setTimeout(function () { ym.i++; ym.busy = false; paintYm(); if (_unlocked && ym.tab === 'songs') setTimeout(function () { playCard2(false); }, 60); }, window.motionReduced && motionReduced() ? 0 : 160); return; }
       if (x.kind === 'song' && feedOn()) { ym.busy = false; feedRated(x, score); return; }
       var c = $('ym-card'); if (c) c.classList.add('out');
       if (ym.session.length % 10 === 0 && window.toast) toast(ym.session.length + ' rated');
@@ -544,6 +699,7 @@
     if (s && +s.value !== ym.val) s.value = ym.val;
     if (s && s._gs) s._gs.sync();
     if (b) b.textContent = 'Rate ' + ym.val;
+    if (U2 && $('ym-card')) { $('ym-card').classList.remove('fy-unset'); paintVal2(); }
   }
   function wireYm() {
     var host = $('view-yourmusic'); if (!host || host._wired) return; host._wired = true;
@@ -558,7 +714,8 @@
       else if (a === 'undo') undo();
       else if (a === 'import' && window.SpotifyBridge) SpotifyBridge.open('intro');
     });
-    host.addEventListener('input', function (e) { if (e.target.id === 'ym-slider') setVal(+e.target.value); });
+    // ym.val is the album score; the UI2 song card's slider (1–10) shares the id and must not write it.
+    host.addEventListener('input', function (e) { if (e.target.id === 'ym-slider' && !(U2 && +e.target.max === 10)) setVal(+e.target.value); });
     document.addEventListener('keydown', function (e) {
       if (window.currentMode !== 'yourmusic' || document.querySelector('.modal.open')) return;
       if (e.target && e.target.closest && e.target.closest('input[type=text], textarea')) return;
@@ -590,6 +747,7 @@
   });
   wireYm();
   wireFeed();
+  if (U2) wireCard();
   window.YouUI = { tasteHtml: tasteHtml, enhanceTaste: enhanceTaste, depthHtml: depthHtml, depthTile: depthTile, aboutTeaser: aboutTeaser,
                    renderAbout: renderAbout, renderYourMusic: renderYourMusic, depth: depthNow, community: community };
 })();

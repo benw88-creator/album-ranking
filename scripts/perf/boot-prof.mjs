@@ -1,0 +1,30 @@
+// Cold signed-in boot profile: CPU 4x, Supabase mocked (fast), Apple rights, apple-crate.
+import { chromium } from 'playwright';
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
+const root = process.argv[2], CP = process.env.CHROME_PATH;
+const crate = JSON.parse(fs.readFileSync(path.join(root, 'scripts/perf/apple-crate.json'), 'utf8'));
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
+const server = http.createServer((req, res) => { const u = new URL(req.url, 'http://x'); const f = path.join(root, u.pathname === '/' ? '/index.html' : decodeURIComponent(u.pathname)); fs.stat(f, (e, st) => { if (e || !st.isFile()) return res.writeHead(404).end(); res.writeHead(200, { 'Content-Type': types[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(res); }); });
+await new Promise(r => server.listen(0, '127.0.0.1', r)); const base = 'http://127.0.0.1:' + server.address().port;
+const b = await chromium.launch({ executablePath: CP });
+const ctx = await b.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
+const ME = '00000000-0000-4000-8000-0000000000a1', USER = { id: ME, aud: 'authenticated', role: 'authenticated', user_metadata: { age_band: 'adult', first_name: 'P' } };
+await ctx.route('**/*', async route => { const u = new URL(route.request().url()); if (u.origin === base && !u.pathname.startsWith('/api/')) return route.continue(); if (u.pathname === '/auth/v1/user') return route.fulfill({ json: USER }); if (u.hostname.endsWith('supabase.co')) { await new Promise(r => setTimeout(r, 120)); return route.fulfill({ json: route.request().headers().accept?.includes('object+json') ? null : [] }); } await new Promise(r => setTimeout(r, 150)); return route.fulfill({ json: {} }); });
+await ctx.addInitScript(([u, crate]) => { if (sessionStorage.s) return; sessionStorage.s = 1; const now = Math.floor(Date.now() / 1000);
+  localStorage.setItem('sb-cqfxyebejpkyhswolrwi-auth-token', JSON.stringify({ access_token: 'test.' + btoa(JSON.stringify({ sub: u.id, exp: now + 3600 })) + '.x', token_type: 'bearer', expires_in: 3600, expires_at: now + 3600, refresh_token: 'test', user: u }));
+  localStorage.setItem('vinall_local_owner', u.id); localStorage.setItem('crate_onboard_v1', JSON.stringify({ v: 3, f: 2, done: true, step: 99 })); localStorage.setItem('vinall_ui2', '1'); localStorage.setItem('vinall_onb2', '0'); localStorage.setItem('vinall_rights', 'apple'); localStorage.setItem('vinall_policy_seen', '1.10');
+  const rec = {}; for (let k = 0; k < 4; k++) crate.forEach((c, i) => { const id = c.id + (k ? 'x' + k : ''); rec[id] = Object.assign({}, c, { id, score: 55 + (i * 13) % 45, ratedAt: Date.now() - (i + k * 30) * 864e5 }); }); localStorage.setItem('crate_albums_v1', JSON.stringify(rec)); }, [USER, crate]);
+const page = await ctx.newPage(); const cdp = await ctx.newCDPSession(page);
+await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 }); await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 500 }); await cdp.send('Profiler.start');
+await page.goto(base + '/', { waitUntil: 'commit' });
+await page.waitForFunction(() => { const h = document.getElementById('view-home'); return h && h.offsetHeight > 200; }, null, { timeout: 30000 });
+const homeAt = await page.evaluate(() => performance.now());
+await page.waitForTimeout(2500);
+const { profile } = await cdp.send('Profiler.stop');
+const marks = await page.evaluate(() => { const n = performance.getEntriesByType('navigation')[0]; const p = performance.getEntriesByType('paint').map(e => e.name + ' ' + Math.round(e.startTime)); return { dcl: Math.round(n.domContentLoadedEventEnd), load: Math.round(n.loadEventEnd), paint: p, boot: window.__vxBoot }; });
+console.log(JSON.stringify({ homeAt: Math.round(homeAt), ...marks }));
+// self time by function (top 25), sampled until home+2.5s
+const byId = new Map(profile.nodes.map(n => [n.id, n])); const self = new Map(); const dt = profile.timeDeltas;
+profile.samples.forEach((id, i) => { const n = byId.get(id); const cf = n.callFrame; const k = (cf.functionName || '(anon)') + ' ' + (cf.url.split('/').pop().split('?')[0] || cf.url) + ':' + (cf.lineNumber + 1); self.set(k, (self.get(k) || 0) + (dt[i] || 0)); });
+[...self.entries()].sort((a, b) => b[1] - a[1]).slice(0, 28).forEach(([k, v]) => console.log((v / 1000).toFixed(0).padStart(6) + 'ms ' + k));
+await b.close(); server.close();

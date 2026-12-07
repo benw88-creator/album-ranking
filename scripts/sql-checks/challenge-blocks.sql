@@ -1,6 +1,6 @@
 -- Rolled-back check for 20261117120000_challenge_respects_blocks.sql (applies it
 -- inside the transaction, with throwaway users). Run on LAB:
---   supabase db query --linked --project-ref obqwjntjlyuawmybkddm -f scripts/sql-checks/challenge-blocks.sql
+--   supabase db query --linked --project-ref cqfxyebejpkyhswolrwi -f scripts/sql-checks/challenge-blocks.sql
 begin;
 -- VINALL 1.1 (2026-11-17): a challenge cannot reach somebody who blocked you.
 --

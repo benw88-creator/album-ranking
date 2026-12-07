@@ -16,7 +16,8 @@
 (function () {
   'use strict';
   var MAX = 280;
-  var _cache = {};            // skey -> { at, rows, profs, liked }
+  var pending = new Map(), closeTimer;
+  var _cache = Object.create(null);            // skey -> { at, rows, profs, liked }
   var _active = null;         // { card, item }
   var _sheet = null, _sort = 'top', _sending = false;
   var _off = false;           // migration missing → stay quiet
@@ -57,32 +58,64 @@
   }
 
   /* ---- data --------------------------------------------------------- */
+  function clearViewer() {
+    pending.clear();
+    _cache = Object.create(null);
+    _active = _openCard = _openItem = null;
+    if (_sheet) {
+      _sheet.classList.remove('in', 'open');
+      _sheet.querySelector('.sc-list').replaceChildren();
+      _sheet.querySelector('textarea').value = '';
+    }
+  }
+  window.addEventListener('vinall-viewer-change', clearViewer);
+  window.addEventListener('vinall-blocks-change', clearViewer);
+
   async function load(key, force) {
     var c = _cache[key];
     if (c && !force && Date.now() - c.at < 60000) return c;
-    var client = sb();
+    if (pending.has(key)) return pending.get(key);
+    var cache = _cache;
+    var task = fetchThread(key).then(function (data) {
+      if (cache === _cache && !data.error) {
+        // Bound memory on long listening sessions. Keep the currently open thread.
+        if (Object.keys(cache).length >= 48 && !cache[key]) {
+          var oldest = Object.keys(cache).filter(k => !_openItem || k !== _openItem.skey)
+            .sort((a, b) => cache[a].at - cache[b].at)[0];
+          delete cache[oldest];
+        }
+        cache[key] = data;
+      }
+      return data;
+    });
+    pending.set(key, task);
+    try { return await task; }
+    finally { if (pending.get(key) === task) pending.delete(key); }
+  }
+  async function fetchThread(key) {
+    var client = sb(), u = me();
     if (!client || _off) return { at: Date.now(), rows: [], profs: {}, liked: {} };
-    var res = await client.from('song_comments').select('id,user_id,body,likes,created_at,hidden')
-      .eq('song_key', key).order('created_at', { ascending: false }).limit(200);
+    var [res] = await Promise.all([
+      client.from('song_comments').select('id,user_id,body,likes,created_at,hidden')
+      .eq('song_key', key).order('created_at', { ascending: false }).limit(200),
+      window.loadBlocks ? loadBlocks() : null
+    ]);
     if (res.error) {
       if (/does not exist|schema cache|relation/i.test(res.error.message || '')) _off = true;
+      else if (window.reportIssue) reportIssue('song comments read failed', { e: String(res.error.message || res.error) });
       return { at: Date.now(), rows: [], profs: {}, liked: {}, error: true };
     }
-    try { if (window.loadBlocks) await loadBlocks(); } catch (x) {}
     var rows = (res.data || []).filter(function (r) { return !(window.isBlocked && isBlocked(r.user_id)); });
     var ids = rows.map(function (r) { return r.user_id; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
     var profs = {}, liked = {};
-    if (ids.length) {
-      var p = await client.from('profiles').select('id,username,avatar_url').in('id', ids);
-      (p.data || []).forEach(function (x) { profs[x.id] = x; });
-    }
-    var u = me();
-    if (u && rows.length) {
-      var l = await client.from('song_comment_likes').select('comment_id').eq('user_id', u.id).in('comment_id', rows.map(function (r) { return r.id; }));
-      (l.data || []).forEach(function (x) { liked[x.comment_id] = 1; });
-    }
-    c = _cache[key] = { at: Date.now(), rows: rows, profs: profs, liked: liked };
-    return c;
+    var [profiles, likes] = await Promise.all([
+      ids.length ? client.from('profiles').select('id,username,avatar_url').in('id', ids) : {},
+      u && rows.length ? client.from('song_comment_likes').select('comment_id').eq('user_id', u.id).in('comment_id', rows.map(r => r.id)) : {}
+    ]);
+    (profiles.data || []).forEach(x => { profs[x.id] = x; });
+    (likes.data || []).forEach(x => { liked[x.comment_id] = 1; });
+    if ((profiles.error || likes.error) && window.reportIssue) reportIssue('song comments profiles/likes read failed', { e: String((profiles.error || likes.error).message || '') });
+    return { at: Date.now(), rows, profs, liked, error: !!(profiles.error || likes.error) };
   }
 
   /* ---- the card: count + the thread's best line ------------------- */
@@ -101,7 +134,7 @@
     var r = best(data.rows);
     if (!r) { peek.classList.remove('on'); peek.hidden = true; return; }
     var pr = data.profs[r.user_id], name = pr ? pr.username : 'someone';
-    peek.innerHTML = (pr && pr.avatar_url ? '<img src="' + e(pr.avatar_url) + '" alt="" loading="lazy" onerror="this.remove()">' : '') +
+    peek.innerHTML = (pr && window.Avatar ? Avatar.html({ id: r.user_id, username: pr.username, avatar_url: pr.avatar_url }) : (pr && pr.avatar_url ? '<img src="' + e(pr.avatar_url) + '" alt="" loading="lazy" onerror="this.remove()">' : '')) +
       '<b></b><span></span>' + (n > 1 ? '<em>+' + (n - 1) + '</em>' : '');
     peek.querySelector('b').textContent = name;
     peek.querySelector('span').textContent = soften(r.body);
@@ -177,13 +210,15 @@
   var _openItem = null, _openCard = null;
   async function open(item, card) {
     if (!item) return;
+    clearTimeout(closeTimer);
     var m = build();
     _openItem = item; _openCard = card || null;
     var art = m.querySelector('.sc-art'); if (item.art) { art.src = item.art; art.hidden = false; } else art.hidden = true;
     m.querySelector('.sc-song').textContent = (item.title || '') + (item.artist ? ' · ' + item.artist : '');
     m.querySelector('.sc-err').textContent = '';
     var ta = m.querySelector('textarea'); ta.placeholder = me() ? 'Add a comment…' : 'Log in to comment';
-    m.querySelector('.sc-list').innerHTML = '<div class="sc-loading"><i></i><i></i><i></i></div>';
+    if (_cache[item.skey]) renderList();
+    else m.querySelector('.sc-list').innerHTML = '<div class="sc-loading"><i></i><i></i><i></i></div>';
     // Escape and the back button close modals by removing `open` alone, so
     // `in` may still be set from last time; clear it or the sheet would not slide.
     m.classList.remove('in');
@@ -191,13 +226,20 @@
     void m.offsetWidth;
     requestAnimationFrame(function () { m.classList.add('in'); });
     if (window.buzz) buzz('tap');
-    try { await load(item.skey, true); } catch (x) {}
-    if (_openItem === item) renderList();
+    try {
+      var data = await load(item.skey, true);
+      if (_openItem !== item) return;
+      if (data.error && !_off && !_cache[item.skey]) m.querySelector('.sc-list').textContent = 'Couldn’t load comments. Reopen to retry.';
+      else renderList();
+    } catch (x) {
+      if (_openItem === item && !_cache[item.skey]) m.querySelector('.sc-list').textContent = 'Couldn’t load comments. Reopen to retry.';
+    }
   }
   function close() {
     if (!_sheet) return;
     _sheet.classList.remove('in');
-    setTimeout(function () { _sheet.classList.remove('open'); }, reduced() ? 0 : 260);
+    clearTimeout(closeTimer);
+    closeTimer = setTimeout(function () { _sheet.classList.remove('open'); }, reduced() ? 0 : 260);
     if (_openCard && _openItem && _cache[_openItem.skey]) paintCard(_openCard, _cache[_openItem.skey]);
   }
 
@@ -221,7 +263,7 @@
     }
     list.innerHTML = sorted(d).map(function (r, k) {
       var pr = d.profs[r.user_id], name = pr ? pr.username : 'deleted account', mine = u && u.id === r.user_id;
-      var av = pr && pr.avatar_url ? '<img src="' + e(pr.avatar_url) + '" alt="" loading="lazy">' : '<span>' + e((name[0] || '?').toUpperCase()) + '</span>';
+      var av = pr && window.Avatar ? Avatar.html({ id: r.user_id, username: pr.username, avatar_url: pr.avatar_url }) : (pr && pr.avatar_url ? '<img src="' + e(pr.avatar_url) + '" alt="" loading="lazy">' : '<span>' + e((name[0] || '?').toUpperCase()) + '</span>');
       return '<div class="sc-row' + (r.hidden ? ' is-hidden' : '') + '" style="--k:' + Math.min(k, 12) + '">' +
         '<button class="sc-av" data-cuser="' + (pr ? e(r.user_id) : '') + '" aria-label="' + e(name) + '">' + av + '</button>' +
         '<div class="sc-body">' +
@@ -247,20 +289,23 @@
     _sending = true;
     var btn = _sheet.querySelector('.sc-send'); btn.disabled = true;
     try {
-      var it = _openItem;
+      var it = _openItem, viewerCache = _cache;
       var res = await sb().rpc('song_comment_add', { p_key: it.skey, p_body: body,
         p_at_ms: null, p_title: it.title || null, p_artist: it.artist || null });
+      if (_cache !== viewerCache) return;
       if (res.error) throw res.error;
       var row = Array.isArray(res.data) ? res.data[0] : res.data;
       var d = _cache[it.skey] || (_cache[it.skey] = { at: Date.now(), rows: [], profs: {}, liked: {} });
       d.rows.unshift(row);
       var u = me(); if (u && !d.profs[u.id]) { try { d.profs[u.id] = await Cloud.fetchProfile(u.id); } catch (x) {} }
+      if (_openItem !== it || _cache !== viewerCache) return;
       ta.value = ''; ta.style.height = 'auto'; ta.dispatchEvent(new Event('input'));
       _sort = 'new'; renderList();
       var first = _sheet.querySelector('.sc-row'); if (first) first.classList.add('fresh');
       if (window.buzz) buzz('good');
       if (window.track) track('song_comment', {});
     } catch (x) {
+      if (_openItem !== it || _cache !== viewerCache) return;
       err.textContent = reasonOf(x); if (window.buzz) buzz('bad');
     } finally { _sending = false; btn.disabled = false; }
   }
@@ -269,6 +314,8 @@
     if (!me()) { close(); if (window.Cloud) Cloud.openAuth(); return; }
     var id = btn.dataset.clike, d = _cache[_openItem.skey]; if (!d) return;
     var row = d.rows.find(function (r) { return r.id === id; }); if (!row) return;
+    if (btn.disabled) return;
+    btn.disabled = true;
     var on = !d.liked[id];
     // Optimistic, and put back if the server says no.
     d.liked[id] = on ? 1 : 0; row.likes = Math.max(0, (row.likes || 0) + (on ? 1 : -1));
@@ -276,8 +323,11 @@
     if (on) { btn.classList.remove('pop'); void btn.offsetWidth; btn.classList.add('pop'); if (window.buzz) buzz('tap'); }
     var q = on ? sb().from('song_comment_likes').insert({ comment_id: id, user_id: me().id })
                : sb().from('song_comment_likes').delete().eq('comment_id', id).eq('user_id', me().id);
-    var res = await q;
+    var res;
+    try { res = await q; } catch (error) { res = { error }; }
+    btn.disabled = false;
     if (res.error && !/duplicate/i.test(res.error.message || '')) {
+      if (window.reportIssue) reportIssue('song comment like failed', { e: String(res.error.message || res.error) });
       d.liked[id] = on ? 0 : 1; row.likes = Math.max(0, row.likes + (on ? -1 : 1));
       btn.classList.toggle('on', !on); btn.lastChild.textContent = row.likes || '';
     }

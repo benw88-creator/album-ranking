@@ -65,13 +65,14 @@ async function signIn(page, opts = {}) {
       expires_at: status && new Date(Date.now() + (db.pro ? 365 : -3) * DAY).toISOString(), since: status && new Date(Date.now() - 40 * DAY).toISOString() } });
   });
   db.ever = !!(opts.pro || opts.lapsed);
-  await page.addInitScript(([u, albums]) => {
+  await page.addInitScript(([u, albums, opts]) => {
     const now = Math.floor(Date.now() / 1000);
     localStorage.setItem('sb-cqfxyebejpkyhswolrwi-auth-token', JSON.stringify({ access_token: 'test.' + btoa(JSON.stringify({ sub: u.id, exp: now + 3600 })) + '.x', token_type: 'bearer', expires_in: 3600, expires_at: now + 3600, refresh_token: 'test', user: u }));
     localStorage.setItem('vinall_local_owner', u.id);
     localStorage.setItem('crate_onboard_v1', JSON.stringify({ done: true, at: Date.now(), step: 99 }));
     localStorage.setItem('crate_albums_v1', JSON.stringify(albums));
-  }, [user, crate()]);
+    if (!opts.hidden) localStorage.setItem('vinall_pro', '1');   // Pro is hidden until 1.02 unless a tester opts in
+  }, [user, crate(), opts]);
   return db;
 }
 async function boot(page) {
@@ -194,10 +195,24 @@ test('member: Stats and Looks tabs; Which artist never names an artist you rate 
   await cards(page, 'looks', ['.px-looks']);
   await page.evaluate(() => goToView('profile'));
   await expect(page.locator('#view-profile .prof-name .pro-badge')).toHaveText('PRO');
-  await expect(page.locator('#view-profile .prof-head')).toHaveClass(/prolook-bg-grooves/);
+  await expect(page.locator('#view-profile .prof-head, #view-profile .yd-head')).toHaveClass(/prolook-bg-grooves/);
   await shot(page, 'pro-profile');
 });
 
+test('1.01: without the tester opt-in Pro shows nowhere (Shop, About You, Settings, Pro page, menu)', async ({ page }) => {
+  await signIn(page, { hidden: true });
+  await boot(page);
+  expect(await page.evaluate(() => Pro.surface())).toBe(false);
+  await page.evaluate(() => goToView('rewards'));
+  await expect(page.locator('#store')).toBeAttached();
+  await page.waitForTimeout(300);
+  await expect(page.locator('#pro-shelf')).toHaveCount(0);
+  await page.evaluate(() => goToView('about'));
+  await page.waitForTimeout(300);
+  await expect(page.locator('.pro-dna-entry')).toHaveCount(0);
+  await expect(page.locator('#set-pro')).toHaveCount(0);
+  await expect(page.locator('#view-pro [data-pro-pay]')).toHaveCount(0);
+});
 test('Pro across the app: About You, the Shop and Settings show the free version to free accounts', async ({ page }) => {
   await signIn(page);
   await boot(page);

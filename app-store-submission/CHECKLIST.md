@@ -26,7 +26,7 @@ Not a problem by itself — flagging it because it changes what "ready to submit
 ## 2. App Store screenshots
 
 - ⏳ **You say these are done.** I searched the repo for them (`*.png`/`*.jpg` outside icons/assets) and found nothing, so they must live outside the project folder — point me at the folder/path and I'll actually check sizes, clipping and content against the five-shot list below rather than take it on trust. Until I've looked, I'm not marking this ✅.
-- Shot list, for reference (from `STORE-SUBMISSION.md`): Home/Today question card · album page with rating+note+player bar · Taste match with evidence · Cover Fire mid-run · The Collection shelf.
+- Shot list, for reference (from `docs/archive/STORE-SUBMISSION.md`): Home/Today question card · album page with rating+note+player bar · Taste match with evidence · Cover Fire mid-run · The Collection shelf.
 - Required sizes if not already matched: 6.9" iPhone (1320×2868px) is the current required set; 13" iPad (2064×2752px) only if iPad is a supported device.
 - Quick self-check if I can't see them: no clipped text at the notch/safe-area, no placeholder content, no admin-only UI or debug overlays visible, not the Spotify-import file picker.
 
@@ -36,12 +36,12 @@ Not a problem by itself — flagging it because it changes what "ready to submit
 
 All copy is in [`APP-STORE-CONNECT-COPY.md`](./APP-STORE-CONNECT-COPY.md) in this folder, ready to paste. Summary of what's settled vs. open:
 
-- ✅ **Name, subtitle, keywords, description, promotional text** — drafted in `STORE-SUBMISSION.md`, copied and lightly checked for char limits in the copy file. Re-read before pasting; it describes features (Lore, Liner Notes-adjacent "Today") that are live, and omits Liner Notes/year-grid correctly (switched off, `DIARY_ON = false`).
+- ✅ **Name, subtitle, keywords, description, promotional text** — drafted in `docs/archive/STORE-SUBMISSION.md`, copied and lightly checked for char limits in the copy file. Re-read before pasting; it describes features (Lore, Liner Notes-adjacent "Today") that are live, and omits Liner Notes/year-grid correctly (switched off, `DIARY_ON = false`).
 - ✅ **Support URL** — `https://excus.co.uk/vinall/support`, checked live: real page, accurate to the app (covers accounts, ratings, minigames/Discs, reporting/blocking, deletion, correctly says Discs can't be bought). Use this as the App Store Connect Support URL.
 - ⏳ **Support email mismatch (not a blocker).** Support page says `hello@excus.co.uk`, `privacy.html`/`terms.html`/in-app say `vinall.support@gmail.com`. Doesn't affect submission or review — Apple doesn't cross-check these — it's only a minor polish/trust issue for a user who reads both. Fix whenever; not before launch.
 - ✅ **Privacy Policy URL** — `https://vinall.xyz/privacy.html`, live, dated, names EXCUS LTD as controller.
-- ✅ **Age rating questionnaire answers** — table drafted in `STORE-SUBMISSION.md`, reproduced in the copy file. Expected outcome **12+** (UGC + moderation + social features, no gambling since Discs can't be bought, no explicit content).
-- ✅ **App Privacy ("nutrition label") answers** — full table in `STORE-SUBMISSION.md`, reproduced in copy file, cross-checked against what the code actually collects (Supabase auth email, avatar photos, ratings/notes/comments as "User content," `analytics_events`, `client_errors` crash data, `listening_plays`).
+- ✅ **Age rating questionnaire answers** — table drafted in `docs/archive/STORE-SUBMISSION.md`, reproduced in the copy file. Expected outcome **12+** (UGC + moderation + social features, no gambling since Discs can't be bought, no explicit content).
+- ✅ **App Privacy ("nutrition label") answers** — full table in `docs/archive/STORE-SUBMISSION.md`, reproduced in copy file, cross-checked against what the code actually collects (Supabase auth email, avatar photos, ratings/notes/comments as "User content," `analytics_events`, `client_errors` crash data, `listening_plays`).
 - ❌ **Category** — not decided anywhere in the repo. ⏳ **Your action**: primary category should be **Music** (self-evident); App Store also wants a secondary — **Lifestyle** or **Entertainment** both fit, pick one. No code decision needed, just pick on the Connect form.
 - ⏳ **Apple Developer Program enrolment under EXCUS LTD** — this has to be done by you directly with Apple (D-U-N-S number, legal entity verification, £79/yr). The company's registered details (number 17517058, Covent Garden address) are already correct in `privacy.html`/`terms.html`, so whatever you enter in Apple's enrolment form should match those exactly or the identity check will stall.
 - ⏳ **Bundle ID**: `xyz.wildcrate.vinall`, unchanged since the domain moved to vinall.xyz. `CLAUDE.md` notes this is deliberate — an appId is the app's identity in both stores and changing it is a decision, not a rename. **Confirm you're happy shipping under the old domain's bundle ID before first submission** — it's much harder to change later (a new bundle ID means a new app listing, losing reviews/rank).
@@ -50,10 +50,10 @@ All copy is in [`APP-STORE-CONNECT-COPY.md`](./APP-STORE-CONNECT-COPY.md) in thi
 
 ## 4. Reviewer credentials and notes
 
-- ✅ **App Review notes are already drafted** in `STORE-SUBMISSION.md` and reproduced verbatim in [`REVIEWER-NOTES.md`](./REVIEWER-NOTES.md). I checked them against the current code rather than trusting the file:
+- ✅ **App Review notes are already drafted** in `docs/archive/STORE-SUBMISSION.md` and reproduced verbatim in [`REVIEWER-NOTES.md`](./REVIEWER-NOTES.md). I checked them against the current code rather than trusting the file:
   - **Deezer claim verified**: catalogue (`api/catalogue.js`), previews (`api/preview.js`), and attribution (Deezer logo in footer/Settings/album page, linking back to the record) all check out against `CLAUDE.md`'s own description of the switch.
   - **No Spotify sign-in verified**: `Shape` section of `CLAUDE.md` confirms `api/login.js`/`api/callback.js` were removed; grepped `index.html` for OAuth and found none wired to Spotify.
-  - **YouTube claim**: the pasted brief asked me to be accurate about YouTube — `CLAUDE.md`'s Community Choice section describes YouTube-sourced "whole-song picks" via `api/youtube.js`, playing through the visible embedded YouTube player (not downloaded/proxied), gated by a bot-check probe, with Deezer preview as fallback. **This needs a line in the reviewer notes** that the original draft in `STORE-SUBMISSION.md` doesn't have (it predates Community Choice). I've added it in the updated notes file.
+  - **YouTube claim**: the pasted brief asked me to be accurate about YouTube — `CLAUDE.md`'s Community Choice section describes YouTube-sourced "whole-song picks" via `api/youtube.js`, playing through the visible embedded YouTube player (not downloaded/proxied), gated by a bot-check probe, with Deezer preview as fallback. **This needs a line in the reviewer notes** that the original draft in `docs/archive/STORE-SUBMISSION.md` doesn't have (it predates Community Choice). I've added it in the updated notes file.
   - **The Draw / odds panel / Discs can't be bought**: verified against `CLAUDE.md`'s "The Draw" section — no purchase path for Discs anywhere, odds panel computed live from `spin_items`.
 - ⏳ **Your action**: fill in the demo account's actual email/password into `REVIEWER-NOTES.md` locally before pasting into App Store Connect — **I have not generated or guessed credentials**, and won't; that account doesn't exist yet (§1).
 - ⏳ Paste the notes from `REVIEWER-NOTES.md` into **App Store Connect → App Review Information → Notes**.
@@ -70,8 +70,8 @@ All copy is in [`APP-STORE-CONNECT-COPY.md`](./APP-STORE-CONNECT-COPY.md) in thi
 - ✅ **Account deletion** — `api/delete-account.js` read directly: requires `confirm: 'DELETE'` in the body, verifies the caller's JWT, calls `delete_my_data()` as the user (RLS-scoped), then removes the auth.users row via the Admin API. In-app, immediate, no waiting period — satisfies Apple's June 2022 requirement.
 - ⏳ **Content permissions / licensing** — Deezer's non-commercial terms are satisfied *as long as the app stays free with no ads/IAP/paid tier* (confirmed: no IAP code anywhere, Discs can't be bought). This is a standing constraint, not a one-time check — don't add monetisation without re-reading `CLAUDE.md`'s Deezer terms section first.
 - ✅ **Camera/photo library usage strings** — checked `app/ios/App/App/Info.plist` directly: `NSCameraUsageDescription`, `NSPhotoLibraryUsageDescription` and `ITSAppUsesNonExemptEncryption = false` are all present with real descriptions, not placeholders.
-- ✅ **`UIBackgroundModes: audio`** — per `CLAUDE.md`'s native section, present and justified (lock-screen playback controls), with review notes already covering why.
-- ⏳ **Guideline 4.2 (minimum functionality)** — the argument is solid (bundled assets, haptics, lock-screen controls, accounts/economy/games) and is already written into the reviewer notes file. Nothing to fix, just be ready to repeat it if flagged.
+- ~~`UIBackgroundModes: audio`~~ **Stale (corrected 2026-12-05):** removed on 2026-11-13 after App Review 2.5.4. `Info.plist` has no `UIBackgroundModes` and playback stops when the app leaves the foreground. Do not re-add it without the owner. The 1.01 checklist is `docs/release/RELEASE-CHECKLIST-1.01.md`.
+- ⏳ **Guideline 4.2 (minimum functionality)** — the argument is bundled assets, haptics, native sign-in, Universal Links, the share sheet, local notifications, accounts, the economy and the games. It is in the reviewer notes file. **Do not cite lock-screen controls or background audio** (removed for 2.5.4).
 
 ---
 

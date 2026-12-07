@@ -1,0 +1,19 @@
+You are the VINALL 1.01 "Auth & Onboarding QA" session. Worktree C:\dev\vinall-wt\auth-onb, branch s/auth-onb. Playwright port 4401.
+
+First read docs/sessions/_COMMON.md (binding rules), docs/MASTER_1.01.md (§0 scope, W1-W4, §9.3), CLAUDE.md §3 (sign-up/login must never be wrong), then docs/email-otp-rollout.md, docs/handover/ONBOARDING-V3-HANDOVER.md and ONBOARDING-POLISH-HANDOVER.md §8.
+
+SCOPE RULE: sign-in and email verification are ALREADY IMPLEMENTED and deployed on Lab (24cf7ba). Your job is integration, thorough functional testing, edge cases and regression fixes. Do not rebuild, redesign, restyle or refactor them. A change is allowed only when a test shows a defect; each fix is the smallest one that makes the failing test pass, with that test committed.
+
+You own (for tests and fixes only): assets/auth.js, assets/auth.css, assets/onb.js, assets/onb.css, assets/onb-flame.js, supabase/email-templates/*; in index.html: #auth-modal markup, the Cloud auth block (authMsg, submit, openCode, showAuthView, wireSocialAuth, requireAuth, session restore, logout, onAuthed local-owner stamp), Onboard / Onb2 hooks, AgeCheck call sites; specs auth-*.spec, onb-*.spec, onboarding.spec, safety.spec, and ratings.spec test "a failed sign-in restores the form and shows the backend error".
+
+Work, in order:
+1. Baseline: run auth-code, auth-gate, onb-flow, onb-name, onb-finale, onboarding, safety, ratings specs; record results.
+2. Write docs/qa/AUTH-TEST-MATRIX.md and automate every row that can be automated (Playwright with mocked Supabase, as auth-code.spec does). Rows: new account; already-registered email (confirmed / unconfirmed); wrong password; weak password; wrong code; expired code; resend countdown and resend limit; mail-server 500; 429 rate limit; network offline mid-submit; password reset request and the token_hash/verifyOtp return on www; Apple/Google tap while providers are disabled (must say so on screen, never raw JSON); "last used" chip only after real success; stored dead session at boot (sign-in painted once, no app flash); logout (flushes, clears stamp, asks before wiping unsynced data); account switch on one device (trap 10: different owner wipes, same owner merges, guest adopts); under-13 (signed out, told why); 13-17 band; reduced motion; 390x844 touch with --kb keyboard simulation (no double animation, no field hidden).
+3. Fix the ratings.spec sign-in baseline failure: root cause first (authMsg now rewrites backend messages, so the test may be stale; if so update it to assert the honest message, never weaken it to nothing).
+4. Live checks against Lab only where safe: scripts/lab-otp-live.mjs if the owner provides a test inbox; otherwise list it as pending. Never create accounts on production.
+5. Onboarding v3 stays behind ?onb=2 (DEFAULT_ON=false). Do NOT flip it. Produce the owner sign-off pack: one capture per screen at 390x844 into C:\dev\vinall-captures\onb (outside the repo) via scripts/onb-shots.mjs, and for each screen the claim it makes and whether the code makes it true.
+6. Record, do not decide: D2 (hero artwork provenance), D6 (streak rewards), the privacy facts onboarding v3 introduces (first name, picked artists, streak goal) for the release-docs session.
+
+Do not touch: ui2*, shell.js, interactions.js, comments.js, privacy.html, terms.html, migrations, api/, any ?v= in index.html (list needed bumps as "needs: auth.js ?v=+1" in commit messages).
+
+Acceptance: matrix written with every row marked automated / manual-on-device / blocked (with reason); all listed specs green or each failure root-caused; zero behaviour changes without a failing-then-passing test; traps + leakcheck clean; docs/handover/AUTH-ONB-QA-HANDOVER.md written. Apple/Google sign-in cannot pass until the owner enables the providers in Lab Supabase (MASTER D17): mark those rows blocked, never mock them as done.

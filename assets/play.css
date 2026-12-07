@@ -26,24 +26,9 @@
 .pl-card.pl-land { animation: plLand 360ms var(--pl-spring); color: var(--gold); }
 @keyframes plLand { 40% { transform: translateY(2px) scale(1.06); } }
 
-/* ---- Guess the Cover: the sleeve stays put ---------------------------
-   It used to slide aside on a right answer while a record rolled out from
-   behind it. The artwork IS the question, so it never moves: the verdict is
-   the border and the badge, not motion. */
+/* ---- The five-round sheet: the sleeve stays put, the badge sits above it ---- */
 #game .g-cover { position: relative; z-index: 1; }
-.g-cover-wrap:is([data-game="cover"], [data-game="coverx"]).wrong { animation: none; }
-
-/* ---- The middle square: the crop opens like an aperture ------------- */
-.g-cover-wrap[data-game="coverx"] .g-cover { transition: transform 900ms cubic-bezier(.22, 1.18, .36, 1); }
 #game .result-badge, #game .confetti { z-index: 3; }
-.g-cover-wrap[data-game="coverx"]:is(.correct, .wrong)::after {
-  content: ''; position: absolute; z-index: 2; left: 50%; top: 50%; width: 100%; aspect-ratio: 1; margin: -50% 0 0 -50%;
-  border-radius: 50%; pointer-events: none; box-shadow: 0 0 0 60vmax rgba(8,7,6,.85);
-  animation: plIris 900ms cubic-bezier(.22, 1, .36, 1) forwards;
-}
-@keyframes plIris { from { transform: scale(.14); } to { transform: scale(1.9); } }
-.g-cover-wrap[data-game="coverx"].wrong { animation: none; }
-
 /* ---- Tracklist: the list prints line by line, the sleeve drops in ---- */
 .g-tracklist.tl-in li { animation: plPrint 420ms cubic-bezier(.2, .8, .2, 1) backwards; }
 .g-tracklist.tl-in li:nth-child(2) { animation-delay: 70ms; } .g-tracklist.tl-in li:nth-child(3) { animation-delay: 140ms; }
@@ -58,12 +43,6 @@
 @keyframes plKey { from { transform: scale(1.14); } }
 .ew-row.ew-win .ew-cell { animation: ewFlip .5s var(--ease) both, plHop 1.15s ease both; }
 @keyframes plHop { 0%, 55% { translate: 0 0; } 70% { translate: 0 -11px; } 84% { translate: 0 2px; } 100% { translate: 0 0; } }
-
-/* ---- Recall: the sleeve pulls into focus ----------------------------- */
-.rc-art.open img { animation: plFocus 1s cubic-bezier(.2, .8, .2, 1); }
-@keyframes plFocus { from { filter: blur(16px) saturate(.3) brightness(.55); transform: scale(1.14); } 60% { filter: blur(0) saturate(1.1); } }
-.rc-steps i.now { animation: plPip 1.6s ease-in-out infinite; }
-@keyframes plPip { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--rc, #ff4f9a) 22%, transparent); } }
 
 /* ---- Higher or Lower: the verdict lands on the number ----------------- */
 .hl-side.right-correct .hl-val { color: var(--green, #4fb477); text-shadow: 0 0 18px rgba(79,180,119,.5); transition: color 200ms ease 560ms, text-shadow 200ms ease 560ms; }
@@ -80,6 +59,5 @@
 
 @media (prefers-reduced-motion: reduce) {
   html:not([data-motion="full"]) :is(.pl-strip, .g-vinyl, .g-cover-wrap .g-cover) { transition: none !important; }
-  html:not([data-motion="full"]) :is(.pl-card, .g-vinyl, .g-cover-wrap, .g-tracklist li, .ew-cell, .rc-art img, .rc-steps i, .bl-pick) { animation: none !important; }
-  html:not([data-motion="full"]) .g-cover-wrap::after { animation: none !important; transform: scale(1.9); }
+  html:not([data-motion="full"]) :is(.pl-card, .g-vinyl, .g-cover-wrap, .g-tracklist li, .ew-cell, .bl-pick) { animation: none !important; }
 }

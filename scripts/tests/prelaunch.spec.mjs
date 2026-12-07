@@ -1,4 +1,4 @@
-import { test, expect, start } from './fixtures.mjs';
+import { test, expect, start, openForYou } from './fixtures.mjs';
 // Regressions from the 2026-10-21 pre-submission pass.
 
 test('odometer digits stack vertically wherever they are used', async ({ page }) => {
@@ -26,7 +26,7 @@ test('Earworm shows the artist from the start and has no reveal button', async (
 
 test('rating a song in For You does not move the feed', async ({ page }) => {
   await start(page, { seeded: true });
-  await page.locator('#modes [data-mode="foryou"]').click();
+  await openForYou(page);
   await expect.poll(() => page.locator('#fy-feed .fy-card').count()).toBeGreaterThan(3);
   const at = () => page.locator('#fy-feed').evaluate(n => Math.round(n.scrollTop / n.clientHeight));
   expect(await at()).toBe(0);

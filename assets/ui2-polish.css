@@ -1,0 +1,346 @@
+/* UI2 polish (1.01 visual pass). Loaded LAST among the ui2 sheets, so at equal specificity it wins
+   (trap 1). Shared rules only: one header geometry, one close/back circle, one empty-state rhythm.
+   Presentation only; no behaviour, no markup assumptions beyond existing classes. */
+
+html.u2 { --u2-circle: 44px; --u2-circle-bg: rgba(40,40,44,.62); --u2-circle-line: rgba(255,255,255,.12);
+  --u2-title: 700 clamp(36px, 10.5vw, 46px)/1.02 var(--font-display); }
+
+/* ---- 1. Page header: every pushed page puts its back circle and large title at the same place ---- */
+/* Ratings / Records used 40px circles 4px lower and a slightly larger title than every other page. */
+html.u2 .u2-cbar { padding: 0 0 14px; }
+html.u2 .u2-cbar .u2-crow > button, html.u2 .u2-cbar .u2-crow > a { width: var(--u2-circle); height: var(--u2-circle); min-width: var(--u2-circle); border-radius: 50%; }
+html.u2 .u2-ctitle { margin: 24px 0 2px; font: var(--u2-title); letter-spacing: -.045em; }
+html.u2 .back-title { font: var(--u2-title); letter-spacing: -.045em; }
+html.u2 #detail-back.back-link { width: var(--u2-circle); height: var(--u2-circle); margin-top: -4px; }
+
+/* ---- 2. One circle for back, close and dismiss, in every sheet and page ---- */
+html.u2 :is(.modal, .activity, #u2-never) :is(.modal-close, .activity-close),
+html.u2 .back-btn, html.u2 #detail-back.back-link {
+  width: var(--u2-circle); height: var(--u2-circle); min-width: var(--u2-circle); padding: 0; border-radius: 50%;
+  background: var(--u2-circle-bg); border: 1px solid var(--u2-circle-line); color: #fff;
+  -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+  display: inline-flex; align-items: center; justify-content: center; line-height: 1; }
+
+/* ---- 3. Arcade: the atmosphere was painted on the padded view, so it showed as a box with a hard
+   top edge under the status bar. Paint it full-bleed behind the view instead, like the Crate pages. ---- */
+html.u2 #view-games { background: none; position: relative; isolation: isolate; }
+html.u2 #view-games::before { content: ""; position: absolute; z-index: -1; pointer-events: none;
+  top: calc(var(--u2-sat, env(safe-area-inset-top, 0px)) * -1 - 20px); left: 50%; width: 100vw; height: 560px; transform: translateX(-50%);
+  background: radial-gradient(120% 70% at 0% 0%, rgba(80,30,140,.55), transparent 70%), radial-gradient(90% 55% at 100% 0%, rgba(140,70,30,.35), transparent 70%); }
+
+/* ---- 4. Leaderboards: `.gb-who` names both the row's name cell (a grid) and the Everyone/Friends
+   control, so the control inherited display:grid and stacked its two buttons. ---- */
+.gb-seg.gb-who { display: inline-flex; flex: none; }
+html.u2 .gb-seg.gb-who { margin-left: 0; }
+.gb-seg.gb-who button { white-space: nowrap; }
+
+/* ---- 5. Empty states centre as one group (For You's grid spread icon, title, line and button over the
+   whole screen and put "Try again" under the nav). ---- */
+html.u2 #fy-feed > .empty { align-content: center; justify-items: center; gap: 10px; padding: 0 28px calc(var(--nav-h, 90px) + env(safe-area-inset-bottom, 0px) + 24px); text-align: center; }
+html.u2 #fy-feed > .empty h3 { margin: 12px 0 0; }
+html.u2 #fy-feed > .empty p { margin: 0 0 10px; max-width: 30ch; }
+
+/* ---- 6. Album page: classic's phone layout floats Rate with z-index 150; UI2 puts it back in the row,
+   but as a flex item it still honoured 150 and painted over Notifications and every sheet (z 120). ---- */
+html.u2 #view-album-detail #rate-album-btn { z-index: auto; }
+
+/* ---- 7. Section labels: one quiet caps label everywhere. Classic's gradient hairline under every
+   section head (and its padding) does not belong to UI2; the Crate pages already dropped it. ---- */
+html.u2 .section-head { padding-bottom: 0; }
+html.u2 .section-head::after { display: none; }
+html.u2 #view-profile .section-head { margin: 30px 0 12px; align-items: baseline; }
+html.u2 #view-profile .section-head .muted { font: 500 13px/1 var(--font-body); color: rgba(255,255,255,.38); }
+
+/* ---- 8. Profile · Statistics: an odd number of tiles left the last one alone in its row. When the
+   count is odd the first tile (Lifetime Discs) leads across both columns; numbers share one face. ---- */
+html.u2 #view-profile .done-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 0; }
+html.u2 #view-profile .done-grid > .done-tile:first-child:nth-last-child(odd) { grid-column: 1 / -1; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; text-align: left; padding: 20px 22px; }
+html.u2 #view-profile .done-grid > .done-tile:first-child:nth-last-child(odd) .dt-v { font-size: 34px; }
+html.u2 #view-profile .done-tile { padding: 18px 12px 16px; border-radius: 26px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 96px; }
+html.u2 #view-profile .done-tile:hover { transform: none; }
+html.u2 #view-profile .dt-v { font: 700 28px/1 var(--font-display); letter-spacing: -.04em; color: #fff; font-variant-numeric: tabular-nums; }
+html.u2 #view-profile .dt-v.dt-hot, html.u2 #view-profile .done-tile:first-child .dt-v { color: var(--gold, #FFB340); }
+html.u2 #view-profile .dt-v-word { font: 700 17px/1.15 var(--font-display); letter-spacing: -.02em; }
+html.u2 #view-profile .dt-k { font: 500 13px/1.2 var(--font-body); color: rgba(255,255,255,.6); margin: 0; }
+html.u2 #view-profile .dt-s { font: 400 12px/1.3 var(--font-body); color: rgba(255,255,255,.38); margin: 0; }
+
+/* ---- 9. Profile · Arcade summary: "GAMES PLAYED" wrapped to two lines under each figure ---- */
+html.u2 #view-profile .gs-sum { gap: 6px; margin-bottom: 18px; }
+html.u2 #view-profile .gs-sum span { display: block; margin-top: 6px; font-size: 10.5px; letter-spacing: .05em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html.u2 #view-profile .gs-head { padding-bottom: 8px; }
+html.u2 #view-profile .gs-row { padding: 12px 0; font-size: 15px; }
+
+/* ---- 10. Profile · Top 3: empty slots read as quiet square buttons, label centred ---- */
+html.u2 #view-profile .top3-slot { aspect-ratio: 1; display: grid; place-items: center; text-align: center; color: rgba(255,255,255,.45); font: 600 14px/1.2 var(--font-body); overflow: hidden; }
+
+/* ---- 11. One section label across Shop, Records, Profile, Achievements, Settings. Shop alone mixed
+   white wide-tracked labels (Daily, Boosts, Catalogue) with a 28px "SPIN" heading. ---- */
+html.u2 :is(#view-rewards, #view-collection, #view-profile, #view-achievements) :is(.st-label, .section-head h2, .prof-section-title, .ach-group-title),
+html.u2 #view-rewards #draw-block .section-head h2 {
+  font: 600 13px/1 var(--font-body); letter-spacing: .08em; text-transform: uppercase; color: rgba(255,255,255,.38); }
+html.u2 #view-rewards .st-label { margin: 30px 4px 12px; }
+html.u2 #view-rewards #draw-block .section-head { margin: 30px 4px 12px !important; display: flex; align-items: baseline; justify-content: space-between; }
+html.u2 #view-rewards #draw-balance { font: 600 14px/1 var(--font-body); color: rgba(255,255,255,.6); }
+
+/* ---- 12. Toasts sat at bottom:24px with z-index 50, under the nav island (z 150): "Saved to your Crate"
+   was hidden behind it. Above the island, same place as the Discs toast. ---- */
+html.u2 .save-flash { bottom: calc(var(--nav-h, 64px) + 28px + env(safe-area-inset-bottom, 0px)); z-index: 190; max-width: calc(100vw - 2 * var(--gutter, 16px)); text-align: center; }
+
+/* ---- 13. Edit profile · Top 3: fixed 84px dashed squares (inline size) → three equal solid slots, like the
+   profile's own Top 3. Inline sizes need !important to yield. ---- */
+html.u2 #pedit-top3 { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px !important; }
+html.u2 #pedit-top3 .top3-slot { width: auto !important; height: auto !important; aspect-ratio: 1; border-radius: 22px; border: 1px solid rgba(255,255,255,.08);
+  background: var(--u2y-card, #1c1c1f); display: grid; place-items: center; color: rgba(255,255,255,.45); font: 600 14px/1 var(--font-body); overflow: hidden; position: relative; }
+html.u2 #pedit-top3 .top3-slot img { width: 100%; height: 100%; object-fit: cover; }
+
+/* ==== Final refinement (2026-12-06) ==================================================================== */
+
+/* ---- 14. celebrate(): a compact banner under the status bar instead of a full-screen trophy + confetti.
+   Above every sheet (z 240 > age gate 230) so interactions.js never inerts it; a tap or 3.4s dismisses. ---- */
+.cel-pill { position: fixed; z-index: 240; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 8px);
+  transform: translate(-50%, calc(-100% - 24px)); opacity: 0; pointer-events: none;
+  display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100vw - 32px);
+  padding: 10px 18px 10px 10px; border-radius: 999px;
+  background: rgba(28,28,32,.86); -webkit-backdrop-filter: blur(24px) saturate(1.5); backdrop-filter: blur(24px) saturate(1.5);
+  border: 1px solid rgba(255,255,255,.12); box-shadow: 0 16px 40px rgba(0,0,0,.55);
+  color: #fff; font-family: var(--font-body); transition: transform .42s cubic-bezier(.22,1,.36,1), opacity .25s ease; }
+.cel-pill.show { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; }
+.cel-pill .cp-ic { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--cel-acc, #FFB340) 18%, transparent); }
+.cel-pill .cp-ic svg { width: 22px; height: 22px; fill: none; stroke: var(--cel-acc, #FFB340); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.cel-pill .cp-ic circle { stroke-dasharray: 57 57; stroke-dashoffset: 57; }
+.cel-pill .cp-ic path { stroke-dasharray: 14 14; stroke-dashoffset: 14; }
+.cel-pill.show .cp-ic circle { animation: cpDraw .5s .12s ease forwards; }
+.cel-pill.show .cp-ic path { animation: cpDraw .3s .45s ease forwards; }
+@keyframes cpDraw { to { stroke-dashoffset: 0; } }
+.cel-pill .cp-tx { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cel-pill .cp-tx b { font: 600 11px/1.1 var(--font-body); letter-spacing: .06em; text-transform: uppercase; color: var(--cel-acc, #FFB340); }
+.cel-pill .cp-tx span { font: 600 15px/1.25 var(--font-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .cel-pill { transition: opacity .2s linear; transform: translate(-50%, 0); } .cel-pill .cp-ic * { animation: none !important; stroke-dashoffset: 0 !important; } }
+html[data-motion="none"] .cel-pill .cp-ic * { animation: none !important; stroke-dashoffset: 0 !important; }
+/* the level-up pop is dead code since levels were removed (fa56444); never let a stray one cover the screen */
+.lvl-pop { display: none !important; }
+
+/* ---- 15. Achievements: a hero ring for the next rung, then every rung as a ring (both UIs; UI2 tunes below) ---- */
+#ach-milestones { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+#ach-milestones .ach-hero { grid-column: 1 / -1; display: flex; align-items: center; gap: 18px; padding: 18px 20px; margin-bottom: 4px;
+  border-radius: 28px; background: var(--u2y-card, var(--surface-2)); border: 1px solid var(--u2y-card-line, var(--border)); }
+.ach-hero .ah-txt { min-width: 0; }
+.ach-hero .ah-k { font: 600 11.5px/1 var(--font-body); letter-spacing: .08em; text-transform: uppercase; color: rgba(255,255,255,.42); }
+.ach-hero .ah-t { font: 700 22px/1.1 var(--font-display); letter-spacing: -.03em; margin: 6px 0 4px; color: #fff; }
+.ach-hero .ah-s { font: 500 14px/1.3 var(--font-body); color: rgba(255,255,255,.6); }
+.ar-ring { position: relative; width: 100%; max-width: 72px; aspect-ratio: 1; margin: 0 auto; }
+.ar-ring.ar-big { width: 92px; max-width: 92px; flex: none; margin: 0; }
+.ar-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.ar-ring circle { fill: none; stroke-width: 5; stroke-linecap: round; }
+.ar-ring .ar-track { stroke: rgba(255,255,255,.08); }
+.ar-ring .ar-fill { stroke: rgba(255,255,255,.55); transition: stroke-dasharray .6s cubic-bezier(.22,1,.36,1); }
+.ar-ring.ar-big .ar-fill, .ar-ring.ar-done .ar-fill { stroke: var(--gold, #FFB340); }
+.ar-ring .ar-n { position: absolute; inset: 0; display: grid; place-items: center; font: 700 19px/1 var(--font-display); letter-spacing: -.03em; color: #fff; font-variant-numeric: tabular-nums; }
+.ar-ring.ar-big .ar-n { font-size: 28px; }
+#ach-milestones .ach.ach-ring-tile, html.u2 #view-achievements #ach-milestones .ach.ach-ring-tile { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 6px 12px; margin: 0; min-width: 0;
+  border-radius: 20px; background: var(--u2y-card, var(--surface-2)); border: 1px solid var(--u2y-card-line, var(--border)); text-align: center; position: relative; overflow: hidden; }
+.ach-ring-tile .ar-k { font: 600 12.5px/1.15 var(--font-body); color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.ach-ring-tile .ar-s { font: 500 11.5px/1 var(--font-body); color: rgba(255,255,255,.42); white-space: nowrap; min-height: 26px; display: grid; place-items: center; }
+.ach-ring-tile.done .ar-fill { stroke: var(--gold, #FFB340); }
+.ach-ring-tile.done .ar-n { color: var(--gold, #FFB340); font-size: 22px; }
+.ach-ring-tile.done .ar-s { color: rgba(255,179,64,.75); }
+.ach-ring-tile.claimable { border-color: rgba(255,179,64,.45); background: linear-gradient(180deg, rgba(255,179,64,.10), transparent 70%), var(--u2y-card, var(--surface-2)); }
+.ach-ring-tile.claimable .ar-fill { stroke: var(--gold, #FFB340); }
+#ach-milestones .ach-ring-tile .ach-claim, html.u2 #view-achievements #ach-milestones .ach-ring-tile .ach-claim { width: auto; height: 26px; min-height: 0; padding: 0 10px; margin: 0; border-radius: 13px; border: 0;
+  background: var(--gold, #FFB340); color: #000; font: 700 11.5px/1 var(--font-body); white-space: nowrap; }
+#ach-milestones .ach-ring-tile .ach-stamp { display: none; }
+#ach-milestones .ach-ring-tile .ach-err { font-size: 10.5px; line-height: 1.2; color: #ff8a80; }
+@media (max-width: 359px) { #ach-milestones { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Completionist cards as quiet rows in the same card language */
+html.u2 #view-achievements #ach-completionist { grid-template-columns: 1fr; gap: 10px; }
+html.u2 #view-achievements #ach-completionist .ach { border-radius: 24px; padding: 16px 18px; }
+html.u2 #view-achievements #ach-completionist .ach-claim { height: 40px; border-radius: 20px; font: 600 14px/1 var(--font-body); }
+html.u2 #view-achievements .ach-group-title { margin: 28px 4px 12px; }
+html.u2 #view-achievements > .section-head .muted { font: 500 13px/1.3 var(--font-body); color: rgba(255,255,255,.45); }
+html.u2 #view-achievements #ach-completionist > .reco-note { background: none; border: 0; padding: 0 4px; margin: 0; color: rgba(255,255,255,.45); }
+
+/* ---- 16. ask()/say(): a floating bottom sheet, not a centred card. Inset from the edges, above the home
+   indicator, actions stacked with the answer on top and Cancel under it (column-reverse keeps the DOM, and so
+   the focus rules in ask(), untouched). ---- */
+html.u2 .modal.ask-modal { align-items: flex-end; justify-content: center; padding: 0 8px calc(8px + env(safe-area-inset-bottom, 0px)); background: rgba(0,0,0,.5); }
+html.u2 .ask-modal .ask-panel { width: 100%; max-width: 520px; border-radius: 34px; border: 1px solid rgba(255,255,255,.08); padding: 26px 18px 18px;
+  background: rgba(24,24,28,.94); -webkit-backdrop-filter: blur(30px) saturate(1.4); backdrop-filter: blur(30px) saturate(1.4);
+  box-shadow: 0 24px 60px rgba(0,0,0,.6); animation: askUp .34s cubic-bezier(.22,1,.36,1) both; }
+html.u2 .ask-modal .ask-panel::before { display: none; }
+@keyframes askUp { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { html.u2 .ask-modal .ask-panel { animation: none; } }
+html.u2 .ask-modal .ask-title { font: 700 20px/1.2 var(--font-display); letter-spacing: -.03em; padding: 0 8px; }
+html.u2 .ask-modal .ask-body { font: 400 15px/1.4 var(--font-body); color: rgba(255,255,255,.6); margin-top: 8px; padding: 0 8px; }
+html.u2 .ask-modal .ask-acts { flex-direction: column-reverse; gap: 8px; margin-top: 22px; }
+html.u2 .ask-modal .ask-acts button { flex: none; width: 100%; min-height: 54px; border-radius: 27px; font: 600 17px/1 var(--font-body); }
+html.u2 .ask-modal .ask-yes.danger { background: rgba(255,69,58,.16); border: 0; color: #FF453A; }
+html.u2 .ask-modal .ask-no { background: rgba(255,255,255,.08); }
+@media (min-width: 700px) { html.u2 .modal.ask-modal { align-items: center; } html.u2 .ask-modal .ask-panel { max-width: 400px; } }
+html.u2 .ask-modal .ask-acts button:focus-visible, html.u2 .ask-modal .ask-acts button:focus { outline: none; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.28); }
+
+/* ---- 17. Theme selector: each card is a live preview of its theme (its own tokens via data-theme on .sw-th):
+   the theme's ground, its accent ring and atmosphere, your name in it. Six cards, two columns. ---- */
+html.u2 #shop-list[data-cat="themes"] { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+html.u2 #shop-list[data-cat="themes"] .shop-item { border-radius: 26px; padding: 8px 8px 12px; display: flex; flex-direction: column; }
+html.u2 #shop-list[data-cat="themes"] .shop-item.is-active { border-color: color-mix(in srgb, var(--gold) 55%, transparent); }
+html.u2 #shop-list[data-cat="themes"] .shop-swatch.sw-theme { width: 100%; height: auto; aspect-ratio: 5 / 4; border-radius: 20px; border: 0; overflow: hidden; position: relative; background: #000 !important; }
+html.u2 #shop-list[data-cat="themes"] .sw-th { position: absolute; inset: 0; padding: 12px; border: 0; border-radius: 0; box-shadow: none; gap: 0;
+  background: radial-gradient(120% 70% at 50% 0%, var(--gold-dim), transparent 70%), var(--bg); display: block; }
+html.u2 #shop-list[data-cat="themes"] .sw-th .sw-th-me { position: absolute; left: 12px; right: 12px; bottom: 12px; }
+html.u2 #shop-list[data-cat="themes"] .sw-th .sw-th-me .sw-init { background: var(--gold); color: #000; }
+html.u2 #shop-list[data-cat="themes"] .sw-th i { display: none; }
+html.u2 #shop-list[data-cat="themes"] .sw-th b { position: absolute; left: 50%; top: 42%; width: 44px; height: 44px; margin: -22px 0 0 -22px; right: auto; bottom: auto;
+  border-radius: 50%; background: none; border: 4px solid var(--gold); box-shadow: 0 0 22px -4px var(--gold-glow); }
+html.u2 #shop-list[data-cat="themes"] .sw-th b::after { content: ""; position: absolute; inset: 7px; border-radius: 50%; background: var(--accent-2); opacity: .9; }
+html.u2 #shop-list[data-cat="themes"] .shop-item-info { padding: 10px 6px 8px; }
+html.u2 #shop-list[data-cat="themes"] .shop-item-name { font: 600 16px/1.2 var(--font-body); }
+html.u2 #shop-list[data-cat="themes"] .shop-item > button { margin: auto 6px 0; width: calc(100% - 12px); min-height: 38px; border-radius: 19px; }
+html.u2 #shop-list[data-cat="themes"] .sw-th[data-theme="classic"] b::after { background: #f2f2f2; }
+
+/* ---- 18. Game sheets share one header: X left, centred 20px title, one quiet line under it.
+   Cover Fire and Higher or Lower had a 44px left-aligned title; Charades a spaced caps label. ---- */
+html.u2 :is(#blitz-modal, #hl-modal) .modal-head { text-align: center; padding: 4px 56px 0; margin: 0 0 18px; }
+html.u2 :is(#blitz-modal, #hl-modal) .modal-head h2 { font: 700 20px/40px var(--font-display); letter-spacing: -.03em; }
+html.u2 :is(#blitz-modal, #hl-modal) .modal-head p { font-size: 13px; margin-top: 0; }
+html.u2 #charades .cz-top .cz-brand { font: 700 20px/1.2 var(--font-display); letter-spacing: -.03em; text-transform: none; color: #fff; }
+html.u2 #charades .cz-x, html.u2 #charades .cz-snd { background: var(--u2-circle-bg); border-color: var(--u2-circle-line); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
+/* one primary button language across every game: solid white capsule, quiet grey when it can't be pressed */
+html.u2 #charades .cz-go { background: #fff; color: #000; border: 0; border-radius: 999px; box-shadow: none; }
+html.u2 #charades .cz-go:disabled { opacity: 1; background: rgba(255,255,255,.1); color: rgba(255,255,255,.35); }
+html.u2 #charades .cz-tally-body .cz-go, html.u2 #charades .cz-final-btns .cz-go { background: #fff; color: #000; }
+/* sheets focus their close button on open (focus containment); keep that visible but quiet */
+html.u2 :is(.modal, .activity) :is(.modal-close, .activity-close):focus-visible, html.u2 #charades .cz-x:focus-visible { outline: none; box-shadow: 0 0 0 1.5px rgba(255,255,255,.3); }
+html.u2 .draw-edge { display: none; } /* the screen-edge flash for Legendary/Mythic: the reel and result already say it */
+
+/* ---- 19. (1.01 Arcade) Game sheets on the shared top-edge geometry. Every page's first row sits at
+   --u2-head-y (safe + 12) with a 44px circle; the game sheets and Leaderboards still sat at
+   safe + 4 with a 40px close, so the X jumped 8px opening a game from the Arcade. One rule per thing:
+   the close, the title centred on it, Cover Fire's Best chip on the same line. Gameplay untouched. ---- */
+html.u2 :is(#game, #drop-modal, #ew-modal, #blitz-modal, #hl-modal, #war-modal) .modal-panel { padding-top: var(--u2-head-y); }
+html.u2 :is(#game, #drop-modal, #ew-modal, #blitz-modal, #hl-modal, #war-modal, #leaderboard-modal) .modal-close {
+  top: var(--u2-head-y); left: 16px; width: var(--u2-circle); height: var(--u2-circle); border-radius: 50%; }
+html.u2 :is(#game, #drop-modal, #ew-modal, #blitz-modal, #hl-modal) .modal-head { padding-top: 0; min-height: var(--u2-circle); }
+html.u2 :is(#game, #drop-modal, #ew-modal, #blitz-modal, #hl-modal) .modal-head h2 { line-height: var(--u2-circle); }
+/* Bid War and Leaderboards set a big left-aligned title UNDER the close: it starts 14px below the circle.
+   (Start a war, #war-new-modal, is a bottom sheet with its own close: not this geometry.) */
+html.u2 #war-modal .modal-head { padding-top: calc(var(--u2-head-y) + var(--u2-circle) + 14px - max(var(--u2-sat, env(safe-area-inset-top, 0px)), 12px)); }
+html.u2 #blitz-modal .bl-best { top: var(--u2-head-y); height: var(--u2-circle); padding-top: 0; padding-bottom: 0; display: inline-flex; align-items: center; gap: .3em; box-sizing: border-box; }
+/* "You are not on this board yet" bled to the screen's right edge (boards.css pulls it out by the
+   classic 16px gutter; the UI2 sheet's is 18px): a contained card inside the gutter instead. */
+html.u2 #leaderboard-modal .gb-me { margin: 10px 0 0; }
+html.u2 #leaderboard-modal :is(.modal-head, .gb-head) { padding-top: calc(var(--u2-head-y) + var(--u2-circle) + 14px - max(var(--u2-sat, env(safe-area-inset-top, 0px)), 12px)); }
+
+/* ---- 20. (1.01) The Arcade's count line is the real number of games on the page, set by the Arcade
+   (data-games on .arc-marquee, see index.html "ARCADE COUNT"); a retired game is simply not counted. ---- */
+html.u2 #view-games .arc-marquee[data-games]::after { content: attr(data-games) " games \00b7  new dailies at midnight"; }
+
+/* ---- 21. (1.01 final polish) Name flair on the You dashboard. The name keeps its ellipsis, which
+   needs overflow:hidden, and that box used to crop Phosphor's and Ember's glow into a hard-edged
+   rectangle behind the letters (seen on the iPhone). The clip box now reaches past the glow on
+   every side (padding) while negative margins of the same size keep the layout pixel-identical
+   (fit() in you-dash.js measures .yd-head/.yd-fav). The enlarged box never takes a tap. ---- */
+html.u2 #view-profile .yd .prof-name.yd-name { padding: 22px 14px 22px 24px; margin: -22px -14px -22px -24px; pointer-events: none; }
+html.u2 #view-profile .yd .prof-name.yd-name .fl-phosphor { text-shadow: 0 0 9px rgba(61,255,171,.62), 0 0 20px rgba(61,255,171,.26); }
+@keyframes flEmberYd { 0%, 100% { text-shadow: 0 0 8px rgba(255,138,61,.5); } 50% { text-shadow: 0 0 18px rgba(255,138,61,.85); } }
+html.u2 #view-profile .yd .prof-name.yd-name .fl-ember { animation-name: flEmberYd; }
+
+/* ---- 22. (1.01 final polish) Daily Missions. The toggle was a target of concentric rings, the
+   same shape as the Home tab and the Discs mark. Now a pennant, with the day's claimed share as
+   a thin gold ring round the button (--dm-p, set by the Missions render), so Home shows how far
+   through the day you are without opening anything. The panel is quiet and spaced: one header
+   with a ring, one tile per mission with its own progress line, a gold Claim pill only when a
+   mission is ready. Same popover, same hooks (data-dm-row/-claim, .dm-claimed, .dm-done). ---- */
+html.u2 .u2-acts #dm-toggle { background: rgba(255,255,255,.08); border: 0; color: #fff; overflow: visible; animation: none; }
+html.u2 .u2-acts #dm-toggle::after { display: none; }
+html.u2 .u2-acts #dm-toggle::before { content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(var(--gold, #FFB340) calc(var(--dm-p, 0) * 360deg), rgba(255,255,255,.16) 0);
+  -webkit-mask: radial-gradient(circle, transparent calc(50% - 2px), #000 calc(50% - 1.5px)); mask: radial-gradient(circle, transparent calc(50% - 2px), #000 calc(50% - 1.5px));
+  transition: background .4s ease; }
+html.u2 .u2-acts #dm-toggle svg.dm-ico { width: 17px; height: 17px; color: currentColor; transform: translate(-46%, -50%); }
+html.u2 .u2-acts #dm-toggle.ready { color: var(--gold, #FFB340); background: rgba(255,179,64,.14); }
+html.u2 .u2-acts #dm-toggle.ready .dm-ico-core { animation: none; }
+html.u2 .u2-acts #dm-toggle .dm-badge { top: 0; right: 0; width: 9px; height: 9px; box-shadow: 0 0 0 2px #000; }
+html.u2 .u2-acts #dm-toggle:active { transform: scale(.92); }
+
+html.u2 .u2-acts #dm-wrap .dm-panel { width: min(344px, calc(100vw - 32px)); padding: 18px 14px 14px; border-radius: 28px;
+  background: rgba(24,24,28,.9); -webkit-backdrop-filter: blur(30px) saturate(1.6); backdrop-filter: blur(30px) saturate(1.6);
+  border: 1px solid rgba(255,255,255,.08); box-shadow: 0 30px 70px -18px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,255,255,.05); }
+html.u2 #dm-panel .dm-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 4px 14px; }
+html.u2 #dm-panel .dm-head-t { min-width: 0; }
+html.u2 #dm-panel .dm-title { font: 650 17px/1.2 var(--font-display); letter-spacing: -.02em; text-transform: none; color: #fff; margin: 0 4px; }
+html.u2 #dm-panel .dm-head .dm-title { margin: 0; }
+html.u2 #dm-panel .dm-sub { font: 400 13px/1.3 var(--font-body); color: var(--u2-t2, rgba(235,235,245,.6)); margin-top: 3px; }
+html.u2 #dm-panel .dm-today { position: relative; flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%;
+  font: 600 13px/1 var(--font-body); font-variant-numeric: tabular-nums; color: #fff; letter-spacing: 0; }
+html.u2 #dm-panel .dm-today::before { content: ""; position: absolute; inset: 0; border-radius: 50%;
+  background: conic-gradient(var(--gold, #FFB340) calc(var(--dm-p, 0) * 360deg), rgba(255,255,255,.1) 0);
+  -webkit-mask: radial-gradient(circle, transparent calc(50% - 3.5px), #000 calc(50% - 3px)); mask: radial-gradient(circle, transparent calc(50% - 3.5px), #000 calc(50% - 3px)); }
+html.u2 #dm-panel .reco-note { margin: 10px 4px 4px; font-size: 14px; color: var(--u2-t2, rgba(235,235,245,.6)); }
+
+html.u2 #dm-panel .dm-row { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto auto; align-items: center; gap: 12px;
+  padding: 12px 12px 12px 12px; margin-top: 8px; border: 0; border-radius: 18px; background: rgba(255,255,255,.045); font-size: 15px; }
+html.u2 #dm-panel .dm-row:first-of-type { margin-top: 0; }
+html.u2 #dm-panel .dm-state { position: relative; width: 30px; height: 30px; border-radius: 50%;
+  background: conic-gradient(rgba(255,255,255,.75) calc(var(--dm-r, 0) * 360deg), rgba(255,255,255,.12) 0);
+  -webkit-mask: radial-gradient(circle, transparent calc(50% - 2.5px), #000 calc(50% - 2px)); mask: radial-gradient(circle, transparent calc(50% - 2.5px), #000 calc(50% - 2px)); }
+html.u2 #dm-panel .dm-ready .dm-state { background: var(--gold, #FFB340); -webkit-mask: none; mask: none; box-shadow: 0 0 14px rgba(255,179,64,.45); }
+html.u2 #dm-panel .dm-claimed .dm-state { background: rgba(255,255,255,.14); -webkit-mask: none; mask: none; }
+html.u2 #dm-panel :is(.dm-ready, .dm-claimed) .dm-state::after { content: ""; position: absolute; left: 10px; top: 8px; width: 9px; height: 5px;
+  border: solid #000; border-width: 0 0 2px 2px; transform: rotate(-45deg); }
+html.u2 #dm-panel .dm-claimed .dm-state::after { border-color: #fff; }
+html.u2 #dm-panel .dm-nm { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+html.u2 #dm-panel .dm-nm-t { font: 500 15px/1.2 var(--font-body); letter-spacing: -.01em; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html.u2 #dm-panel .dm-bar { display: block; height: 3px; border-radius: 2px; background: rgba(255,255,255,.1); overflow: hidden; }
+html.u2 #dm-panel .dm-bar i { display: block; height: 100%; width: calc(var(--dm-r, 0) * 100%); border-radius: inherit; background: rgba(255,255,255,.7); }
+html.u2 #dm-panel .dm-ready .dm-bar i { background: var(--gold, #FFB340); }
+html.u2 #dm-panel .dm-claimed .dm-bar { display: none; }
+html.u2 #dm-panel .dm-prog { font: 500 12px/1 var(--font-body); font-variant-numeric: tabular-nums; color: var(--u2-t3, rgba(235,235,245,.3)); }
+html.u2 #dm-panel .dm-claimed { opacity: 1; }
+html.u2 #dm-panel .dm-claimed .dm-nm-t { color: var(--u2-t2, rgba(235,235,245,.6)); }
+html.u2 #dm-panel .dm-claimed .dm-prog { display: none; }
+html.u2 #dm-panel .dm-done { font-size: 0; color: var(--u2-t3, rgba(235,235,245,.3)); }
+html.u2 #dm-panel .dm-done::after { content: "Claimed"; font: 500 13px/1 var(--font-body); }
+html.u2 #dm-panel .dm-row .btn-mini[data-dm-claim] { height: 32px; min-height: 32px; padding: 0 12px; border-radius: 16px; border: 0;
+  font: 650 13px/32px var(--font-body); font-variant-numeric: tabular-nums; letter-spacing: 0; white-space: nowrap;
+  background: var(--gold, #FFB340); color: #1a1200; box-shadow: 0 6px 16px -6px rgba(255,179,64,.6); }
+html.u2 #dm-panel .dm-row .btn-mini[data-dm-claim]::before { content: "Claim "; }
+html.u2 #dm-panel .dm-row .btn-mini[data-dm-claim]:disabled { background: none; color: var(--u2-t3, rgba(235,235,245,.3)); box-shadow: none; padding: 0 2px; }
+html.u2 #dm-panel .dm-row .btn-mini[data-dm-claim]:disabled::before { content: "+"; }
+html.u2 #dm-panel .dm-row .btn-mini[data-dm-claim]:active:not(:disabled) { transform: scale(.94); }
+html.u2 #dm-panel .dm-row.dm-claiming { animation: dmClaim .42s var(--ease); }
+/* the title gets the full width (wraps to two lines before it would truncate); 3/5 sits under it, after its line */
+html.u2 #dm-panel .dm-row { grid-template-columns: 30px minmax(0, 1fr) auto auto; grid-template-rows: auto auto; row-gap: 7px; }
+html.u2 #dm-panel .dm-nm { display: contents; }
+html.u2 #dm-panel .dm-state { grid-column: 1; grid-row: 1 / 3; }
+html.u2 #dm-panel .dm-nm-t { grid-column: 2 / 4; grid-row: 1; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+html.u2 #dm-panel .dm-bar { grid-column: 2; grid-row: 2; }
+html.u2 #dm-panel .dm-prog { grid-column: 3; grid-row: 2; }
+html.u2 #dm-panel .dm-row > :is(.btn-mini, .dm-done) { grid-column: 4; grid-row: 1 / 3; }
+html.u2 #dm-panel .dm-claimed .dm-nm-t { grid-row: 1 / 3; }
+html.u2 .u2-acts #dm-wrap .dm-panel { background: rgba(22,22,26,.96); }
+
+/* ---- 23. (1.01 final polish) Moments' back circle sat at safe+20, every other pushed page at
+   safe+12 (--u2-head-y): the view kept an 8px top padding the others do not have. ---- */
+html.u2 #view-choice:has(> .u2-prow) { padding-top: 0 !important; }
+
+/* ---- 24. (1.01 final polish) Statistics now lives in About You (#ab-numbers); the profile-era
+   polish above (#view-profile .done-tile …) never reached it, so it showed big centred gold
+   numerals in oversized tiles. Same quiet tiles as Passport's: left-aligned, 22px white
+   numerals, one gold lead figure, two across (an odd count lets the first span the row). The
+   Arcade table's PLAYED header overflowed its 36px column at phone width. ---- */
+html.u2 #view-about .ab-numbers .done-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 0; }
+html.u2 #view-about .ab-numbers .done-tile { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 6px;
+  min-height: 0; padding: 14px 15px 13px; border-radius: 20px; text-align: left; background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.07); }
+html.u2 #view-about .ab-numbers .done-tile:hover { transform: none; }
+html.u2 #view-about .ab-numbers .done-grid > .done-tile:first-child:nth-last-child(odd) { grid-column: 1 / -1; flex-direction: row; align-items: baseline; justify-content: space-between; }
+html.u2 #view-about .ab-numbers .dt-v { order: 2; font: 700 22px/1 var(--font-display); letter-spacing: -.03em; color: #fff; font-variant-numeric: tabular-nums; }
+html.u2 #view-about .ab-numbers .done-tile:first-child .dt-v, html.u2 #view-about .ab-numbers .dt-v.dt-hot { color: var(--gold, #FFB340); }
+html.u2 #view-about .ab-numbers .dt-v-word { font-size: 16px; letter-spacing: -.015em; }
+html.u2 #view-about .ab-numbers .dt-k { order: 1; margin: 0; font: 500 12.5px/1.2 var(--font-body); letter-spacing: 0; text-transform: none; color: rgba(235,235,245,.6); }
+html.u2 #view-about .ab-numbers .gs-card { padding: 16px 16px 12px; border-radius: 22px; }
+html.u2 #view-about .ab-numbers .gs-sum b { font-size: 22px; letter-spacing: -.03em; }
+html.u2 #view-about .ab-numbers :is(.gs-head, .gs-row) { grid-template-columns: minmax(0, 1fr) auto 54px; }
+html.u2 #view-about .ab-numbers .gs-head { font: 600 10.5px/1.2 var(--font-body); letter-spacing: .06em; padding-bottom: 8px; }
+html.u2 #view-about .ab-numbers .gs-row { padding: 11px 0; font-size: 15px; }

@@ -1,0 +1,77 @@
+/* UI2 navigation (nav 1.01): back rows, the tab bar, transient notices.
+   Loaded after ui2-polish.css so its rules win at equal specificity. */
+
+/* ---- a back row for pages opened from a Home tile (Moments) ------------- */
+html.u2 .u2-prow { display: flex; align-items: center; justify-content: space-between; height: var(--u2-head-h, 44px); margin: 0 0 4px; }
+html.u2 .u2-prow > .u2-gb { width: var(--u2-circle, 44px); height: var(--u2-circle, 44px); border-radius: 50%; }
+html.u2 #view-choice > .u2-prow + .cc-hero { padding-top: 6px; }
+
+/* ---- transient notices (assets/notice.js) -------------------------------
+   One stack under the status bar, one quiet material: a dark translucent
+   card, a hairline, a soft shadow, the system type. No glow, no sheen, no
+   mono caps; colour is a small tinted glyph, nothing else. */
+.nt-host { position: fixed; z-index: 245; left: 0; right: 0; top: calc(env(safe-area-inset-top, 0px) + 6px);
+  display: flex; flex-direction: column; align-items: center; pointer-events: none; padding: 0 12px; }
+.nt-slot { width: min(100%, 420px); display: flex; flex-direction: column; align-items: stretch; margin-bottom: 8px; transition: height .26s cubic-bezier(.3,.7,.4,1), margin-bottom .26s ease; }
+.nt-slot.nt-closing { margin-bottom: 0; overflow: hidden; }
+.nt { --nt-acc: #FFB340; pointer-events: auto; position: relative; box-sizing: border-box; display: flex; align-items: center; gap: 11px;
+  min-height: 50px; padding: 9px 14px 9px 10px; border-radius: 22px; color: #fff;
+  background: rgba(28, 28, 31, .92); -webkit-backdrop-filter: blur(30px) saturate(1.8); backdrop-filter: blur(30px) saturate(1.8);
+  border: .5px solid rgba(255, 255, 255, .12);
+  box-shadow: 0 1px 1px rgba(0, 0, 0, .18), 0 10px 30px -6px rgba(0, 0, 0, .5);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", var(--font-body, system-ui), sans-serif;
+  touch-action: none; user-select: none; -webkit-user-select: none; cursor: default;
+  transform: translate3d(0, -14px, 0) scale(.96); opacity: 0;
+  transition: transform .5s cubic-bezier(.2, .9, .25, 1), opacity .24s ease; }
+.nt.nt-in { transform: none; opacity: 1; }
+.nt.nt-drag { transition: none !important; }
+.nt:not(:has(.nt-ic)) { padding-left: 18px; }
+.nt-ic { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--nt-acc) 18%, transparent); color: var(--nt-acc); }
+.nt-ic svg { width: 17px; height: 17px; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.nt-tx { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.nt-k { font-size: 12.5px; line-height: 1.2; font-weight: 500; color: rgba(255, 255, 255, .58); letter-spacing: -.005em;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nt-t { font-size: 15px; line-height: 1.25; font-weight: 600; letter-spacing: -.012em; overflow: hidden; text-overflow: ellipsis;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.nt-reward .nt-t { font-variant-numeric: tabular-nums; }
+.nt-act { flex: none; height: 32px; padding: 0 14px; border-radius: 16px; border: 0; cursor: pointer;
+  background: rgba(255, 255, 255, .16); color: #fff; font: 600 14px/1 inherit; font-family: inherit; }
+.nt-act:active { background: rgba(255, 255, 255, .26); }
+.nt-x { flex: none; width: 26px; height: 26px; margin-right: -4px; border-radius: 50%; border: 0; padding: 0; cursor: pointer;
+  background: transparent; color: rgba(255, 255, 255, .45); display: grid; place-items: center; }
+.nt-x svg { width: 11px; height: 11px; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.nt-warn { --nt-acc: #FF9F0A; }
+/* A one-line status is a capsule the size of its words, like the system HUD. */
+.nt-status:not(:has(.nt-ic)):not(:has(.nt-k)), .nt-warn:not(:has(.nt-ic)):not(:has(.nt-k)) { align-self: center; min-height: 44px; padding: 0 20px; max-width: 100%; }
+.nt-warn:not(:has(.nt-ic)) .nt-t::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--nt-acc); margin: 0 9px 1px 0; vertical-align: middle; }
+.nt-pulse { animation: ntPulse .34s cubic-bezier(.3, 1.4, .5, 1); }
+@keyframes ntPulse { 50% { scale: 1.025; } }
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-motion="full"]) .nt { transform: none; transition: opacity .2s linear; }
+  html:not([data-motion="full"]) .nt-pulse { animation: none; }
+  html:not([data-motion="full"]) .nt-slot { transition: none; }
+}
+html[data-motion="none"] .nt { transform: none; transition: opacity .2s linear; }
+@media (min-width: 700px) { .nt-host { top: 14px; } }
+/* the retired surfaces never paint (their functions now hand to Notice) */
+body.has-notice #disc-flash, body.has-notice #disc-earned, body.has-notice #cel-pill, body.has-notice .vx-tip { display: none !important; }
+
+/* ---- tab bar compacting (shell.js decides; this only draws) --------------
+   Transform and opacity only, on one element, so nothing re-lays out mid-
+   flight: the old rule collapsed the labels with max-height (the icons jumped
+   to re-centre) while UI2's fixed height cancelled the rest. */
+@media (max-width: 699px) {
+  html.u2 nav.modes { transform-origin: 50% 100%; translate: none !important; scale: none !important;
+    transition: transform .46s cubic-bezier(.32,.72,0,1), opacity .16s ease !important; }
+  html.u2 nav.modes.is-min { transform: translateX(-50%) translateY(9px) scale(.88); }
+  html.u2 nav.modes button .nl { max-height: none !important; transition: opacity .2s ease; }
+  html.u2 nav.modes.is-min button .nl { opacity: 0 !important; }
+  /* 1.0.1: the label (11px + gap) still holds its space, so the glyphs sat 7px above the disc and the lens */
+  html.u2 nav.modes button:not(.nav-rate) > :is(.u2-nav-home, .u2-nav-av, .nav-badge) { transition: translate .46s cubic-bezier(.32,.72,0,1); }
+  html.u2 nav.modes.is-min button:not(.nav-rate) > :is(.u2-nav-home, .u2-nav-av, .nav-badge) { translate: 0 7px; }
+}
+@media (prefers-reduced-motion: reduce) { html.u2:not([data-motion="full"]) nav.modes.is-min { transform: translateX(-50%); } }
+html.u2[data-motion="none"] nav.modes.is-min { transform: translateX(-50%); }
+@media (prefers-reduced-motion: reduce) { html.u2:not([data-motion="full"]) nav.modes button > :is(.u2-nav-home, .u2-nav-av, .nav-badge) { transition: none; } }
+html.u2[data-motion="none"] nav.modes button > :is(.u2-nav-home, .u2-nav-av, .nav-badge) { transition: none; }

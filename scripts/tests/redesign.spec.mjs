@@ -1,7 +1,7 @@
 // The redesign's structure: five places, every old view still reachable and
 // lighting the right place, the Rate tab's search -> sheet -> saved rating.
 // SHOTS=<dir> also writes phone screenshots of each place.
-import { test, expect, start } from './fixtures.mjs';
+import { test, expect, start, UI2 } from './fixtures.mjs';
 import path from 'node:path';
 
 const SHOTS = process.env.SHOTS;
@@ -17,6 +17,8 @@ test('five places, and every old view lights the right one', async ({ page }) =>
     profile: 'profile', albums: 'profile', songs: 'profile', liked: 'profile', collection: 'profile',
     rewards: 'profile', achievements: 'profile', passport: 'profile', about: 'profile', yourmusic: 'profile', replay: 'home'
   };
+  // UI2 (1.01 final repairs): Replay is a You dashboard page, so it keeps You lit.
+  if (await page.evaluate(() => document.documentElement.classList.contains('u2'))) expectPlace.replay = 'profile';
   for (const [mode, place] of Object.entries(expectPlace)) {
     await page.evaluate(m => goToView(m), mode);
     await expect(page.locator('#view-' + mode)).toBeVisible();
@@ -26,6 +28,7 @@ test('five places, and every old view lights the right one', async ({ page }) =>
 });
 
 test('segmented bars and back bars move between views', async ({ page }) => {
+  test.skip(UI2, 'classic segmented bars; UI2 replaces them with its own headers');
   await start(page, { seeded: true });
   await page.evaluate(() => goToView('albums'));
   await page.locator('#view-albums .seg-sub [data-seg-go="songs"]').click();
@@ -104,6 +107,7 @@ async function signIn(page) {
 }
 
 test('signed-in profile, shop and settings stay reachable', async ({ page }) => {
+  test.skip(UI2, 'classic segmented bars; UI2 replaces them with its own headers');
   await signIn(page);
   await start(page, { seeded: true });
   await page.evaluate(() => Cloud.ready);

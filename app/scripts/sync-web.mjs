@@ -31,7 +31,7 @@ const FILES = [
   'manifest.webmanifest'
 ];
 
-const DIRS = ['assets', 'dither-frames', 'arcade'];
+const DIRS = ['assets', 'dither-frames'];
 
 await rm(www, { recursive: true, force: true });
 await mkdir(www, { recursive: true });
@@ -48,5 +48,8 @@ for (const d of DIRS) {
   if (!existsSync(src)) throw new Error(`sync-web: ${d}/ is missing from the repo root`);
   await cp(src, join(www, d), { recursive: true });
 }
+
+/* Lab-only diagnostics never ship inside a binary (CLAUDE.md §1); the ?diag= loader 404s harmlessly without it. */
+await rm(join(www, 'assets', 'lab-diag.js'), { force: true });
 
 console.log(`sync-web: ${FILES.length} files + ${DIRS.join(', ')} → app/www (${(bytes / 1024).toFixed(0)}KB of markup)`);

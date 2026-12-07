@@ -1,0 +1,224 @@
+/* ============================================================================
+   THE GLASS TAB BAR (restored by nav 1.01 from lab-premium ios-nav-glass.css
+   v10, 0906ffa, 2026-11-24; integrated with UI2).
+
+   A frosted capsule with a liquid-glass lens. The lens is a spring
+   (assets/nav-glass.js) that lifts, stretches and lands as it travels; hold
+   the bar to lift it, slide to scrub, release to choose. Lifted, it refracts
+   what is beneath it (assets/nav-optics.js). Each glyph takes the lens's tint
+   in proportion to how much of it the lens covers.
+
+   UI2 has three slots, Home · Rate · You: the lens runs the whole capsule
+   (--nav-glass-island-end: 0) and passes under the Rate disc, the centrepiece.
+   Loaded after every ui2 sheet; UI2's nav rules use !important, so the
+   overrides here do too, scoped to .has-nav-glass (set only by the script).
+   ========================================================================== */
+.nav-glass-material, .nav-glass-edge { display: none; }
+
+@media (max-width: 699px) {
+  /* ---- the capsule (lab-premium's material) ------------------------------ */
+  #modes.has-nav-glass {
+    --nav-glass-island-end: 68px;
+    --nav-glass-blue: #58b5ff;
+    -webkit-touch-callout: none;
+  }
+  html:not(.u2) #modes.has-nav-glass { padding-right: 73px; }
+  #modes.has-nav-glass,
+  #modes.has-nav-glass button:not(.nav-rate) {
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  #modes.has-nav-glass::before {
+    right: var(--nav-glass-island-end);
+    background: color-mix(in srgb, var(--surface-2) 77%, transparent);
+    -webkit-backdrop-filter: blur(16px) saturate(130%);
+    backdrop-filter: blur(16px) saturate(130%);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 9%), inset 0 1px 0 rgb(255 255 255 / 7%),
+      0 2px 4px rgb(0 0 0 / 30%), 0 9px 24px -8px rgb(0 0 0 / 58%);
+  }
+  /* UI2 draws the capsule on the nav box itself (its ::before is off) */
+  html.u2 #modes.has-nav-glass {
+    --nav-glass-island-end: 0px;
+    background: color-mix(in srgb, var(--surface-2, #2c2c2e) 77%, transparent) !important;
+    -webkit-backdrop-filter: blur(16px) saturate(130%) !important;
+    backdrop-filter: blur(16px) saturate(130%) !important;
+    border: 0 !important;
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 9%), inset 0 1px 0 rgb(255 255 255 / 7%),
+      0 2px 4px rgb(0 0 0 / 30%), 0 9px 24px -8px rgb(0 0 0 / 58%) !important;
+  }
+
+  /* ---- the lens ------------------------------------------------------------ */
+  html.u2 #modes.has-nav-glass .nav-indicator { display: block !important; }
+  #modes.has-nav-glass .nav-indicator {
+    top: 0;
+    bottom: auto;
+    left: 0;
+    z-index: 0;
+    overflow: visible;
+    background: none;
+    box-shadow: none;
+    transition: opacity .14s ease;
+    pointer-events: none;
+  }
+  #modes.has-nav-glass.nav-glass-over .nav-indicator { z-index: 2; }
+  #modes.has-nav-glass .nav-indicator::before,
+  #modes.has-nav-glass .nav-indicator::after { display: none; }
+  .has-nav-glass :is(.nav-glass-material, .nav-glass-edge) {
+    display: block;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  .has-nav-glass .nav-glass-material {
+    background:
+      radial-gradient(75% 27% at var(--lens-sweep,50%) 1%, rgb(225 244 255 / calc(var(--lens-lift,0) * .19)), transparent 80%),
+      radial-gradient(75% 30% at calc(100% - var(--lens-sweep,50%)) 101%, rgb(255 226 180 / calc(var(--lens-lift,0) * .17)), transparent 82%),
+      rgb(255 255 255 / calc(.12 - var(--lens-lift,0) * .09));
+    -webkit-backdrop-filter: blur(2px) saturate(146%) contrast(106%);
+    backdrop-filter: blur(2px) saturate(146%) contrast(106%);
+  }
+  .has-nav-glass .nav-optic-pixels,
+  .has-nav-glass .nav-optic-glass {
+    position: absolute;
+    inset: 0 auto auto 0;
+    pointer-events: none;
+    opacity: 0;
+    filter: none;   /* any filter here made the lens glyph differ from the plain one it fades into */
+  }
+  .has-nav-glass .nav-glass-edge { overflow: visible; opacity: calc(.15 + var(--lens-lift,0) * .82); }
+  .has-nav-glass .nav-glass-rim-light {
+    opacity: calc(var(--lens-lift,0) * .84);
+    mix-blend-mode: screen;
+  }
+  /* While Rate is the page, the lens is not over a tab: it fades out. */
+  html.u2 #modes.has-nav-glass.nav-glass-rate .nav-indicator { opacity: 0; }
+
+  /* ---- the tabs: colour is lens coverage ----------------------------------- */
+  #modes.has-nav-glass button:not(.nav-rate) {
+    z-index: 1;
+    /* --nav-e (0..1) is set every animation frame by nav-glass.js from the
+       lens position; no transition, or the colour would lag the glass. */
+    color: color-mix(in srgb, var(--nav-glass-blue) calc(var(--nav-e, 0) * 100%), color-mix(in srgb, var(--text, #fff) 90%, transparent)) !important;
+    transition: none;
+  }
+  html.u2 #modes.has-nav-glass button:not(.nav-rate),
+  html.u2 #modes.has-nav-glass button.active:not(.nav-rate) { background: none !important; box-shadow: none !important; }
+  #modes.has-nav-glass button:not(.nav-rate) > .nav-icon { width: 27px; height: 27px; }
+  #modes.has-nav-glass button:not(.nav-rate) .nl { color: inherit !important; }
+  #modes.has-nav-glass button:not(.nav-rate) .nav-icon,
+  html:not(.u2) #modes.has-nav-glass button .nav-icon,
+  html:not(.u2) #modes.has-nav-glass button .nav-lens {
+    transform: none;
+    rotate: none;
+    scale: none;
+    filter: none;
+    transition: none;
+  }
+  #modes.has-nav-glass .nav-badge { z-index: 3; }
+  /* The avatar's ring follows the same coverage as a glyph's colour. */
+  html.u2 #modes.has-nav-glass .u2-nav-av { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--nav-glass-blue) calc(var(--nav-e, 0) * 100%), rgba(255,255,255,.28)) !important; }
+  #modes.has-nav-glass.nav-glass-scrubbing button { cursor: grabbing; }
+
+  /* classic Apple build: Rate as its own glass island on the right (as it was) */
+  html:not(.u2) #modes.has-nav-glass button.nav-rate {
+    top: 50%; bottom: auto; transform: translateY(-50%); width: 56px; color: var(--text);
+    background: color-mix(in srgb, var(--surface-2) 72%, transparent);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 13%), 0 3px 14px rgb(0 0 0 / 38%);
+  }
+  html:not(.u2) #modes.has-nav-glass.is-min button.nav-rate { width: 44px; }
+  html:not(.u2) #modes.has-nav-glass button.nav-rate:active { transform: translateY(-50%); }
+  html:not(.u2) #modes.has-nav-glass button.nav-rate.active { background: color-mix(in srgb, var(--nav-glass-blue) 14%, var(--ios-glass)); color: var(--nav-glass-blue); }
+}
+
+/* ============================================================================
+   RATE: THE CENTREPIECE (UI2; redrawn in the 1.01 final polish)
+
+   A small black pressing with a gold label: VINALL's one object, in the hand.
+   - the disc: deep lacquer, lit from above, with a fine bevel;
+   - the rim (.nr-rim): a hairline of the whole spectrum that drifts slowly
+     round (1.01 final repairs; the only endless motion on the bar, and a
+     compositor rotation of a 52px ring, paused while a sheet is open);
+   - the grooves (.nr-gr): real microgrooves with two soft bands of light.
+     Grooves are radially symmetric, so turning the layer moves only the light;
+   - the label: gold, a dead-wax ring round it, the plus pressed into it in ink.
+   Press: the disc sinks, the label goes in, the light swings a quarter turn.
+   Arriving on Rate the light makes one revolution and settles on a whole turn,
+   inside a soft gold halo. Both turns are Web Animations in nav-glass.js that
+   start from the current angle, so nothing ever snaps back to 0.
+   Reduced motion: a still record. The button box itself is never rotated
+   (nav-glass.js measures it). No sound (five-sounds rule).
+   ========================================================================== */
+html.u2 nav.modes button.nav-rate, html.u2 nav.modes button.nav-rate.active {
+  z-index: 3; isolation: isolate; overflow: hidden;
+  width: 52px !important; height: 52px !important; min-height: 52px !important;
+  background: radial-gradient(circle at 50% 34%, #2e2e33 0%, #151518 48%, #060607 100%) !important;
+  color: #1a1200 !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.16),
+    inset 0 -2px 3px rgba(0,0,0,.6),
+    0 0 0 .5px rgba(255,255,255,.14),
+    0 7px 18px -5px rgba(0,0,0,.75),
+    0 1px 2px rgba(0,0,0,.5) !important;
+  transition: transform .5s cubic-bezier(.2,1.5,.35,1), box-shadow .35s ease !important;
+}
+/* the rim: the full spectrum as a 1.5px hairline (border-box conic, padding-box
+   masked out). It drifts once round every 16 s by rotating the ring element
+   itself, a compositor-only transform: the gradient is never repainted, so the
+   glass above it is not re-sampled. Paused under a sheet, still under reduced motion. */
+html:not(.u2) nav.modes .nav-rate > .nr-rim, html:not(.u2) nav.modes .nav-rate > .nr-gr { display: none; }
+html.u2 nav.modes .nav-rate > .nr-rim {
+  position: absolute; inset: 0; border-radius: 50%; z-index: 0; pointer-events: none;
+  border: 1.5px solid transparent;
+  background: conic-gradient(from 0deg, #ff6b62, #ffb340, #ffe066, #6ee38a, #5ad8f5, #6b8cff, #b77cf2, #ff6fae, #ff6b62) border-box;
+  -webkit-mask: linear-gradient(#000 0 0) padding-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+  opacity: .62; filter: saturate(.85);
+  transition: opacity .45s ease;
+  animation: nrRim 16s linear infinite;
+}
+@keyframes nrRim { to { transform: rotate(360deg); } }
+html.u2.layer-open nav.modes .nav-rate > .nr-rim { animation-play-state: paused; }
+/* the grooves and the light on them. Turned by nav-glass.js (Web Animations,
+   always from where it is now, always settling on a whole turn): no CSS
+   transition or keyframes on this property, so a press, an arrival, leaving
+   mid-turn or the bar being hidden can never restart or snap it. */
+html.u2 nav.modes .nav-rate > .nr-gr {
+  position: absolute; inset: 2px; border-radius: 50%; z-index: 0; pointer-events: none;
+  background:
+    conic-gradient(from 300deg, transparent 0 4%, rgba(255,255,255,.34) 10%, transparent 17% 52%, rgba(255,255,255,.2) 58%, transparent 65%),
+    repeating-radial-gradient(circle at 50% 50%, rgba(255,255,255,.075) 0 .5px, transparent .6px 1.7px);
+  -webkit-mask: radial-gradient(circle, transparent 0 34%, #000 38% 92%, transparent 97%);
+  mask: radial-gradient(circle, transparent 0 34%, #000 38% 92%, transparent 97%);
+  will-change: transform;
+}
+/* the label */
+html.u2 nav.modes .nav-rate .nav-lens {
+  position: relative; z-index: 1; display: grid; place-items: center;
+  width: 24px !important; height: 24px !important; border-radius: 50% !important;
+  background: radial-gradient(circle at 36% 30%, #ffe1a3 0%, #ffb340 52%, #d9820f 100%) !important;
+  box-shadow: 0 0 0 2.5px #08080a, 0 0 0 3px rgba(255,255,255,.1), inset 0 1px 0 rgba(255,255,255,.55), inset 0 -1px 1px rgba(120,60,0,.35);
+  transition: scale .45s cubic-bezier(.2,1.6,.35,1);
+}
+html.u2 nav.modes .nav-rate .nav-plus { width: 14px !important; height: 14px !important; color: #1a1200 !important; stroke-width: 2.6 !important; rotate: 0deg !important; transform: none !important; }
+/* press */
+html.u2 nav.modes button.nav-rate:active { transform: scale(.9); transition-duration: .12s !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.1), inset 0 -1px 2px rgba(0,0,0,.6), 0 0 0 .5px rgba(255,255,255,.12), 0 2px 6px -2px rgba(0,0,0,.7) !important; }
+html.u2 nav.modes button.nav-rate:active .nav-lens { scale: .9; transition-duration: .1s; }
+/* on the Rate page: the record turns, a gold halo, the rim at full strength */
+html.u2 nav.modes button.nav-rate.active {
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.16), inset 0 -2px 3px rgba(0,0,0,.6), 0 0 0 .5px rgba(255,255,255,.14),
+    0 0 0 3px rgba(255,179,64,.2), 0 0 22px rgba(255,179,64,.32), 0 7px 18px -5px rgba(0,0,0,.75) !important;
+}
+html.u2 nav.modes button.nav-rate.active > .nr-rim { opacity: .95; }
+@media (prefers-reduced-motion: reduce) {
+  html.u2:not([data-motion="full"]) nav.modes button.nav-rate,
+  html.u2:not([data-motion="full"]) nav.modes .nav-rate > .nr-rim,
+  html.u2:not([data-motion="full"]) nav.modes .nav-rate .nav-lens { transition: none !important; animation: none !important; }
+  html:not([data-motion="full"]) #modes.has-nav-glass :is(.nav-indicator, button:not(.nav-rate)) { transition: none; }
+}
+html.u2[data-motion="none"] nav.modes .nav-rate > .nr-rim { animation: none !important; transition: none !important; }
+html[data-motion="none"] #modes.has-nav-glass :is(.nav-indicator, button:not(.nav-rate)) { transition: none; }

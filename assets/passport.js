@@ -360,7 +360,7 @@
       statTile('Continents', nCt, '<span class="pp-ct-dots">' + P.CONTINENTS.map(function (ct) { return '<i style="--ink:' + INK[ct] + '" class="' + (w.continents[ct] ? 'on' : '') + '" title="' + ct + '"></i>'; }).join('') + '</span>', 'of 6') +
       // "all placed" while artists are still queued for MusicBrainz was a contradiction.
       statTile('Artists placed', w.placedArtists, '', w.unplaced.length ? w.unplaced.length + ' unplaced' : Q.length ? Q.length + ' still to look up' : 'all placed') +
-      (furthest ? '<button class="pp-stat pp-stat-far" data-cc="' + furthest.cc + '"><small>Furthest find</small><b>' + flag(furthest.cc) + ' ' + esc(furthest.n) + '</b><span>' + P.TIERS[furthest.rarity] + ' · via ' + esc(furthest.artists[0].name) + '</span></button>' : '') + '</section>';
+      (furthest ? '<button class="pp-stat pp-stat-far" data-cc="' + furthest.cc + '"><small>Furthest find</small><b class="pp-far' + (furthest.n.length > 20 ? ' pp-far-long pp-far-xl' : furthest.n.length > 14 ? ' pp-far-long' : '') + '"><i class="pp-far-flag">' + flag(furthest.cc) + '</i><span>' + esc(furthest.n) + '</span></b><span>' + P.TIERS[furthest.rarity] + ' · via ' + esc(furthest.artists[0].name) + '</span></button>' : '') + '</section>';
 
     var panel = '<section class="pp-country" id="pp-country" hidden></section>';
 
@@ -590,6 +590,8 @@
   // after each paint rather than wired into its renderer.
   function watchAbout() {
     var ab = $('ab-body'); if (!ab) return;
+    // UI2 (1.01): Passport has its own tile on the You dashboard; About You no longer repeats it.
+    if (document.documentElement.classList.contains('u2')) return;
     new MutationObserver(function () {
       if (ab.querySelector('[data-pp-teaser]')) return;
       var after = ab.querySelector('.ab-hero') || ab.querySelector('.ab-empty'); if (!after) return;

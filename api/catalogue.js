@@ -65,12 +65,45 @@ const DAY  = 'public, s-maxage=86400, stale-while-revalidate=3600';
    ten remaining when it reaches somebody. */
 const CLIP = 'public, s-maxage=240';
 
+/* K1: Deezer allows about 50 requests per 5 s per IP and answers over it
+   with HTTP 200 + error code 4 ("Quota limit exceeded"). One discography is
+   up to 41 calls (the list + 40 album lookups), so a cold load asking for a
+   few at once spent the quota and the list call came back 502. Calls from
+   this instance are now paced under the limit; a quota answer waits and is
+   tried again; one that still cannot get through throws `busy`, which the
+   handler answers with 429 + Retry-After — the client's catalogue queue
+   already pauses every call and retries on exactly that.
+   ponytail: per-instance window; instances sharing an egress IP can still
+   meet the quota, which the retry and the 429 absorb. */
+const DZ_WINDOW = 5000, DZ_MAX = 45, DZ_WAIT = 3000, _dzAt = [];
+const pause = ms => new Promise(r => setTimeout(r, ms));
+function busyError() { const e = new Error('deezer busy'); e.busy = true; return e; }
+async function dzSlot() {
+  const start = Date.now();
+  for (;;) {
+    const now = Date.now();
+    while (_dzAt.length && now - _dzAt[0] >= DZ_WINDOW) _dzAt.shift();
+    if (_dzAt.length < DZ_MAX) { _dzAt.push(now); return; }
+    const wait = _dzAt[0] + DZ_WINDOW - now + 5;
+    if (now + wait - start > DZ_WAIT) throw busyError();
+    await pause(wait);
+  }
+}
 async function dz(path) {
-  const r = await fetch('https://api.deezer.com' + path, { signal: AbortSignal.timeout(8000), headers: { 'User-Agent': UA } });
-  if (!r.ok) throw new Error('deezer ' + r.status);
-  const j = await r.json();
-  if (j && j.error) throw new Error('deezer ' + (j.error.type || 'error'));
-  return j;
+  for (let attempt = 0; ; attempt++) {
+    await dzSlot();
+    const r = await fetch('https://api.deezer.com' + path, { signal: AbortSignal.timeout(8000), headers: { 'User-Agent': UA } });
+    let j = null, busy = r.status === 429 || r.status >= 500;
+    if (r.ok) {
+      j = await r.json();
+      busy = !!(j && j.error && (j.error.code === 4 || /quota/i.test(j.error.message || '')));
+    }
+    if (busy && attempt < 2) { await pause(800 * (attempt + 1) + Math.random() * 400); continue; }
+    if (busy) throw busyError();
+    if (!r.ok) throw new Error('deezer ' + r.status);
+    if (j && j.error) throw new Error('deezer ' + (j.error.type || 'error'));
+    return j;
+  }
 }
 
 // Titles that are not a studio record however Deezer types them.
@@ -166,10 +199,13 @@ async function fullAlbum(id) {
 }
 
 import { cors } from './_cors.js';
+// The one search ranker, shared with the app (assets/search-rank.js sets globalThis.SearchRank).
+import '../assets/search-rank.js';
+const SR = globalThis.SearchRank;
 import { spotifyMatch } from './_spotify-match.js';
 import { musickitToken } from './_musickit.js';
 import {
-  pickArtist, classifyRelease, dedupeReleases, countsForCompletion, dedupeArtists, rankArtists, rankTracks,
+  pickArtist, classifyRelease, dedupeReleases, countsForCompletion, dedupeArtists, rankArtists,
 } from './_artists.js';
 
 /* Artist audience sizes for song-search ranking (see rankTracks). nb_fan is a
@@ -241,8 +277,21 @@ export default async function handler(req, res) {
       const type = String(q.type || 'album');
       const out = {};
       if (/album/.test(type)) {
-        const j = await dz('/search/album?limit=' + limit + '&q=' + encodeURIComponent(term));
-        const items = (j.data || []).map(albumLite);
+        const j = await dz('/search/album?limit=' + Math.max(limit, 25) + '&q=' + encodeURIComponent(term));   // same one call, more to rank
+        /* Ranked by the shared ranker (assets/search-rank.js): Deezer's album
+           order mixed singles and namesakes in. Popularity is Deezer's order,
+           plus artist audiences when every one is already cached. */
+        /* Only audiences ALREADY cached on this instance (FANS, filled by song
+           searches): fetching them here measured +150-800 ms and twice the
+           Deezer calls per uncached album search. All or nothing, as below. */
+        const raw = j.data || [];
+        const aids = [...new Set(raw.slice(0, 12).map(a => a.artist && a.artist.id).filter(Boolean))].slice(0, 8);
+        const now = Date.now(), afans = {};
+        aids.forEach((id) => { const c = FANS.get(id); if (c && now - c.at < 86400000) afans[id] = c.n; });
+        const allFans = aids.length > 0 && aids.every(id => id in afans);
+        const ranked = SR.rank(raw.map(a => ({ a, title: a.title, artist: a.artist && a.artist.name, kind: a.record_type,
+          fans: allFans && a.artist ? (afans[a.artist.id] || 0) : null })), term, { kind: 'album' }).map(x => x.a);
+        const items = ranked.slice(0, limit).map(albumLite);
         // Deezer's album SEARCH carries no release_date — only /album/{id}
         // does — so search results had no year at all, and VINALL prints the
         // year beside every record it suggests. The top few are enriched in
@@ -271,7 +320,7 @@ export default async function handler(req, res) {
            picker showing one song four times is a picker nobody trusts. Keyed
            on artist+title with `rank` — Deezer's popularity field — deciding
            the winner, which is the same rule `nb_fan` plays for artists. */
-        const j = await dz('/search/track?limit=' + Math.max(limit, 25) + '&q=' + encodeURIComponent(term));
+        const j = await dz('/search/track?limit=50&q=' + encodeURIComponent(term));
         const byKey = new Map();
         (j.data || []).forEach((t) => {
           if (!t || !t.id || !t.title) return;
@@ -282,12 +331,18 @@ export default async function handler(req, res) {
         // A first pass without audiences picks whose audience is worth asking
         // about: the artists of the strongest few matches, at most eight
         // parallel lookups, each cached.
-        let ranked = rankTracks([...byKey.values()], term);
+        /* The shared ranker (assets/search-rank.js), 2026-12-07: rankTracks let
+           an exact title win however obscure ("sick" led with a 400k-rank
+           "Sick" over SICKO MODE at 885k); popularity now weighs in, most for
+           a short single word, and an artist + title query still wins outright. */
+        const asItem = (t, f) => ({ t, title: t.title, artist: t.artist && t.artist.name, album: t.album && t.album.title,
+          pop: t.rank || 0, fans: f ? (f[t.artist && t.artist.id] || 0) : null });
+        let ranked = SR.rank([...byKey.values()].map(t => asItem(t)), term).map(x => x.t);
         const ids = [...new Set(ranked.slice(0, 10).map(t => t.artist && t.artist.id).filter(Boolean))].slice(0, 8);
         // All or nothing: one artist missing would count as zero fans and sink
         // exactly the big name whose lookup happened to be slow.
         const fans = await fansFor(ids);
-        if (ids.every(id => id in fans)) ranked = rankTracks(ranked, term, fans);
+        if (ids.every(id => id in fans)) ranked = SR.rank(ranked.map(t => asItem(t, fans)), term).map(x => x.t);
         out.tracks = {
           items: ranked.slice(0, limit).map(t => ({
             id: String(t.id),
@@ -445,7 +500,9 @@ export default async function handler(req, res) {
 
     if (path === 'chart-artists') {
       const limit = Math.min(parseInt(q.limit, 10) || 24, 50);
-      const j = await dz('/chart/0/artists?limit=' + limit);
+      // `genre` is a Deezer genre id (digits only, so nothing else can reach the URL); 0 = the overall chart.
+      const genre = /^\d{1,4}$/.test(String(q.genre || '')) ? String(q.genre) : '0';
+      const j = await dz('/chart/' + genre + '/artists?limit=' + limit);
       // Through the same dedupe as everything else, so the list cannot show
       // one artist twice under two ids.
       const { artists, merges } = dedupeArtists(j.data || []);
@@ -482,6 +539,9 @@ export default async function handler(req, res) {
       }
       const j = await dz('/artist/' + encodeURIComponent(id) + '/albums?limit=' + Math.min(parseInt(q.limit, 10) || 100, 100));
       let items = (j.data || []);
+      // A list classified without some of its lookups is right enough to show
+      // but must not sit in the edge cache for a week.
+      let degraded = false;
 
       if (String(q.include_groups || 'album') === 'album') {
         /* THE TRACK COUNT IS THE EVIDENCE AND record_type IS ONLY A HINT.
@@ -511,7 +571,7 @@ export default async function handler(req, res) {
         for (let i = 0; i < heads.length; i += BATCH) {
           const slice = heads.slice(i, i + BATCH);
           const got = await Promise.all(slice.map(a =>
-            dz('/album/' + a.id).catch(() => null)));
+            dz('/album/' + a.id).catch(() => { degraded = true; return null; })));
           got.forEach((d, k) => { if (d && d.id) full.set(String(slice[k].id), d); });
         }
 
@@ -536,7 +596,7 @@ export default async function handler(req, res) {
         dd.merges.forEach(m => console.log('[catalogue:artist-albums] merged edition: kept ' + m.kept + ', dropped ' + m.dropped + ' (' + m.why + ')'));
         items = dd.releases;
       }
-      res.setHeader('Cache-Control', WEEK);
+      res.setHeader('Cache-Control', degraded ? 'public, s-maxage=300' : WEEK);
       res.status(200).json({ items: items.map(albumLite), total: items.length });
       return;
     }
@@ -545,6 +605,11 @@ export default async function handler(req, res) {
   } catch (e) {
     // Mirror Spotify's error envelope so the client's existing handling works.
     res.setHeader('Cache-Control', 'no-store');
+    if (e && e.busy) {
+      res.setHeader('Retry-After', '5');
+      res.status(429).json({ error: { status: 429, message: 'catalogue busy, try again shortly' } });
+      return;
+    }
     res.status(502).json({ error: { status: 502, message: String((e && e.message) || e) } });
   }
 }

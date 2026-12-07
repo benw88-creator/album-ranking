@@ -67,11 +67,14 @@ test('a celebration over onboarding or an open sheet can still be dismissed', as
     () => document.querySelector('.modal').classList.add('open'),
   ]) {
     await page.evaluate(open);
-    await page.evaluate(() => window.celebrate('Recall', 'Unlocked'));
-    await expect(page.locator('#celebrate')).toHaveClass(/show/);
-    expect(await page.evaluate(() => document.getElementById('celebrate').inert)).toBe(false);
-    await page.locator('#celebrate-btn').click();
-    await expect(page.locator('#celebrate')).not.toHaveClass(/show/);
+    await page.evaluate(() => window.celebrate('Earworm', 'Unlocked'));
+    // celebrate() is a compact banner since 2026-12-06: it must still be above the sheet and tappable away.
+    // nav 1.01: it is a Notice (assets/notice.js), stacked above every sheet; a tap dismisses it.
+    const n = page.locator('#vx-notices .nt-achievement');
+    await expect(n).toBeVisible();
+    expect(await page.evaluate(() => document.getElementById('vx-notices').inert)).toBe(false);
+    await n.click();
+    await expect(n).toHaveCount(0);
     await page.evaluate(() => document.querySelectorAll('.onb.open, .modal.open').forEach(n => n.classList.remove('open')));
   }
 });

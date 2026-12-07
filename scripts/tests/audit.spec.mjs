@@ -1,4 +1,4 @@
-import { test, expect, start } from './fixtures.mjs';
+import { test, expect, start, settled } from './fixtures.mjs';
 const views = { home: 'VINALL', albums: 'Albums', songs: 'Songs', crate: 'Community', choice: 'Moments', foryou: 'Discover', rate: 'Rate', games: 'Arcade', wars: 'Bid Wars', collection: 'Collection', rewards: 'Shop', achievements: 'Achievements', profile: 'Profile', people: 'Discover', grooves: 'Grooves' };
 for (const [width, height] of [[320, 568], [375, 812], [768, 1024], [1024, 768], [1440, 900], [2560, 1440]]) {
   test(`all views at ${width}×${height}`, async ({ page }, info) => {
@@ -12,6 +12,7 @@ for (const [width, height] of [[320, 568], [375, 812], [768, 1024], [1024, 768],
       await expect(page.locator('#view-' + mode)).toBeVisible();
       await expect(page).toHaveTitle(mode === 'home' ? title : 'VINALL — ' + title);
       await page.waitForTimeout(100);
+      await settled(page);
       const overflow = await page.evaluate(() => {
         const root = document.querySelector('.view[style*="display: block"]');
         // A segmented bar may scroll sideways on the narrowest phones; the bar itself must fit.
@@ -69,13 +70,15 @@ test('dialogs trap focus, close with Escape and restore focus', async ({ page })
   await page.keyboard.press('Escape');
   await expect(dialog).not.toHaveClass(/open/);
   await expect(page.locator('#prof-login')).toBeFocused();
-  expect(await page.evaluate(() => document.querySelectorAll('[inert]').length)).toBe(0);
+  // The sign-in's hidden views (email, forgot, recovery, code) are inert by
+  // design (showAuthView); everything the dialog inerted must be released.
+  expect(await page.evaluate(() => document.querySelectorAll('[inert]:not(#auth-modal [id^="auth-view-"][hidden])').length)).toBe(0);
 });
 test('game cards work from the keyboard and reduced motion is respected', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await start(page, { seeded: true });
   await page.evaluate(() => goToView('games'));
-  await page.locator('.game-card[data-game="cover"]').focus();
+  await page.locator('.game-card[data-game="tracklist"]').focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('#game')).toHaveClass(/open/);
   await page.keyboard.press('Escape');

@@ -101,7 +101,7 @@
   function $(s, r) { return (r || document).querySelector(s); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function calm() { return !!(window.motionReduced && motionReduced()); }
-  // Haptics only: this game has its own game-show sounds below.
+  // Haptics only.
   function buzzIt(k) { if (window.buzz) try { buzz(k, true); } catch (e) {} }
   function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
   function lsGet(k, s) { try { return JSON.parse((s || localStorage).getItem(k)); } catch (e) { return null; } }
@@ -122,32 +122,11 @@
     return out.sort(function (a, b) { return a.k - b.k; }).map(function (x) { return { a: x.r[0], lv: x.r[1], t: x.r[2] }; });
   }
 
-  /* ---- sound ------------------------------------------------------------ */
-  var ac = null;
-  function soundOn() { var s = lsGet(STORE) || {}; return s.sound !== false && !(window.Sfx && !Sfx.enabled()); }
-  function tone(freq, ms, type, vol, slide) {
-    if (!soundOn()) return;
-    try {
-      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
-      if (ac.state === 'suspended') ac.resume();
-      var o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
-      o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t);
-      if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + ms / 1000);
-      // Quiet like the rest of VINALL's effects (2026-10-24): about 10 dB down.
-      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime((vol || 0.18) * 0.32, t + 0.012);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + ms / 1000);
-      o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + ms / 1000 + 0.02);
-    } catch (e) {}
-  }
-  var SFX = {
-    got: function () { tone(660, 90, 'triangle', .2); setTimeout(function () { tone(990, 160, 'triangle', .2); }, 80); },
-    skip: function () { tone(420, 160, 'sine', .12, 220); },
-    minus: function () { tone(300, 200, 'square', .08, 180); },
-    tick: function (n) { tone(n <= 3 ? 1100 : 880, 70, 'square', .07); },
-    count: function (last) { tone(last ? 1320 : 660, last ? 320 : 140, 'triangle', .2); },
-    buzzer: function () { tone(160, 650, 'sawtooth', .16, 110); },
-    fanfare: function () { [523, 659, 784, 1047].forEach(function (f, i) { setTimeout(function () { tone(f, i === 3 ? 600 : 160, 'triangle', .18); }, i * 130); }); }
-  };
+  /* ---- sound ------------------------------------------------------------
+     None (1.01). Its synthesised game-show beeps, countdown, buzzer and
+     fanfare were removed with every other legacy effect: VINALL has five
+     sounds (assets/sound.js) and none belongs to a party game. The haptics
+     and the timings they used to accompany are unchanged. */
 
   /* ---- wake lock: the phone is face up on a table between turns -------- */
   var lock = null;
@@ -173,7 +152,7 @@
       mode: s.mode === 'target' ? 'target' : 'rounds',
       rounds: [3, 5, 8].indexOf(s.rounds) >= 0 ? s.rounds : 5,
       target: [10, 15, 25].indexOf(s.target) >= 0 ? s.target : 15,
-      sound: s.sound !== false
+      sound: false   // the old per-game sound switch; kept so stored setups still parse
     };
   }
   function saveSetup() { lsSet(STORE, setup); }
@@ -258,7 +237,7 @@
   function teamVars(t) { return ' style="--tc:var(--cz-t' + t + ');--tc2:var(--cz-t' + t + 'b)"'; }
   function topBar(extra) {
     return '<div class="cz-top"><button class="cz-x" data-cz="close" aria-label="Close">✕</button>' + (extra || '<span class="cz-brand">Artist Charades</span>') +
-      '<button class="cz-snd' + (soundOn() ? '' : ' off') + '" data-cz="sound" aria-label="Sound ' + (soundOn() ? 'on' : 'off') + '">' + (soundOn() ? '♪' : '♪̸') + '</button></div>';
+      '<span class="cz-snd cz-gap" aria-hidden="true"></span></div>';
   }
   function render() {
     if (!root) return;
@@ -319,12 +298,12 @@
   function countdown() {
     var t = S.team, n = 3;
     setScreen('cz-count', '<div class="cz-count-body"' + teamVars(t) + '><b class="cz-num" id="cz-num">3</b><span class="cz-count-who">' + esc(actorOf(t).name) + ' is acting</span></div>', t);
-    SFX.count(false); buzzIt('tap');
+    buzzIt('tap');
     var step = function () {
       n--;
       var el = $('#cz-num', root); if (!el || !isOpen()) return;
-      if (n > 0) { el.textContent = n; restart(el); SFX.count(false); buzzIt('tap'); setTimeout(step, 720); }
-      else { el.textContent = 'Act!'; el.classList.add('go'); restart(el); SFX.count(true); buzzIt('good'); setTimeout(startTurn, calm() ? 250 : 520); }
+      if (n > 0) { el.textContent = n; restart(el); buzzIt('tap'); setTimeout(step, 720); }
+      else { el.textContent = 'Act!'; el.classList.add('go'); restart(el); buzzIt('good'); setTimeout(startTurn, calm() ? 250 : 520); }
     };
     setTimeout(step, 720);
   }
@@ -368,7 +347,7 @@
     if (bar) bar.style.transform = 'scaleX(' + (left / TURN_MS) + ')';
     if (tm && secs !== timer.last) {
       timer.last = secs; tm.textContent = secs;
-      if (secs <= 5 && secs > 0) { SFX.tick(secs); buzzIt('tap'); if (body) body.classList.add('cz-hurry'); if (!calm()) { tm.classList.remove('pop'); void tm.offsetWidth; tm.classList.add('pop'); } }
+      if (secs <= 5 && secs > 0) { buzzIt('tap'); if (body) body.classList.add('cz-hurry'); if (!calm()) { tm.classList.remove('pop'); void tm.offsetWidth; tm.classList.add('pop'); } }
     }
     if (left <= 0) return timeUp();
     timer.raf = requestAnimationFrame(tick);
@@ -388,11 +367,11 @@
         if (S.teams[S.team].score + turnPts() <= 0) { buzzIt('bad'); return; }
         S.log.push({ a: 'Point taken back', r: 'minus' });
       }
-      SFX.minus(); buzzIt('bad'); flash('−1', 'minus'); paintPts(); saveLive(); return;
+      buzzIt('bad'); flash('−1', 'minus'); paintPts(); saveLive(); return;
     }
     S.log.push({ a: S.cur.a, r: kind });
-    if (kind === 'got') { SFX.got(); buzzIt('good'); flash('+1', 'got'); }
-    else { SFX.skip(); buzzIt('tap'); }
+    if (kind === 'got') { buzzIt('good'); flash('+1', 'got'); }
+    else { buzzIt('tap'); }
     var card = $('#cz-card', root), next = draw();
     S.cur = next;
     if (calm() || !card) { if (card) { card.innerHTML = cardHtml(next); fitName(); } paintPts(); return; }
@@ -427,7 +406,7 @@
     // it goes back into the deck rather than counting as a pass.
     S.deck.splice(S.di, 0, S.cur); S.cur = null;
     S.phase = 'tally'; saveLive();
-    SFX.buzzer(); buzzIt('big');
+    buzzIt('big');
     var body = $('.cz-play-body', root);
     if (body && !calm()) {
       var slam = document.createElement('div'); slam.className = 'cz-timeup'; slam.innerHTML = '<b>Time!</b>';
@@ -503,11 +482,11 @@
     var reveal = function () {
       var d = $('#cz-drum', root), r = $('#cz-reveal', root); if (!r) return;
       if (d) d.hidden = true; r.hidden = false;
-      SFX.fanfare(); buzzIt('big');
+      buzzIt('big');
       r.querySelectorAll('[data-to]').forEach(function (el) { countTo(el, +el.dataset.to); });
       if (window.burst && !calm()) try { burst($('.cz-champ', root), { count: 70, spread: 280, colors: w === 1 ? ['#33d6ff', '#6b7bff', '#ffffff'] : w === 0 ? ['#ff4f8a', '#ff9a3d', '#ffffff'] : ['#ff4f8a', '#33d6ff', '#ffffff'] }); } catch (e) {}
     };
-    if (calm()) reveal(); else { tone(110, 1500, 'triangle', .08, 160); setTimeout(reveal, 1700); }
+    if (calm()) reveal(); else setTimeout(reveal, 1700);
   }
   function countTo(el, to) {
     if (calm() || !to) { el.textContent = to; return; }
@@ -520,7 +499,6 @@
     var b = e.target.closest('[data-cz]'); if (!b || b.disabled) return;
     var k = b.dataset.cz, i = +b.dataset.i;
     if (k === 'close') return confirmClose();
-    if (k === 'sound') { var s = lsGet(STORE) || {}; s.sound = !soundOn(); setup.sound = s.sound; lsSet(STORE, Object.assign({}, setup, { sound: s.sound })); b.classList.toggle('off', !s.sound); b.textContent = s.sound ? '♪' : '♪̸'; if (s.sound) SFX.got(); return; }
     if (k === 'move') { setup.players[i].team = 1 - setup.players[i].team; saveSetup(); buzzIt('tap'); return renderSetup(); }
     if (k === 'rm') { setup.players.splice(i, 1); saveSetup(); return renderSetup(); }
     if (k === 'shuffle') { var ps = shuffle(setup.players.slice()); ps.forEach(function (p, j) { p.team = j % 2; }); setup.players = ps; saveSetup(); buzzIt('tap'); return renderSetup(); }
@@ -529,8 +507,8 @@
     if (k === 'mode') { setup.mode = b.dataset.v; saveSetup(); return renderSetup(); }
     if (k === 'rounds') { setup.rounds = +b.dataset.v; saveSetup(); return renderSetup(); }
     if (k === 'target') { setup.target = +b.dataset.v; saveSetup(); return renderSetup(); }
-    if (k === 'start') { if (!balanced()) return; tone(1, 1, 'sine', 0.0001); newGame(Math.random() < .5 ? 0 : 1); return renderPass(); }
-    if (k === 'ready') { tone(1, 1, 'sine', 0.0001); S.phase = 'count'; return countdown(); }
+    if (k === 'start') { if (!balanced()) return; newGame(Math.random() < .5 ? 0 : 1); return renderPass(); }
+    if (k === 'ready') { S.phase = 'count'; return countdown(); }
     if (k === 'got' || k === 'skip' || k === 'minus') return act(k);
     if (k === 'flip') { var x = S.log[i]; if (x.r === 'minus') S.log.splice(i, 1); else x.r = x.r === 'got' ? 'skip' : 'got'; saveLive(); buzzIt('tap'); return renderTally(); }
     if (k === 'bank') return bank();

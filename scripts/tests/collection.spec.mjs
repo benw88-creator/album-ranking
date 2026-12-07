@@ -1,9 +1,9 @@
-import { test, expect, start } from './fixtures.mjs';
+import { test, expect, start, UI2 } from './fixtures.mjs';
 
 /* The Market against a signed-in fixture account. Every Supabase and /api
    request is answered here; nothing reaches production. */
 const uid = '22222222-2222-4222-8222-222222222222';
-async function signedIn(page, { discs = 100000, failShelf = false } = {}) {
+async function signedIn(page, { discs = 100000, failShelf = false, swr = false } = {}) {
   const now = Date.now();
   const user = { id: uid, email: 'fixture@example.test', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: { age_band: 'adult' }, created_at: new Date().toISOString() };
   const token = [Buffer.from(JSON.stringify({ alg: 'none', typ: 'JWT' })).toString('base64url'), Buffer.from(JSON.stringify({ sub: uid, role: 'authenticated', aud: 'authenticated', exp: Math.floor(now / 1000) + 3600 })).toString('base64url'), 'fixture'].join('.');
@@ -17,7 +17,7 @@ async function signedIn(page, { discs = 100000, failShelf = false } = {}) {
   const state = { owned: [
     // Bought before the catalogue moved: a Spotify id, same record as 303.
     { album_id: '6IkS2cDHxaYVkJueCPSdFx', name: 'Demos Before Prom', artist: 'Malcolm Todd', art: '/assets/icons/icon-512.png', price: 494, bought_at: new Date(now - 86400000).toISOString(), via_pick: false },
-  ], buys: [], priceCalls: 0, discs, failShelf };
+  ], buys: [], priceCalls: 0, discs, failShelf, valued: [], cachedAsks: 0 };
   await page.addInitScript(({ user, token, crate }) => {
     localStorage.setItem('sb-cqfxyebejpkyhswolrwi-auth-token', JSON.stringify({ access_token: token, refresh_token: 'fixture-refresh', token_type: 'bearer', expires_at: Math.floor(Date.now() / 1000) + 3600, expires_in: 3600, user }));
     localStorage.setItem('crate_albums_v1', JSON.stringify(crate));
@@ -43,12 +43,27 @@ async function signedIn(page, { discs = 100000, failShelf = false } = {}) {
     const req = route.request();
     if (req.method() === 'GET') {
       return route.fulfill({ json: { items: [
-        { album_id: '202', name: 'PLAN A', artist: 'Lil Tecca', art: '/assets/icons/icon-512.png', price: 2673 },
+        swr ? { album_id: '202', name: 'PLAN A', artist: 'Lil Tecca', art: '/assets/icons/icon-512.png', price: 2000, stale: true }
+            : { album_id: '202', name: 'PLAN A', artist: 'Lil Tecca', art: '/assets/icons/icon-512.png', price: 2673 },
         { album_id: '303', name: 'Demos Before Prom', artist: 'Malcolm Todd', art: '/assets/icons/icon-512.png', price: null },
       ] } });
     }
-    const albums = req.postDataJSON().albums;
+    const body = req.postDataJSON(), albums = body.albums;
     const out = {};
+    /* The cached-only ask reads album_plays and never values. Outside `swr`
+       nothing is on file, so every record still goes through valuation. */
+    if (body.cached) {
+      state.cachedAsks++;
+      if (swr) albums.forEach((a) => { if (a.id === '101') out[a.id] = { price: 3812, stale: false }; });
+      return route.fulfill({ json: { prices: out } });
+    }
+    albums.forEach((a) => state.valued.push(a.id));
+    if (swr) {
+      // The stale one re-values to a new number; it arrives a moment later.
+      await new Promise((r) => setTimeout(r, 400));
+      albums.forEach((a) => { out[a.id] = a.id === '202' ? { price: 2673, reason: null } : a.id === '404' ? { price: null, reason: 'too-few-matched', transient: false } : { price: 1000, reason: null }; });
+      return route.fulfill({ json: { prices: out } });
+    }
     albums.forEach((a) => {
       if (a.id === '101') {
         // Purple Rain: the service fails the first time and answers after.
@@ -110,6 +125,24 @@ test('the Market prices, retries, refuses owned records and buys at the shown pr
   await page.screenshot({ path: info.outputPath('market-after.png') });
 });
 
+test('Market: a stored price shows at once and a stale one is re-valued behind it', async ({ page }) => {
+  const state = await signedIn(page, { swr: true });
+  await start(page);
+  await page.evaluate(() => Cloud.ready);
+  await page.evaluate(() => { goToView('collection'); document.querySelector('[data-col-tab="market"]').click(); });
+  // Your own record outside the pool: its stored valuation comes from the one cached ask, never re-valued.
+  await expect(card(page, '101').locator('.col-price')).toContainText('3,812');
+  // The stale pool price is on the card first, then the fresh valuation replaces it.
+  await expect(card(page, '202').locator('.col-price')).toContainText('2,000');
+  await expect(card(page, '202').locator('.col-price')).toContainText('2,673');
+  await expect(card(page, '404').locator('.col-price')).toHaveText('cannot be priced');
+  expect(state.cachedAsks).toBe(1);
+  expect(state.valued).not.toContain('101');
+  expect(state.valued).toContain('202');
+  // Nothing priced is valued before the stale one.
+  expect(state.valued.indexOf('404')).toBeLessThan(state.valued.indexOf('202'));
+});
+
 test('an unreadable shelf pauses buying instead of guessing nothing is owned', async ({ page }) => {
   await signedIn(page, { failShelf: true });
   await start(page);
@@ -120,15 +153,16 @@ test('an unreadable shelf pauses buying instead of guessing nothing is owned', a
   await expect(card(page, '303').locator('button[data-buy]')).toBeDisabled();
 });
 
-test('Home leads with Today, and the album sheet keeps every control on screen', async ({ page }, info) => {
+test('Home has no Today feed, and the album sheet keeps every control on screen', async ({ page }, info) => {
+  test.skip(UI2, 'UI2 Home leads with its four tiles by design; Today sits below them');
   await page.setViewportSize({ width: 375, height: 812 });
   await start(page, { seeded: true });
   await page.evaluate(() => goToView('home'));
   await expect(page.locator('#rp-home-card .rp-door')).toBeVisible();
   const door = await page.locator('#rp-home-card .rp-door').boundingBox();
   expect(door.height).toBeLessThan(72);
-  const today = await page.locator('#today-block').boundingBox();
-  expect(today.y).toBeLessThan(420);
+  // Today and its daily questions were removed (owner, 2026-12-06).
+  await expect(page.locator('#today-block, #today-stream')).toHaveCount(0);
   await page.screenshot({ path: info.outputPath('home.png') });
 
   await page.route('**/rest/v1/ratings**', (route) => route.fulfill({ json: [

@@ -76,7 +76,10 @@ test('For You learns from a rating: the loved artist comes forward and says why'
     for (let i = n; i < all; i++) { const w = ForYou.why(i); if (w) out.push(w); }
     return out;
   }, before);
-  const hit = later.find(w => w.album.startsWith(loved + '-'));
-  expect(hit, 'the loved artist came back').toBeTruthy();
+  // Cards of the loved artist that were already dealt before the rating keep their old reason ("Big right now"), so the
+  // first one by that artist proves nothing: look for the boosted card the rating itself caused. (2026-12-04: the old
+  // assertion took the first match and failed whenever a pre-dealt card came first, which depends on timing and test order.)
+  const hit = later.find(w => w.album.startsWith(loved + '-') && /^Because you gave/.test(w.reason));
+  expect(hit, 'the loved artist came back, saying why').toBeTruthy();
   expect(hit.reason).toMatch(/^Because you gave “.+” a (9|10)$/);
 });

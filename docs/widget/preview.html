@@ -1,0 +1,183 @@
+<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><title>VINALL widget v2 — Home Screen previews</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--f:-apple-system,"SF Pro Display","SF Pro Rounded","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;--warm:#f6e9df;--cor:#ff7d52}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#17171a;color:#fff;font-family:var(--f);padding:40px;width:1500px}
+h2{font-size:14px;letter-spacing:.06em;font-weight:600;color:#cfcfd4;margin:0 0 16px}
+.sheet{margin-bottom:56px}
+.row{display:flex;gap:44px;align-items:flex-start;padding:16px}
+.note{font-size:12px;color:#8e8e96;margin-top:10px;line-height:1.45;max-width:380px}
+/* ---------- phone ---------- */
+.phone{width:393px;height:852px;border-radius:56px;position:relative;overflow:hidden;box-shadow:0 0 0 10px #0a0a0b,0 0 0 11.5px #3a3a3e,0 30px 60px #0008;flex:none}
+.wp{position:absolute;inset:0}
+.wp svg{position:absolute;inset:0;width:100%;height:100%}
+.dusk{background:linear-gradient(180deg,#0b0809 0%,#1c0f12 30%,#4a1c18 62%,#a9421f 88%,#d9742f 100%)}
+.sand{background:linear-gradient(165deg,#efe3d0 0%,#cdb694 55%,#a08c72 100%)}
+.night{background:linear-gradient(180deg,#0d0e12,#1b1d25 70%,#262a36)}
+.sb{position:absolute;top:0;left:0;right:0;height:54px;display:flex;justify-content:space-between;padding:20px 34px 0 46px;font-size:16px;font-weight:600;z-index:3}
+.isl{position:absolute;top:11px;left:50%;width:124px;height:36px;margin-left:-62px;border-radius:20px;background:#000;z-index:3}
+.sbr{display:flex;gap:6px;align-items:center}
+.sbr i{display:block;background:currentColor;border-radius:2px}
+.dark-text{color:#1a1410}
+/* ---------- icons ---------- */
+.ic{position:absolute;width:60px;text-align:center;font-size:11.5px;font-weight:500;text-shadow:0 1px 3px #0006}
+.ic .t{width:60px;height:60px;border-radius:14px;display:grid;place-items:center;margin-bottom:5px;box-shadow:inset 0 0 0 .5px #ffffff30,0 2px 6px #0004}
+.ic svg{width:30px;height:30px;stroke:#fff;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.ic img{width:60px;height:60px;border-radius:14px;display:block;margin-bottom:5px;box-shadow:0 2px 6px #0004}
+.dock{position:absolute;left:14px;right:14px;bottom:18px;height:92px;border-radius:36px;background:#ffffff26;backdrop-filter:blur(18px);box-shadow:inset 0 0 0 .5px #ffffff30}
+.pd{position:absolute;bottom:122px;left:0;right:0;display:flex;justify-content:center;gap:9px}
+.pd i{width:7px;height:7px;border-radius:50%;background:#fff;opacity:.4}.pd i:first-child{opacity:1}
+.wl{position:absolute;font-size:11.5px;font-weight:500;text-align:center;width:338px;left:27px;text-shadow:0 1px 3px #0006}
+/* ---------- widget core ---------- */
+.w{position:absolute;overflow:hidden;border-radius:22px;background:#0b0505;box-shadow:inset 0 0 0 .5px #ffffff26,0 8px 24px #0006;font-family:var(--f);color:var(--warm)}
+.w.m{width:338px;height:158px}.w.s{width:158px;height:158px}
+.w .glow{position:absolute;inset:0;background:radial-gradient(120px 90px at 82% 30%,#6a1d0f55,transparent 70%),radial-gradient(160px 120px at 12% 0%,#ffffff0d,transparent 70%)}
+.w img{position:absolute;display:block}
+.w .vin{filter:brightness(1.0) contrast(1.08) saturate(.95)}
+.w .brand{position:absolute;font-size:10.5px;letter-spacing:.44em;font-weight:500;color:#f6e9dfcc;text-transform:uppercase}
+.w .num{position:absolute;font-weight:600;letter-spacing:-.03em;line-height:1;color:var(--warm);font-variant-numeric:tabular-nums}
+.w .lab{position:absolute;color:#f6e9dfa8;font-weight:500;line-height:1}
+.w .lab.hot{color:#ffa06b}
+.w .dy{position:absolute;text-align:center}
+.w .dy b{display:block;font-size:11px;font-weight:500;color:#f6e9dfa0;margin-bottom:5px;line-height:1}
+.w .dy.f b{color:#f6e9df66}
+.dot{width:20px;height:20px;border-radius:50%;margin:0 auto;position:relative}
+.dot.done{background:radial-gradient(circle at 35% 28%,#ff9d74,#f0603a 70%);box-shadow:0 0 10px #ff6a3d66,inset 0 0 0 .5px #ffffff40}
+.dot.done::after{content:"";position:absolute;left:6px;top:4.5px;width:5px;height:9px;border:solid #2a0d06;border-width:0 2px 2px 0;transform:rotate(42deg) scale(.9)}
+.dot.open{box-shadow:inset 0 0 0 2px #ff9a68,0 0 12px #ff7a4a88;background:#ff7a4a14}
+.dot.fut{box-shadow:inset 0 0 0 1.6px #f6e9df33}
+.dot.miss{box-shadow:inset 0 0 0 1.6px #f6e9df26}
+.w.s .dot{width:13px;height:13px}
+.w.s .dot.done::after{left:4px;top:2.5px;width:3.4px;height:6.4px;border-width:0 1.5px 1.5px 0}
+.w.s .dot.open{box-shadow:inset 0 0 0 1.6px #ff9a68,0 0 8px #ff7a4a88}
+.tinted{filter:grayscale(1) brightness(1.15) contrast(1.05)}
+/* lock screen */
+.lk{position:absolute;color:#fff;text-align:center;left:0;right:0}
+.acc{background:#ffffff26;backdrop-filter:blur(14px);position:absolute;box-shadow:inset 0 0 0 .5px #ffffff22}
+.acc.c{width:76px;height:76px;border-radius:50%}
+.acc.r{width:172px;height:76px;border-radius:20px}
+.acc svg.fl{position:absolute}
+.acc .n{position:absolute;font-weight:600;letter-spacing:-.02em;line-height:1}
+.cap{font-size:11px;color:#8e8e96;text-align:center;margin-top:8px;width:100%}
+</style></head><body>
+<div id="app"></div>
+<script>
+/* ---------- data ---------- */
+const DAYS=['M','T','W','T','F','S','S'];
+// today = Thursday (index 3). states per day
+const WEEK={
+  banked:['done','done','done','done','fut','fut','fut'],
+  risk:  ['done','done','done','open','fut','fut','fut'],
+  ended: ['miss','miss','miss','miss','fut','fut','fut'],
+  teen:  ['done','done','done','open','fut','fut','fut'],
+  out:   ['fut','fut','fut','fut','fut','fut','fut']
+};
+const CFG={
+  banked:{n:'47',flame:'lit', lab:'day streak',hot:false,wk:'banked',numOp:1},
+  risk:  {n:'47',flame:'ember',lab:'Ends 1:00 am',hot:true,wk:'risk',numOp:.82},
+  teen:  {n:'47',flame:'lit', lab:'Still open today',hot:false,wk:'teen',numOp:.92},
+  ended: {n:'0', flame:'out',  lab:'Start a streak',hot:false,wk:'ended',numOp:.7},
+  out:   {n:'',  flame:'out',  lab:'Sign in to begin',hot:false,wk:'out',numOp:1,signedOut:true}
+};
+const A='assets/';
+/* ---------- medium ---------- */
+function medium(st,x,y,cls=''){
+  const c=CFG[st], wk=WEEK[c.wk];
+  const dots=DAYS.map((d,i)=>`<div class="dy ${wk[i]=='fut'?'f':''}" style="left:${24+i*47.5-8}px;top:104px;width:36px"><b>${d}</b><div class="dot ${wk[i]}"></div></div>`).join('');
+  const body=c.signedOut?`
+    <div class="brand" style="left:24px;top:17px">Vinall</div>
+    <img src="${A}flame-out.png" style="left:18px;top:32px;width:60px">
+    <div class="num" style="left:92px;top:42px;font-size:24px;letter-spacing:.3em;font-weight:500">VINALL</div>
+    <div class="lab" style="left:92px;top:82px;font-size:14px">${c.lab}</div>`:`
+    <div class="brand" style="left:24px;top:17px">Vinall</div>
+    <img src="${A}flame-${c.flame}.png" style="left:12px;top:23px;width:62px">
+    <div class="num" style="left:88px;top:26px;font-size:54px;opacity:${c.numOp}">${c.n}</div>
+    <div class="lab ${c.hot?'hot':''}" style="left:90px;top:77px;font-size:15px">${c.lab}</div>${dots}`;
+  return `<div class="w m ${cls}" style="left:${x}px;top:${y}px"><div class="glow"></div>
+    <img class="vin" src="${A}vinyl.png" style="width:241px;left:191px;top:-58px"><div style="position:absolute;inset:0;background:linear-gradient(180deg,transparent 58%,#0b0505f0 90%)"></div>${body}</div>`;
+}
+/* ---------- small ---------- */
+function small(st,x,y,cls=''){
+  const c=CFG[st], wk=WEEK[c.wk];
+  const dots=DAYS.map((d,i)=>`<div class="dy" style="left:${16+i*20.5-3}px;top:130px;width:19px"><div class="dot ${wk[i]}"></div></div>`).join('');
+  const body=c.signedOut?`
+    <div class="brand" style="left:16px;top:16px;font-size:9.5px">Vinall</div>
+    <img src="${A}flame-out.png" style="left:12px;top:36px;width:56px">
+    <div class="num" style="left:16px;top:96px;font-size:17px;letter-spacing:.22em;font-weight:500">VINALL</div>
+    <div class="lab" style="left:16px;top:126px;font-size:11.5px">Sign in to begin</div>`:`
+    <div class="brand" style="left:16px;top:16px;font-size:9.5px">Vinall</div>
+    <img src="${A}flame-${c.flame}.png" style="left:8px;top:26px;width:48px">
+    <div class="num" style="left:52px;top:30px;font-size:48px;opacity:${c.numOp}">${c.n}</div>
+    <div class="lab ${c.hot?'hot':''}" style="left:17px;top:88px;font-size:12.5px">${st=='teen'?'Still open today':c.lab}</div>${dots}`;
+  return `<div class="w s ${cls}" style="left:${x}px;top:${y}px"><div class="glow"></div>
+    <img class="vin" src="${A}vinyl.png" style="width:150px;left:84px;top:84px;transform:rotate(83deg)">${body}</div>`;
+}
+/* ---------- phone chrome ---------- */
+const ICONS=[
+ ['Notes','#d9a441',`<path d="M8 8h14M8 14h14M8 20h9"/>`],
+ ['Camera','#6b6e75',`<rect x="4" y="9" width="22" height="15" rx="3"/><circle cx="15" cy="16.5" r="4"/>`],
+ ['Maps','#3f8a5f',`<path d="M15 25s8-7 8-13a8 8 0 0 0-16 0c0 6 8 13 8 13z"/><circle cx="15" cy="12" r="2.6"/>`],
+ ['Clock','#2b2d33',`<circle cx="15" cy="15" r="10"/><path d="M15 8v7l5 3"/>`],
+ ['Weather','#3d78b8',`<circle cx="15" cy="15" r="5"/><path d="M15 3v3M15 24v3M3 15h3M24 15h3M6.5 6.5l2 2M21.5 21.5l2 2M6.5 23.5l2-2M21.5 8.5l2-2"/>`],
+ ['Podcasts','#8a52b8',`<circle cx="15" cy="13" r="3"/><path d="M9 13a6 6 0 0 1 12 0M6 13a9 9 0 0 1 18 0M15 17v8"/>`],
+ ['Files','#3b82c4',`<path d="M4 9a2 2 0 0 1 2-2h6l3 3h9a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/>`],
+ ['Settings','#5b5e66',`<circle cx="15" cy="15" r="4"/><path d="M15 3v4M15 23v4M3 15h4M23 15h4M6.5 6.5l3 3M20.5 20.5l3 3M6.5 23.5l3-3M20.5 9.5l3-3"/>`]
+];
+const colx=i=>27+i*92.7;
+function icon(i,col,y,label,vinall){
+  const [n,c,g]=ICONS[i%8];
+  return `<div class="ic" style="left:${colx(col)}px;top:${y}px">${vinall?`<img src="../../app/ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png">`:`<div class="t" style="background:linear-gradient(160deg,${c},${c}bb)"><svg viewBox="0 0 30 30">${g}</svg></div>`}${vinall?'VINALL':n}</div>`;
+}
+const CLOUDS=(op,hue)=>`<svg preserveAspectRatio="none"><filter id="cl${hue}"><feTurbulence type="fractalNoise" baseFrequency=".006 .018" numOctaves="5" seed="${hue}"/><feColorMatrix values="0 0 0 0 .95  0 0 0 0 .5  0 0 0 0 .3  0 0 0 1.5 -.55"/></filter><rect width="100%" height="100%" filter="url(#cl${hue})" opacity="${op}"/></svg>`;
+function phone(wpCls,widgets,labelY,opts={}){
+  const dark=opts.darkText;
+  let rows='';
+  const top=opts.iconTop||262;
+  [0,1,2,3].forEach(c=>rows+=icon(c,c,top,'',c==0&&opts.vin));
+  [4,5,6,7].forEach((k,c)=>rows+=icon(k,c,top+96));
+  [0,1,2,3].forEach(c=>rows+=icon(c+3,c,top+192));
+  const dock=[0,1,2,3].map(c=>icon(c+4,c,742)).join('');
+  return `<div class="phone"><div class="wp ${wpCls}">${opts.clouds||''}</div>
+   <div class="isl"></div>
+   <div class="sb ${dark?'dark-text':''}"><span>9:41</span><span class="sbr"><i style="width:18px;height:11px"></i><i style="width:16px;height:11px;border-radius:5px"></i><i style="width:26px;height:12px;border-radius:4px"></i></span></div>
+   ${widgets}${labelY?`<div class="wl ${dark?'dark-text':''}" style="top:${labelY}px;${dark?'text-shadow:none':''}">Vinall</div>`:''}
+   ${rows}<div class="pd"><i></i><i></i><i></i></div><div class="dock"></div>${dock}</div>`;
+}
+/* ---------- lock screen ---------- */
+const FLAME_PATH="M50 130 C24 130 8 110 10 88 C12 70 22 62 28 48 C32 38 30 24 40 0 C40 22 52 36 56 52 C60 44 68 38 74 24 C78 44 92 60 92 88 C92 112 76 130 50 130 Z M50 120 C40 120 36 111 39 103 C42 96 47 93 49 85 C53 90 57 95 59 101 C61 111 57 120 50 120 Z";
+const lockFlame=(mode,sz)=>`<svg class="fl" viewBox="-4 -2 108 134" width="${sz*.8}" height="${sz}" style="left:50%;margin-left:${-sz*.4}px;top:11px"><path d="${FLAME_PATH}" fill-rule="evenodd" fill="${mode=='fill'?'#fff':'none'}" stroke="#fff" stroke-width="${mode=='fill'?0:9}" stroke-linejoin="round" opacity="${mode=='dim'?.5:1}"/></svg>`;
+function accC(x,y,mode,n,cap){return `<div style="position:absolute;left:${x}px;top:${y}px"><div class="acc c" style="position:relative">${lockFlame(mode=='dim'?'dim':mode,26)}<div class="n" style="left:0;right:0;top:41px;font-size:24px;text-align:center;opacity:${mode=='line'?.82:1}">${n}</div></div><div class="cap" style="width:76px">${cap||''}</div></div>`}
+function accR(x,y,mode,n,line,wk,cap){
+  const dots=DAYS.map((d,i)=>`<i style="display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;${wk[i]=='done'?'background:#fff':wk[i]=='open'?'box-shadow:inset 0 0 0 2px #fff;':'box-shadow:inset 0 0 0 1.4px #ffffff66'}"></i>`).join('');
+  return `<div style="position:absolute;left:${x}px;top:${y}px"><div class="acc r" style="position:relative">
+   <svg class="fl" viewBox="-4 -2 108 134" width="22" height="28" style="left:14px;top:12px"><path d="${FLAME_PATH}" fill-rule="evenodd" fill="${mode=='fill'?'#fff':'none'}" stroke="#fff" stroke-width="${mode=='fill'?0:9}" stroke-linejoin="round"/></svg>
+   <div class="n" style="left:44px;top:12px;font-size:28px">${n}</div>
+   <div style="position:absolute;left:84px;top:18px;font-size:12.5px;font-weight:500;opacity:.9;line-height:1.15">${line}</div>
+   <div style="position:absolute;left:14px;top:52px;line-height:0">${dots}</div></div><div class="cap" style="width:172px">${cap||''}</div></div>`}
+/* ---------- page ---------- */
+const wkB=WEEK.banked, wkR=WEEK.risk;
+const A1=phone('dusk',medium('banked',27,74)+small('banked',27,-999),240,{vin:true,clouds:CLOUDS(.55,3)});
+const A2=phone('sand',small('banked',27,74)+small('risk',208,74),240,{darkText:true,vin:true,clouds:`<svg preserveAspectRatio="none"><filter id="cs"><feTurbulence type="fractalNoise" baseFrequency=".004 .012" numOctaves="4" seed="9"/><feColorMatrix values="0 0 0 0 .55  0 0 0 0 .42  0 0 0 0 .3  0 0 0 1.3 -.5"/></filter><rect width="100%" height="100%" filter="url(#cs)" opacity=".5"/></svg>`});
+// small widgets: 158 each; two across = 27..185, 208..366 -> need x 27 and 208
+const A3=phone('night',medium('risk',27,74)+small('banked',27,262).replace('left:27px;top:262px','left:27px;top:262px'),240,{iconTop:440,vin:false});
+const LOCK=`<div class="phone"><div class="wp dusk">${CLOUDS(.6,5)}</div><div class="isl"></div>
+ <div class="lk" style="top:78px;font-size:18px;font-weight:600;opacity:.85">Thursday 4 December</div>
+ <div class="lk" style="top:104px;font-size:92px;font-weight:300;letter-spacing:-.02em">9:41</div>
+ ${accC(40,226,'fill','47')}${accC(158,226,'line','47')}${accC(276,226,'out','0')}
+ ${accR(110,332,'fill','47','day streak',wkB)}
+ </div>`;
+document.getElementById('app').innerHTML=`
+<div class="sheet" id="phones"><h2>HOME SCREEN — MEDIUM (primary) AND SMALL, THREE WALLPAPERS</h2><div class="row"><div id="pA">${A1}</div><div id="pB">${A2}</div><div id="pC">${A3}</div></div></div>
+<div class="sheet" id="states"><h2>STATES — MEDIUM</h2>
+ <div style="position:relative;height:640px;width:1400px;background:#101012;border-radius:24px">
+  ${[['banked','Banked today',24],['risk','Not yet today (adult): ember flame, time shown',24+370],['teen','Not yet today (13–17): calm, no clock',24+740]].map(([s,t,x])=>medium(s,x,34).replace('class="w m','class="w m')+`<div class="cap" style="position:absolute;left:${x}px;top:200px;width:338px">${t}</div>`).join('')}
+  ${[['ended','Streak ended',24],['out','Signed out',24+370]].map(([s,t,x])=>medium(s,x,260)+`<div class="cap" style="position:absolute;left:${x}px;top:426px;width:338px">${t}</div>`).join('')}
+  ${medium('banked',24+740,260,'tinted')}<div class="cap" style="position:absolute;left:${24+740}px;top:426px;width:338px">iOS 18 tinted mode (simulated): full colour becomes one tint, so state must survive without colour</div>
+ </div></div>
+<div class="sheet" id="smalls"><h2>STATES — SMALL</h2>
+ <div style="position:relative;height:250px;width:1400px;background:#101012;border-radius:24px">
+ ${[['banked','Banked'],['risk','Not yet (adult)'],['teen','Not yet (13–17)'],['ended','Ended'],['out','Signed out']].map(([s,t],i)=>small(s,24+i*190,30)+`<div class="cap" style="position:absolute;left:${24+i*190}px;top:196px;width:158px">${t}</div>`).join('')}
+ </div></div>
+<div class="sheet" id="lock"><h2>LOCK SCREEN — accessoryCircular / accessoryRectangular (system SF Symbol <code>flame.fill</code> in the build)</h2><div class="row"><div id="pL">${LOCK}</div></div></div>`;
+</script></body></html>

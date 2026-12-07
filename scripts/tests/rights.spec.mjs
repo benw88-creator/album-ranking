@@ -49,17 +49,17 @@ test('the Apple build answers the catalogue routes from Apple, in the same shape
   expect(r.preview).toMatchObject({ source: 'apple', album: 'Blonde' });
 });
 
-test('held-back games are gone, Deezer art is never requested, the album page has the badge', async ({ page }) => {
+test('the removed games are gone, Deezer art is never requested, the album page has the badge', async ({ page }) => {
   const dz = [];
+  await page.addInitScript(() => { window.__vinallTest = true; });   // signed-out tests: the sign-in gate otherwise hides the app
   await page.goto('/?rights=apple');
   await page.waitForFunction(() => window.Rights && Rights.ON);
-  // The final iOS Arcade: only Recall and the two cover games are held back.
-  const shown = await page.evaluate(() => ['recall-card', 'cover-card', 'coverx-card', 'year-card', 'tracklist-card', 'war-card', 'drop-card', 'ew-card', 'blitz-card', 'hl-card', 'charades-card', 'rocketrun-card'].map(id => getComputedStyle(document.getElementById(id)).display !== 'none'));
-  expect(shown).toEqual([false, false, false, true, true, true, true, true, true, true, true, true]);
-  expect(await page.evaluate(() => ['recall', 'cover', 'coverx', 'year', 'tracklist', 'drop', 'blitz'].map(k => Rights.gameOff(k)))).toEqual([true, true, true, false, false, false, false]);
-  // Opening a held-back mode by code does nothing.
-  await page.evaluate(() => { const c = document.getElementById('cover-card'); c.style.setProperty('display', 'block', 'important'); c.click(); });
-  await expect(page.locator('#game')).not.toHaveClass(/\bopen\b/);
+  // The iOS Arcade: every surviving game is shown; the removed ones have no card at all.
+  const shown = await page.evaluate(() => ['year-card', 'tracklist-card', 'war-card', 'drop-card', 'ew-card', 'blitz-card', 'hl-card'].map(id => getComputedStyle(document.getElementById(id)).display !== 'none'));
+  expect(shown).toEqual([true, true, true, true, true, true, true]);
+  expect(await page.evaluate(() => !!document.getElementById('charades-card'))).toBe(false); // temporarily retired
+  expect(await page.evaluate(() => ['recall-card', 'cover-card', 'coverx-card', 'rocketrun-card'].map(id => !!document.getElementById(id)))).toEqual([false, false, false, false]);
+  expect(await page.evaluate(() => [typeof window.openRecall, typeof window.Recall, typeof window.RocketRunHost, typeof Rights.gameOff].join())).toBe('undefined,undefined,undefined,undefined');
 
   await page.evaluate(() => { const i = document.createElement('img'); i.id = 'dzt'; i.src = 'https://cdn-images.dzcdn.net/images/cover/abc/250x250-000000-80-0-0.jpg'; document.body.appendChild(i); });
   await expect(page.locator('#dzt')).toHaveAttribute('src', '/assets/sleeve-blank.svg');
@@ -73,7 +73,7 @@ test('held-back games are gone, Deezer art is never requested, the album page ha
 test('the website build is untouched', async ({ page }) => {
   await page.goto('/?rights=deezer');
   await page.waitForFunction(() => window.Rights && Rights.ON === false);
-  expect(await page.evaluate(() => getComputedStyle(document.getElementById('recall-card')).display)).not.toBe('none');
+  expect(await page.evaluate(() => !!document.getElementById('recall-card'))).toBe(false);
 });
 
 test('a Spotify export is matched against Apple on the device, through the album tracklist', async ({ page }) => {
@@ -88,15 +88,13 @@ test('a Spotify export is matched against Apple on the device, through the album
   expect(r.results[1].status).toBe('none');
 });
 
-test('with no artist photo the favourite-artist hero is led by the records, never a placeholder', async ({ page }) => {
+// The favourite-artist hero is gone from Home (2026-12-06), so no Apple art is ever framed there.
+test('the favourite-artist hero never draws, even when forced by the debug path', async ({ page }) => {
+  await page.addInitScript(() => { window.__vinallTest = true; });   // signed-out tests: the sign-in gate otherwise hides the app
   await page.goto('/?rights=apple&debugArtist=none&debugArtistName=Frank%20Ocean&debugArtistId=am7');
   await page.waitForFunction(() => window.Rights && Rights.ON);
-  const hero = page.locator('#artist-hero');
-  await expect(hero).toHaveClass(/ah-albums/);
-  await expect(page.locator('#artist-hero-lead')).toBeVisible({ timeout: 15000 });
-  await expect(page.locator('#artist-hero-lead img')).toHaveAttribute('src', /mzstatic\.com/);
-  expect(await page.evaluate(() => getComputedStyle(document.getElementById('artist-hero-portrait')).display)).toBe('none');
-  expect(await page.evaluate(() => document.querySelectorAll('.ah-glow').length)).toBe(0);   // no blurred copies of Apple art
+  await page.waitForTimeout(1500);
+  expect(await page.evaluate(() => document.getElementById('artist-hero').getBoundingClientRect().height)).toBe(0);
 });
 
 // The App Store build reads as a standalone app: no Deezer, no "on the
@@ -130,7 +128,7 @@ test('the Apple build never mentions Deezer or the website on screen', async ({ 
 });
 
 // Inside the native app the build is Apple's whatever the device has stored:
-// a ?rights=deezer link opened in the app must not bring Recall back.
+// a ?rights=deezer link opened in the app must not bring the Deezer build back.
 test('the native app ignores a stored or linked ?rights=deezer', async ({ page }) => {
   await page.addInitScript(() => {
     window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'ios', platform: 'ios', PluginHeaders: [], Plugins: {},
@@ -140,13 +138,12 @@ test('the native app ignores a stored or linked ?rights=deezer', async ({ page }
   await page.route(/^https:\/\/(www\.)?vinall/, (r) => r.fulfill({ status: 503, json: {} }));
   await page.goto('/?rights=deezer');
   await page.waitForFunction(() => window.Rights);
-  expect(await page.evaluate(() => [Native.on, Rights.ON, Rights.gameOff('recall')])).toEqual([true, true, true]);
-  expect(await page.evaluate(() => getComputedStyle(document.getElementById('recall-card')).display)).toBe('none');
+  expect(await page.evaluate(() => [Native.on, Rights.ON])).toEqual([true, true]);
 });
 
-// Guess the Year on iOS: no sleeve in a game sheet, so the clue is the record's
-// title and artist as text. The website keeps the cover (checked below).
-test('Guess the Year in the Apple build gives the title and artist, not the cover', async ({ page }) => {
+// Guess the Year on iOS, as approved in 1.00: the Apple sleeve with the record's
+// title and artist under it. The website keeps the cover alone (checked below).
+test('Guess the Year in the Apple build shows the Apple sleeve with its title and artist', async ({ page }) => {
   test.setTimeout(160000);
   const coll = (i) => ({ wrapperType: 'collection', collectionType: 'Album', collectionId: 500 + i, collectionName: 'Record Number ' + i, artistId: 7, artistName: 'Frank Ocean',
     artworkUrl100: ART, trackCount: 12, releaseDate: (2000 + i) + '-01-01T07:00:00Z', collectionViewUrl: 'https://music.apple.com/gb/album/x/' + (500 + i) });
@@ -178,7 +175,8 @@ test('Guess the Year in the Apple build gives the title and artist, not the cove
   await expect(page.locator('#g-yclue')).toBeVisible({ timeout: 90000 });
   await expect(page.locator('#g-yclue b')).toHaveText(/^Record Number \d$/);
   await expect(page.locator('#g-yclue span')).toHaveText('Frank Ocean');
-  expect(await page.evaluate(() => getComputedStyle(document.getElementById('g-cover')).visibility)).toBe('hidden');
+  expect(await page.evaluate(() => getComputedStyle(document.getElementById('g-cover')).visibility)).toBe('visible');
+  await expect(page.locator('#g-cover')).toHaveAttribute('src', /mzstatic\.com/);
   await expect(page.locator('#g-year-input')).toBeVisible();
 });
 

@@ -1,28 +1,24 @@
 import { test, expect, start } from './fixtures.mjs';
 
-test('a multi-level jump counts through every level and leaves by itself', async ({ page }) => {
+test('levels were removed: a level change never shows a level-up (owner, 2026-12-06)', async ({ page }) => {
   await start(page);
-  await page.evaluate(() => Wallet.levelUp(5, 2));
-  const n = page.locator('.lvl-pop .lp-n');
-  await expect(n).toHaveText('5', { timeout: 3000 });
-  await expect(page.locator('.lvl-pop .lp-s')).toHaveText('3 levels');
-  // A second level-up while it is up merges rather than stacking.
-  await page.evaluate(() => Wallet.levelUp(6, 5));
-  await expect(n).toHaveText('6', { timeout: 2000 });
-  await expect(page.locator('.lvl-pop')).toHaveCount(1);
-  await expect(page.locator('.lvl-pop')).toHaveCount(0, { timeout: 6000 });
+  await page.evaluate(() => { Wallet.levelUp(5, 2); Wallet._apply && Wallet._apply({ level: 9 }); });
+  await page.waitForTimeout(1500);
+  await expect(page.locator('.lvl-pop')).toHaveCount(0);
 });
 
-test('sound: every named effect renders without throwing, and Off means silent', async ({ page }) => {
+test('sound: only the five 1.01 sounds exist, legacy names are harmless no-ops, and Off means silent', async ({ page }) => {
   const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
   await start(page);
   await page.mouse.click(5, 5);   // a gesture, so the context can start
-  await page.evaluate(() => ['rate', 'correct', 'fail', 'discs', 'celebrate', 'levelUp',
-    // removed in Phase 1: must be harmless no-ops
-    'tap', 'tick', 'release', 'success', 'open', 'discover', 'levelTick'].forEach(n => Sfx.play(n, { v: .8, n: 2 })));
+  expect(await page.evaluate(() => Sfx.names().sort())).toEqual(['discs', 'fire', 'like', 'mission', 'rate']);
+  // removed in 1.01 (and earlier): must be harmless no-ops
+  expect(await page.evaluate(() => ['correct', 'fail', 'celebrate', 'levelUp', 'tap', 'tick', 'release', 'success', 'open', 'discover', 'levelTick']
+    .map(n => Sfx.play(n, { v: .8, n: 2 })))).toEqual(Array(11).fill(false));
   await page.evaluate(() => Sfx.setEnabled(false));
   expect(await page.evaluate(() => Sfx.enabled())).toBe(false);
+  expect(await page.evaluate(() => Sfx.play('like'))).toBe(false);
   expect(errors).toEqual([]);
 });
 
@@ -51,18 +47,24 @@ test('haptics never sound, and the audio session follows music', async ({ page }
   expect(r.afterMusic).toBe('playback');
 });
 
-test('discovery: a prompt docks to the side, tucks into a tab, and the × retires it', async ({ page }) => {
+test('discovery: a prompt is a notice under the status bar; swipe or × retires it, timing out does not', async ({ page }) => {
   await start(page);
   await page.evaluate(() => { Discover.reset(); Discover.show('arcade'); });
-  const tip = page.locator('.vx-tip');
-  await expect(tip.locator('.vx-card')).toBeVisible();
-  const box = await tip.locator('.vx-card').boundingBox();
-  const vw = page.viewportSize().width;
-  expect(box.x + box.width).toBeGreaterThan(vw - 20);   // against the right edge
-  await page.evaluate(() => document.querySelector('.vx-tip').classList.add('tucked'));
-  await expect(tip.locator('.vx-tab')).toBeVisible();
-  await tip.locator('.vx-tab').click();
-  await tip.locator('.vx-x').click();
-  await expect(tip).toHaveCount(0);
+  const card = page.locator('#vx-notices .nt-prompt');
+  await expect(card).toBeVisible();
+  const box = await card.boundingBox();
+  expect(box.y).toBeLessThan(80);                        // under the status bar, not docked to an edge
+  await expect(page.locator('.vx-tip')).toHaveCount(0);  // no edge tab any more
+  await card.locator('.nt-x').click();
+  await expect(card).toHaveCount(0);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('crate_tips_v1')).d.arcade)).toBe('dismissed');
+  // A swipe up retires it too.
+  await page.evaluate(() => { Discover.reset(); Discover.show('arcade'); });
+  await expect(card).toBeVisible();
+  const b = await card.boundingBox(), x = b.x + 40, y = b.y + b.height / 2;
+  await page.mouse.move(x, y); await page.mouse.down();
+  for (let i = 1; i <= 6; i++) await page.mouse.move(x, y - i * 10);
+  await page.mouse.up();
+  await expect(card).toHaveCount(0);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('crate_tips_v1')).d.arcade)).toBe('dismissed');
 });

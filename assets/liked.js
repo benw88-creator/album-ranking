@@ -123,7 +123,7 @@
   }
   function hook() {
     if (window.Discover && Discover.sources && Discover.sources.indexOf(reminder) === -1) {
-      // After the contextual ones (rewards, unlocks, today's Recall), before
+      // After the contextual ones (rewards, unlocks), before
       // the one-off introductions.
       var at = Math.max(0, Discover.sources.length - 1);
       Discover.sources.splice(at, 0, reminder);

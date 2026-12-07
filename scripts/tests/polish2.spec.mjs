@@ -60,7 +60,7 @@ test('a hand held still stops the record and pushes nothing on release', async (
   await expect(page.locator('#onb-rpm b')).toHaveText('33', { timeout: 6000 });
 });
 
-test('the finale says Let’s go! and level-ups wait until the tutorial has closed', async ({ page }) => {
+test('the finale says Let’s go! and no level-up appears before or after it', async ({ page }) => {
   await openTutorial(page);
   await page.evaluate(() => { Wallet.levelUp(3, 1); Wallet.levelUp(5, 3); });
   await page.waitForTimeout(600);
@@ -72,10 +72,9 @@ test('the finale says Let’s go! and level-ups wait until the tutorial has clos
   await page.waitForTimeout(400);
   await expect(page.locator('.lvl-pop')).toHaveCount(0);
   await page.locator('#onb-go').click();
-  // One pop, after the main page is up, counting the whole climb.
-  await expect(page.locator('.lvl-pop')).toHaveCount(1, { timeout: 4000 });
-  await expect(page.locator('.lvl-pop .lp-n')).toHaveText('6', { timeout: 4000 });
-  await expect(page.locator('.lvl-pop .lp-s')).toHaveText('5 levels');
+  // Levels were removed (owner, 2026-12-06): nothing is announced after the tutorial either.
+  await page.waitForTimeout(1800);
+  await expect(page.locator('.lvl-pop')).toHaveCount(0);
   expect(await page.evaluate(() => Onboard.active())).toBe(false);
 });
 
@@ -90,7 +89,6 @@ test('Earworm allows three guesses: a miss keeps the round, the third miss ends 
   await expect(page.locator('#ew-result')).toBeEmpty();
   // A reload keeps the miss: closing the sheet is not a fresh three.
   await page.reload(); await page.waitForFunction(() => typeof window.openEarworm === 'function');
-  const go = page.locator('#splash-cta'); if (await go.isVisible()) await go.click();
   await page.evaluate(() => openEarworm());
   await expect(page.locator('#ew-board .ew-row:not(.ew-spare) .ew-cell.absent, #ew-board .ew-row:not(.ew-spare) .ew-cell.present, #ew-board .ew-row:not(.ew-spare) .ew-cell.exact').first()).toBeVisible();
   await expect(page.locator('#ew-status')).toHaveText('2 guesses left');

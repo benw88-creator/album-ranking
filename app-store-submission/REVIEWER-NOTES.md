@@ -29,15 +29,12 @@ iTunes". Previews are streamed, never downloaded or stored. The app plays no
 full tracks and hosts no audio. Playback stops when the app leaves the
 foreground; the app declares no background audio mode.
 
-3. Games. No game screen shows album artwork or plays a preview. Game modes
-built on artwork or audio (Recall, Guess the Cover, Cover EXTREME) are not in
-this version. The Arcade has nine games: RocketRun, Bid Wars, Artist Charades,
-Daily Drop, Earworm, Cover Fire, Higher or Lower, Guess from Tracklist and
-Guess the Year. The last two show an album's title, artist or track titles as
-text only. RocketRun, the featured daily game, is answered from the
-MusicBrainz database (core data under CC0; the early rarity estimate also
-uses MusicBrainz rating counts, CC BY-NC-SA, credited in the game) and uses only its own
-original pixel art and an open-licence font (Pixelify Sans, SIL OFL).
+3. Games. No game screen shows album artwork or plays a preview. There are no
+game modes built on artwork or audio clips. The Arcade has seven games: Bid
+Wars, Daily Drop, Earworm, Cover Fire, Higher or Lower, Guess from Tracklist
+and Guess the Year. (Artist Charades is temporarily hidden in 1.01; add it
+back here only if it returns in the submitted build.) The last two show an album's title, artist
+or track titles as text only.
 
 4. Community Choice (Discover → Moments) plays some picks through YouTube's own
 visible embedded player, at a timestamp the user chose. Nothing from YouTube
@@ -66,14 +63,20 @@ itself, with no waiting period.
 ```
 
 ## If guideline 4.2 (minimum functionality) is raised
-The app bundles its assets (it is not a webview pointed at a website), uses native sign-in, Universal Links, haptics, the share sheet and local notifications, and has accounts, a server-authoritative economy, original games (RocketRun among them) and social features. Do NOT cite lock-screen controls or background audio: both were removed for guideline 2.5.4.
+The app bundles its assets (it is not a webview pointed at a website), uses native sign-in, Universal Links, haptics, the share sheet and local notifications, and has accounts, a server-authoritative economy, original games (Daily Drop, Earworm, Bid Wars, Cover Fire among them; never name the removed RocketRun, Recall, Guess the Cover or Cover EXTREME) and social features. Do NOT cite lock-screen controls or background audio: both were removed for guideline 2.5.4.
 
 ## Verified before writing these notes (2026-11-13, Lab)
 - Apple catalogue, badge and "courtesy of iTunes" wording: `assets/apple.js`; `scripts/tests/rights.spec.mjs` checks no Deezer request and no Deezer or website wording on any Apple-build view or legal page.
-- Held-back games (Recall, Guess the Cover, Cover EXTREME): `Rights.gameOff`, hidden cards, unreachable from `#recall`, the Arcade badge, Discover prompts and the native reminder; the app ignores `?rights=deezer` (test). Guess the Year gives its clue as title and artist text in this build (test); Guess from Tracklist shows track titles only.
+- Removed games (Recall, Guess the Cover, Cover EXTREME, RocketRun; owner decision 2026-12-04): no code, cards, links, badge counts, prompts or reminders remain (`scripts/tests/removed-games.spec.mjs`); the app ignores `?rights=deezer` (test). Guess the Year gives its clue as title and artist text in this build (test); Guess from Tracklist shows track titles only.
 - No background audio: `app/ios/App/App/Info.plist` has no `UIBackgroundModes`.
-- RocketRun data: MusicBrainz only (`arcade/rocketrun/net.js`, `api/rocketrun.js`); art drawn in-house; Pixelify Sans OFL (`arcade/rocketrun/fonts/OFL.txt`).
 - Account deletion: `api/delete-account.js`.
+
+## 1.01 deltas (2026-12-05, release-docs session). Re-check against the uploaded binary
+- **Note 1 (sign-in):** if the Apple and Google providers are enabled for 1.01, add "or Sign in with Google" and keep Sign in with Apple. Guideline 4.8 applies once any third-party login is offered. If the email code is switched on in Supabase **before** review, the demo account must already be confirmed: a reviewer cannot read a code from our inbox.
+- **Note 1 (onboarding):** if onboarding v3 ships (D1), add: "A new account is asked for a first name, an age group and a few favourite artists. The demo account has finished this."
+- **Note 2 (badge):** "the album page and each discovery card carry the badge". UI2 re-skinned both. `rights.spec.mjs:52` asserts the badge on the album page only. ⏳ Confirm it on a For You card in the release candidate, or reduce the sentence to "the album page".
+- **Note 3 (games):** the list of eight is still the Arcade grid in `index.html`. ⏳ "No game screen shows album artwork" must be re-checked on the release candidate for Cover Fire, Bid Wars (UI2 "Bid Wars art"), Higher or Lower and Daily Drop. Only Guess the Year is covered by a test.
+- **Note 7:** unchanged. No widget, no PiP and no background audio in 1.01.
 
 ## Not verified in this pass (needs you or a live check)
 - That the demo account, once created, actually clears every gate described above — test it yourself after creation.

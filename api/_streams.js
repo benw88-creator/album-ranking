@@ -140,6 +140,8 @@ export function uplift(raters) { return Math.min(0.2, 0.02 * Math.max(0, raters 
    `total` (the value), or `ok: false` with `reason` and `transient`. */
 export async function valueAlbum(albumId, token, cache, hint) {
   let rec, title = null, readers = 0;
+  // Independent of the article chain, so it runs alongside it.
+  const ratersP = ratersOf(albumId);
   try {
     rec = await recordFor(albumId, hint);
     if (!rec) return { ok: false, reason: 'no-album' };
@@ -148,7 +150,7 @@ export async function valueAlbum(albumId, token, cache, hint) {
   } catch (e) {
     return { ok: false, transient: true, reason: e instanceof Transient ? 'lookup-failed' : 'failed' };
   }
-  const raters = await ratersOf(albumId);
+  const raters = await ratersP;
   const total = Math.round(Math.max(FLOOR, readers) * (1 + uplift(raters)));
   return { ok: true, reason: null, album: rec.name, artist: rec.artist, article: title, readers, raters, total, source: SOURCE, trusted: !rec.untrusted };
 }

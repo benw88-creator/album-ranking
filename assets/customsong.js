@@ -171,7 +171,6 @@
   function commit() {
     if (st.score == null) return;
     var id = save(st.title, st.pick, st.pick.id, st.score);
-    if (window.Sfx) try { Sfx.play('rate', { v: st.score / 10 }); } catch (e) {}
     if (window.buzz) buzz('big');
     var f = document.getElementById('cs-found');
     if (f) f.classList.add('cs-done');

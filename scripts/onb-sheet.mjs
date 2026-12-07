@@ -1,0 +1,10 @@
+import sharp from 'sharp';
+import fs from 'node:fs';
+const dir = 'C:/Users/email_qufcjsy/OneDrive/vinall-lab/.vx/onb/';
+const pick = ['01b-name-typed','02b-age-selected','03c-artists-three-selected','04b-album-rated-87','05a-ignite-dying-flame','05c-ignite-finger-mid','05e-ignite-eruption','06b-streak-30-days','07a-widget','08-welcome'];
+const W = 360, H = Math.round(360 * 2556 / 1179), G = 18;
+const tiles = await Promise.all(pick.map(async n => ({ n, buf: await sharp(dir + n + '.png').resize(W, H).toBuffer() })));
+const cols = 5, rows = Math.ceil(tiles.length / cols);
+const comp = tiles.map((t, i) => ({ input: t.buf, left: G + (i % cols) * (W + G), top: G + Math.floor(i / cols) * (H + G) }));
+await sharp({ create: { width: G + cols * (W + G), height: G + rows * (H + G), channels: 3, background: '#0b0b0b' } }).composite(comp).png().toFile(dir + '00-overview.png');
+console.log('ok', pick.length);

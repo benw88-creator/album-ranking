@@ -45,6 +45,26 @@
     settledFor = u.id;
     try { window.dispatchEvent(new Event('vinall:agechecked')); } catch (e) {}
   }
+  /* What follows an answer, wherever it was asked: kept as a BAND (never an age), under-13 is signed out,
+     13-17 starts friends-only (ICO Children's Code standard 7). */
+  async function apply(c, u, band) {
+      try { await c.auth.updateUser({ data: { age_band: band } }); } catch (e) {}
+      if (band === 'under13') { await refuse(c); return false; }
+      if (band === '13-17' && window.Cloud && Cloud.setRatingsVisibility) {
+        try {
+          var p = Cloud.fetchProfile ? await Cloud.fetchProfile(u.id) : null;
+          if (!p || !p.ratings_visibility || p.ratings_visibility === 'public') await Cloud.setRatingsVisibility('friends');
+        } catch (e) {}
+        if (window.say && !(window.Onb2 && Onb2.active())) say('Your ratings start friends-only', 'Only people you follow who follow you back can see your ratings and notes. You can change this in Edit profile.');
+      }
+    settle(u);
+    return true;
+  }
+  async function answer(band) {
+    var c = sb(), u = window.Cloud && Cloud.getUser && Cloud.getUser();
+    if (!c || !u || !BANDS[band]) return true;
+    return apply(c, u, band);
+  }
   async function ensure(u) {
     var c = sb(); if (!c || !u) return true;
     if (busy) return busy;
@@ -54,6 +74,8 @@
       var band = u.user_metadata && u.user_metadata.age_band;
       if (band === 'under13') { await refuse(c); return false; }
       if (BANDS[band]) { settle(u); return true; }
+      // Onboarding v3 asks this itself, as its second screen (AgeCheck.answer), so no overlay here.
+      if (window.Onb2 && Onb2.on()) return true;
       var el = document.getElementById('age-gate') || overlay();
       band = await new Promise(function (resolve) {
         el.addEventListener('click', function (e) {
@@ -62,17 +84,7 @@
         });
       });
       el.remove();
-      try { await c.auth.updateUser({ data: { age_band: band } }); } catch (e) {}
-      if (band === 'under13') { await refuse(c); return false; }
-      if (band === '13-17' && window.Cloud && Cloud.setRatingsVisibility) {
-        try {
-          var p = Cloud.fetchProfile ? await Cloud.fetchProfile(u.id) : null;
-          if (!p || !p.ratings_visibility || p.ratings_visibility === 'public') await Cloud.setRatingsVisibility('friends');
-        } catch (e) {}
-        if (window.say) say('Your ratings start friends-only', 'Only people you follow who follow you back can see your ratings and notes. You can change this in Edit profile.');
-      }
-      settle(u);
-      return true;
+      return apply(c, u, band);
     })();
     try { return await busy; } finally { busy = null; }
   }
@@ -85,6 +97,7 @@
   }
   window.AgeCheck = {
     ensure: ensure,
+    answer: answer,
     // True once the signed-in account has an answer on record this session.
     settled: function () {
       var u = window.Cloud && Cloud.getUser ? Cloud.getUser() : null;

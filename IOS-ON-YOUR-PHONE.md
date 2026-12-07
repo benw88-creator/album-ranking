@@ -1,3 +1,5 @@
+> **For VINALL Lab use `docs/handover/MAC-LAB-HANDOVER.md` (2026-12-05).** This guide is the 1.0 production walkthrough: it clones `album-ranking` and names team `92R3V4JXWU`, while the Lab project is signed with team `9BS9SUW9B3`. Its Part 3 device checks still apply.
+
 # VINALL on your iPhone, built on a Mac with Codex
 
 The iOS project already exists in `app/` (Capacitor 8, Swift Package Manager,
@@ -107,14 +109,14 @@ are needed (step 3 only if app/package.json changed).
 Once it opens, spend two minutes on these. They're the things that can only be
 judged on a real device:
 
-- **Sound:** rate a record and play a Recall round. Effects should be subtle
+- **Sound:** rate a record and play a round of Earworm. Effects should be subtle
   and should duck under a music preview. Settings → Sound turns them off.
 - **For You slider:** drag sideways to rate, swipe up and down on the same
   slider to move between songs. Neither should steal the other.
 - **Haptics:** taps, ratings and wins should all give a small buzz.
-- **Lock screen:** play a track from an album page, then lock the phone. The
-  controls and artwork should be there.
-- **Keyboard:** open search or Recall. The input should stay above the keyboard.
+- **Lock screen:** play a preview from an album page, then lock the phone. The
+  preview should stop (no background audio since 2026-11-13, App Review 2.5.4).
+- **Keyboard:** open search (Rate) or Earworm. The input should stay above the keyboard.
 
 ## When something goes wrong
 

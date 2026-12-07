@@ -1,7 +1,7 @@
-import { test, expect, start } from './fixtures.mjs';
+import { test, expect, start, openForYou, openPlace } from './fixtures.mjs';
 async function enterFeed(page) {
   await start(page, { seeded: true });
-  await page.locator('#modes [data-mode="foryou"]').click();
+  await openForYou(page);
   await expect(page.locator('#fy-feed .fy-card').first()).toBeVisible();
   await expect.poll(() => page.locator('#fy-feed .fy-card').count()).toBeGreaterThan(5);
   await page.locator('#fy-feed').focus();
@@ -31,9 +31,9 @@ test('desktop arrows, wheel blocking, rapid changes, focus guards and audio', as
   await feed.focus(); await page.keyboard.press('ArrowUp');
   await expect.poll(() => post(page)).toBe(1);
   expect(await page.locator('.fy-card.is-playing').count()).toBeLessThanOrEqual(1);
-  await page.locator('#modes [data-mode="games"]').click();
+  await openPlace(page, 'games');
   await expect(page.locator('.fy-card.is-playing')).toHaveCount(0);
-  await page.locator('#modes [data-mode="foryou"]').click();
+  await openForYou(page);
   await expect.poll(() => post(page)).toBe(1);
   await page.setViewportSize({ width: 1100, height: 700 });
   await page.waitForTimeout(300);
@@ -75,15 +75,12 @@ test('autoplay refusal asks for a tap and clears its cue after playback', async 
 async function reopen(page) {
   await page.reload();
   await page.waitForFunction(() => typeof window.goToView === 'function');
-  const go = page.locator('#splash-cta');
-  if (await go.isVisible()) await go.click();
-  await expect(page.locator('#splash-gate')).toHaveCount(0);
   await page.evaluate(() => goToView('foryou'));
 }
 test('unreached cards are stashed without clip urls and paint first on reload, once, for the same account only', async ({ page }) => {
   await enterFeed(page);
   const reached = await page.locator('.fy-card[data-i="0"] .fy-title').textContent();
-  await page.locator('#modes [data-mode="games"]').click();
+  await openPlace(page, 'games');
   const stash = await page.evaluate(() => JSON.parse(localStorage.getItem('crate_fy_stash_v1')));
   expect(stash.u).toBe('anon');
   expect(stash.items.length).toBeGreaterThan(0);

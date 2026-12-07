@@ -9,7 +9,7 @@
 // Run it only with approval, after 20261015100000_ratings_visibility_policy.sql.
 import assert from 'node:assert/strict';
 
-const URL_ = process.env.SUPABASE_URL || 'https://obqwjntjlyuawmybkddm.supabase.co';
+const URL_ = process.env.SUPABASE_URL || 'https://cqfxyebejpkyhswolrwi.supabase.co';
 const ANON = process.env.SUPABASE_ANON || (await import('node:fs')).readFileSync(new URL('../index.html', import.meta.url), 'utf8').match(/SUPABASE_ANON='([^']+)'/)[1];
 
 async function rest(path, { token, method = 'GET', body, prefer } = {}) {

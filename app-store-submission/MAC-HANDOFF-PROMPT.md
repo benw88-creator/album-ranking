@@ -1,3 +1,5 @@
+> **Superseded (2026-12-05).** This is the 1.0 production submission prompt for the `album-ranking` repo. For VINALL Lab on a Mac and iPhone use `docs/handover/MAC-LAB-HANDOVER.md`. Do not paste this prompt into a Lab session.
+
 Paste this to Claude on your Mac to pick up from here.
 
 ---

@@ -1,32 +1,46 @@
 /* ================================================================
-   SFX — VINALL's sound, and the audio session it plays in.
+   SFX: VINALL's five sounds, and the audio session they play in.
 
-   PHASE 1 (2026-10-27): FEW SOUNDS, AND NONE ON ORDINARY TAPS. Sound used to
-   ride every buzz(), so a tab change, a heart and a dialog all made a noise.
-   buzz() is haptic only now (index.html), and a sound plays only where a caller
-   asks for one by name: a saved rating, a game answer, a Disc claim, a real
-   win, a level-up. The voices below are still synthesised placeholders; Phase 2
-   replaces them with recorded foley and keeps this vocabulary.
+   SONIC IDENTITY (1.01, 2026-12-06). VINALL has exactly five interface
+   sounds, recorded files chosen by the owner, each tied to one moment:
 
-   IT BEHAVES. Off in Settings means off (vinall_sfx = 'off'). Nothing plays in
-   a hidden tab. On the web, a playing preview turns effects down to a third.
-   On iPhone (the app, and Safari) effects play only while the audio session
-   is AMBIENT — which follows the silent switch — and never while music holds
-   the session (see AudioMode below), so the ringer switch silences them.
+     like     a song liked on For You (never an unlike)
+     rate     a song rating confirmed on For You (a new score or a change;
+              never a skip, never a press that changes nothing)
+     discs    Discs collected: a milestone claim, the daily ladder, a
+              reached streak goal
+     mission  a Daily Mission reward claimed (that claim pays Discs, but it
+              plays this sound and only this one)
+     fire     the onboarding flame igniting; once, faded as it settles
+
+   Nothing else in the app makes a sound. The synthesised bells, the game
+   answers, the Draw, level-up and Charades' beeps were removed. Music
+   (previews, Moments, the YouTube player) is not an effect and is untouched.
+
+   Every level lives in one table (SOUNDS, below). Each sound has its own
+   gain, measured from the file rather than guessed (scripts/sfx/README.md
+   has the numbers), its own small EQ where the file needed it, its own start
+   offset so the audible attack lands on the frame the interaction does, and
+   its own retrigger rule. Effects run through Web Audio buffers only, never
+   an <audio> element: an element would be taken for music by the hook below,
+   claim the .playback session and stop the person's own music.
+
+   IT BEHAVES. Off in Settings means off (vinall_sfx = 'off', a device
+   preference that survives logout). Nothing plays in a hidden tab, and
+   anything sounding is faded out when the app is hidden. On iPhone (the app
+   and Safari) effects play while the audio session is AMBIENT, which follows
+   the silent switch and mixes with the person's own music without ducking it.
+   One exception, decided by the owner (2026-12-06): `like` and `rate` also
+   play while VINALL's OWN preview is audibly playing (the session is then
+   .playback, which the switch does not silence, and the preview itself is
+   already sounding), quieter, so they sit under the music. The other three,
+   and all five during the grace period after music stops, stay silent then.
    ================================================================ */
 (function () {
   'use strict';
   var KEY = 'vinall_sfx';
-  var ctx = null, master = null, room = null, voices = 0, last = {}, duckUntil = 0;
-  var MAX_VOICES = 14;
-  // The bus level, and the level under a playing preview.
-  var LEVEL = 0.17, LEVEL_MUSIC = 0.06;
-
   function enabled() { try { return localStorage.getItem(KEY) !== 'off'; } catch (e) { return true; } }
-  function setEnabled(on) {
-    try { localStorage.setItem(KEY, on ? 'on' : 'off'); } catch (e) {}
-    if (on) { unlock(); setTimeout(function () { play('rate', { v: 0.8 }); }, 60); }
-  }
+
 
   /* ---- music awareness: every <audio>, in the DOM or not ---------------- */
   var media = new Set();
@@ -108,7 +122,7 @@
     // session can be chosen (the app, and WebKit browsers): .playback would
     // carry them past the silent switch. Elsewhere they duck under the music.
     function gated() { return (nat() || !!AS) && mode !== 'ambient'; }
-    return { claim: claim, settle: settle, hold: hold, mode: function () { return mode; }, native: nat, gated: gated };
+    return { claim: claim, settle: settle, hold: hold, mode: function () { return mode; }, native: nat, gated: gated, busy: busy };
   })();
   window.AudioMode = AudioMode;
 
@@ -118,154 +132,231 @@
     return on;
   }
 
-  /* ---- the engine ------------------------------------------------------ */
+
+  /* ---- the five sounds -------------------------------------------------
+     gainDb    the sound's level, in dB below the file as delivered
+     over      like/rate only: what changes while VINALL's own preview plays
+               (gainDb on top of the base, and a high-pass so a low thump does
+               not pile onto the song's bass)
+     hp / shelf  gentle EQ: a high-pass (Hz) and a high shelf {f, db}
+     offset    seconds into the file where playback starts ('auto' = the
+               decoded buffer's own first sound, minus PREROLL; decoders pad
+               MP3s differently, so it is measured per browser, not assumed)
+     cooldown  ms in which a second trigger of the same sound is dropped
+     group     sounds sharing a group never stack: within GROUP_MS of one
+               reward sound the other is dropped
+     env       fire only: hold, then a settle curve that reaches silence at
+               `end`, before the file's own hard cut
+     preload   'idle' = fetched shortly after load; otherwise on request
+     Gains, offsets and EQ were set from the analysis in scripts/sfx/. */
+  var V = '1', BASE = '/assets/sfx/', PREROLL = 0.003, GROUP_MS = 900, OVER_DB = -3;
+  var SOUNDS = {
+    like:    { file: 'like.mp3',    gainDb: -24.2, over: { gainDb: -1.5 },              offset: 'auto', fadeIn: 0.002, cooldown: 110, preload: 'idle' },
+    rate:    { file: 'rate.wav',    gainDb: -19.6, over: { gainDb: OVER_DB, hp: 140 }, hp: 40, offset: 0.034, fadeIn: 0.004, cooldown: 220, preload: 'idle' },
+    discs:   { file: 'discs.mp3',   gainDb: -19.3, shelf: { f: 8000, db: -4 },            offset: 'auto', fadeIn: 0.002, cooldown: 900, group: 'reward', preload: 'idle' },
+    mission: { file: 'mission.mp3', gainDb: -10.0, shelf: { f: 6500, db: -5 },            offset: 'auto', fadeIn: 0.002, cooldown: 500, group: 'reward', preload: 'idle' },
+    fire:    { file: 'fire.mp3',    gainDb: -11.8, hp: 35,                                offset: 'auto', fadeIn: 0.012, cooldown: 0,
+               env: { hold: 1.3, end: 4.40, curve: 2.2 }, preload: 'request' }
+  };
+
+  var ctx = null, raw = {}, bufs = {}, decoding = {}, last = {}, lastGroup = {}, live = {}, log = [];
+
+  function setEnabled(on) {
+    try { localStorage.setItem(KEY, on ? 'on' : 'off'); } catch (e) {}
+    // No sample sound on switching on: each sound belongs to its own moment.
+    if (on) { unlock(); preloadIdle(); } else stopAll(0.06);
+  }
+
+  /* ---- loading: bytes early, decoding once a context exists ------------- */
+  function fetchRaw(name) {
+    var s = SOUNDS[name];
+    if (!s) return Promise.resolve(null);
+    if (!raw[name]) {
+      raw[name] = fetch(BASE + s.file + '?v=' + V)
+        .then(function (r) { if (!r.ok) throw new Error('sfx ' + name + ' ' + r.status); return r.arrayBuffer(); })
+        .catch(function (e) { raw[name] = null; report('sfx fetch failed', { name: name, error: String(e && e.message || e) }); return null; });
+    }
+    return raw[name];
+  }
+  function decodeWith(c, ab) {
+    return new Promise(function (res, rej) {
+      // Both forms: older WebKit has only the callbacks, newer returns a promise.
+      var p = c.decodeAudioData(ab.slice(0), res, rej);
+      if (p && p.then) p.then(res, rej);
+    });
+  }
+  // Where the sound starts: the first sample above -36 dBFS, less a 3 ms pre-roll.
+  function onsetOf(b) {
+    var thr = Math.pow(10, -36 / 20), n = b.length, first = n;
+    for (var ch = 0; ch < b.numberOfChannels; ch++) {
+      var d = b.getChannelData(ch);
+      for (var i = 0; i < Math.min(n, first); i++) if (Math.abs(d[i]) > thr) { first = i; break; }
+    }
+    return first >= n ? 0 : Math.max(0, first / b.sampleRate - PREROLL);
+  }
+  function decode(name) {
+    if (bufs[name]) return Promise.resolve(bufs[name]);
+    if (!ctx) return Promise.resolve(null);
+    if (!decoding[name]) {
+      decoding[name] = fetchRaw(name).then(function (ab) {
+        if (!ab) { decoding[name] = null; return null; }
+        return decodeWith(ctx, ab).then(function (b) {
+          bufs[name] = { b: b, at: SOUNDS[name].offset === 'auto' ? onsetOf(b) : SOUNDS[name].offset };
+          return bufs[name];
+        });
+      }).catch(function (e) { decoding[name] = null; report('sfx decode failed', { name: name, error: String(e && e.message || e) }); return null; });
+    }
+    return decoding[name];
+  }
+  function preload(name) {
+    if (!enabled() || !SOUNDS[name]) return;
+    fetchRaw(name);
+    if (ctx) decode(name);
+  }
+  var idleDone = false;
+  function preloadIdle() {
+    if (idleDone || !enabled()) return;
+    idleDone = true;
+    Object.keys(SOUNDS).forEach(function (n) { if (SOUNDS[n].preload === 'idle') preload(n); });
+  }
+
+  /* ---- the context ------------------------------------------------------
+     Made in the first gesture (that is what lets it run on iPhone), then
+     every fetched sound is decoded at once, so the first real trigger plays
+     from memory. A context that is not running drops a sound rather than
+     queueing it: a sound that arrives late is worse than none. */
   function unlock() {
-    if (ctx) { if (ctx.state === 'suspended') ctx.resume().catch(function () {}); return; }
-    var AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return;
-    try { ctx = new AC({ latencyHint: 'interactive' }); } catch (e) { return; }
-    var comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -18; comp.knee.value = 12; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.2;
-    /* QUIET BY DESIGN (2026-10-24). The effects were reported as loud enough
-       to dominate, so the whole bus sits about 10 dB lower than it did and a
-       gentle low-pass takes the glassy top off the bells and ticks. Every
-       sound keeps its place relative to the others — the vocabulary below is
-       untouched — and nothing here reaches the music, which plays through
-       <audio>, not this context. */
-    master = ctx.createGain(); master.gain.value = LEVEL;
-    var soft = ctx.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = 6800; soft.Q.value = 0.5;
-    master.connect(soft); soft.connect(comp); comp.connect(ctx.destination);
-    /* The room: a short, dark, generated impulse. Enough to make a bell bloom
-       rather than click off, never enough to sound like a hall. */
-    try {
-      var len = Math.floor(ctx.sampleRate * 1.1), ir = ctx.createBuffer(2, len, ctx.sampleRate);
-      for (var ch = 0; ch < 2; ch++) {
-        var d = ir.getChannelData(ch);
-        for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2);
-      }
-      var conv = ctx.createConvolver(); conv.buffer = ir;
-      var lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 4200;
-      room = ctx.createGain(); room.gain.value = 0.22;
-      room.connect(conv); conv.connect(lp); lp.connect(master);
-    } catch (e) { room = null; }
-    if (ctx.state === 'suspended') ctx.resume().catch(function () {});
+    if (!enabled()) return;
+    if (!ctx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      try { ctx = new AC({ latencyHint: 'interactive' }); } catch (e) { return; }
+      preloadIdle();
+      Object.keys(SOUNDS).forEach(function (n) { if (raw[n]) decode(n); });
+    }
+    if (ctx.state !== 'running' && !document.hidden) { try { var p = ctx.resume(); if (p && p.catch) p.catch(function () {}); } catch (e) {} }
   }
   ['pointerdown', 'keydown', 'touchend'].forEach(function (ev) {
     window.addEventListener(ev, function () { if (enabled()) unlock(); }, { capture: true, passive: true });
   });
 
-  // E major pentatonic, two octaves up from E4. A score or a count picks a degree.
-  var SCALE = [329.63, 369.99, 415.30, 493.88, 554.37];
-  function note(deg) {
-    var o = Math.floor(deg / SCALE.length), i = ((deg % SCALE.length) + SCALE.length) % SCALE.length;
-    return SCALE[i] * Math.pow(2, o);
+  /* ---- the graph: one per play, the same code renders offline for tests --
+     source → [high-pass] → [high shelf] → env (level, fades, fire's settle)
+     → stop (early fades only) → out. Two gain stages so an early stop never
+     has to cancel a curve that is already running. */
+  function dbToGain(db) { return Math.pow(10, db / 20); }
+  function build(c, name, entry, when, over, out) {
+    var s = SOUNDS[name], src = c.createBufferSource(), node = src, f;
+    src.buffer = entry.b;
+    var hp = over && s.over && s.over.hp ? s.over.hp : s.hp;
+    if (hp) { f = c.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = hp; f.Q.value = 0.707; node.connect(f); node = f; }
+    if (s.shelf) { f = c.createBiquadFilter(); f.type = 'highshelf'; f.frequency.value = s.shelf.f; f.gain.value = s.shelf.db; node.connect(f); node = f; }
+    var g = dbToGain(s.gainDb + (over && s.over ? s.over.gainDb : 0));
+    var env = c.createGain(), stop = c.createGain();
+    env.gain.setValueAtTime(0, when);
+    env.gain.linearRampToValueAtTime(g, when + (s.fadeIn || 0.002));
+    var dur = entry.b.duration - entry.at;
+    if (s.env) {
+      // Hold, then settle: (1-u)^curve from full to exactly zero at `end`,
+      // so the loudest crackles late in the file are already far down.
+      var span = Math.max(0.2, s.env.end - s.env.hold), N = 256, curve = new Float32Array(N);
+      for (var i = 0; i < N; i++) curve[i] = g * Math.pow(1 - i / (N - 1), s.env.curve);
+      env.gain.setValueAtTime(g, when + s.env.hold);
+      env.gain.setValueCurveAtTime(curve, when + s.env.hold, span);
+      dur = Math.min(dur, s.env.end + 0.02);
+    }
+    node.connect(env); env.connect(stop); stop.connect(out);
+    src.start(when, entry.at, dur);
+    return { src: src, stop: stop, end: when + dur };
   }
 
-  function out(gain, wet) {
-    var g = ctx.createGain(); g.gain.value = gain;
-    g.connect(master);
-    if (room && wet) { var s = ctx.createGain(); s.gain.value = wet; g.connect(s); s.connect(room); }
-    return g;
-  }
-  function voice(dur) {
-    voices++;
-    setTimeout(function () { voices = Math.max(0, voices - 1); }, dur * 1000 + 60);
+  function musicAudible() { return musicOn() || !!(AudioMode.busy && AudioMode.busy()); }
+  function report(msg, o) { try { if (window.reportIssue) reportIssue(msg, o); } catch (e) {} }
+  function note(name, ok, why, over) {
+    if (!window.__vinallTest && !window.__sfxLog) return;
+    log.push({ name: name, ok: ok, why: why || '', over: !!over, t: Math.round(performance.now()) });
+    if (log.length > 200) log.shift();
   }
 
-  // The bell: a sine, a soft octave and a faint inharmonic partial for shine.
-  function bell(t, f, dur, gain, wet, bright) {
-    voice(dur);
-    var o = out(gain, wet == null ? 0.6 : wet);
-    [[1, 1], [2, 0.18 * (bright || 1)], [2.76, 0.06 * (bright || 1)]].forEach(function (p) {
-      var osc = ctx.createOscillator(), g = ctx.createGain();
-      osc.type = 'sine'; osc.frequency.value = f * p[0];
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(p[1], t + 0.006);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + dur / (p[0] > 1 ? 1.8 : 1));
-      osc.connect(g); g.connect(o);
-      osc.start(t); osc.stop(t + dur + 0.05);
-    });
-  }
-  // A soft plucked tone — triangle through a closing filter.
-  function pluck(t, f, dur, gain) {
-    voice(dur);
-    var o = out(gain, 0.35), osc = ctx.createOscillator(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
-    osc.type = 'triangle'; osc.frequency.value = f;
-    lp.type = 'lowpass'; lp.frequency.setValueAtTime(f * 6, t); lp.frequency.exponentialRampToValueAtTime(f * 1.2, t + dur);
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(1, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    osc.connect(lp); lp.connect(g); g.connect(o); osc.start(t); osc.stop(t + dur + 0.05);
-  }
-  function thump(t, gain) {
-    voice(0.3);
-    var osc = ctx.createOscillator(), g = ctx.createGain(), o = out(gain, 0.1);
-    osc.type = 'sine'; osc.frequency.setValueAtTime(120, t); osc.frequency.exponentialRampToValueAtTime(48, t + 0.22);
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(1, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
-    osc.connect(g); g.connect(o); osc.start(t); osc.stop(t + 0.3);
-  }
-  function pad(t, freqs, dur, gain) {
-    voice(dur);
-    var o = out(gain, 0.9);
-    freqs.forEach(function (f, i) {
-      var osc = ctx.createOscillator(), g = ctx.createGain();
-      osc.type = 'sine'; osc.frequency.value = f; osc.detune.value = (i % 2 ? 5 : -5);
-      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(1 / freqs.length, t + dur * 0.3);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      osc.connect(g); g.connect(o); osc.start(t); osc.stop(t + dur + 0.05);
-    });
-  }
-
-  /* ---- the vocabulary ---------------------------------------------------
-     [cooldown ms, priority (higher survives the voice ceiling), render]. `o`
-     carries what the sound is about: v (0..1, a score).
-
-     SIX, each tied to a moment that matters. Taps, slider detents, sheets
-     opening, prompts appearing and level ticks were removed: those are
-     haptics or nothing. Every one of these is called by name; nothing plays a
-     sound by side effect. */
-  var S = {
-    rate:     [160, 2, function (t, o) {
-      var v = o.v || 0, d = Math.round(v * 6);
-      bell(t, note(d), 0.9, 0.34, 0.5);
-      bell(t + 0.07, note(d + (v >= 0.8 ? 4 : v >= 0.5 ? 2 : 1)), 1.1, 0.26, 0.7, v);
-    }],
-    correct:  [140, 2, function (t) { bell(t, note(5), 0.5, 0.28); bell(t + 0.06, note(7), 0.6, 0.24); bell(t + 0.12, note(10), 1.1, 0.22, 0.8, 1.4); }],
-    fail:     [200, 2, function (t) { pluck(t, note(2) / 2, 0.24, 0.3); pluck(t + 0.11, note(0) / 2, 0.38, 0.28); }],
-    discs:    [260, 2, function (t) {
-      for (var i = 0; i < 4; i++) bell(t + i * 0.042, note(8 + i * 2), 0.45 - i * 0.05, 0.13, 0.8, 1.6);
-    }],
-    celebrate:[700, 3, function (t) {
-      thump(t, 0.35);
-      [0, 2, 4, 5, 7].forEach(function (d, i) { bell(t + 0.05 + i * 0.06, note(5 + d), 1.3, 0.18, 0.9, 1.3); });
-    }],
-    levelUp:  [900, 4, function (t, o) {
-      var b = 4 + Math.min(o.n || 0, 6);
-      pad(t, [note(0) / 2, note(3) / 2, note(5) / 2], 2.2, 0.16);
-      thump(t, 0.3);
-      [0, 2, 4, 7, 9].forEach(function (d, i) { bell(t + 0.12 + i * 0.075, note(b + d), 1.6, 0.17, 0.95, 1.4); });
-    }]
-  };
-
-  function play(name, o) {
-    var s = S[name];
-    if (!s || !enabled() || document.hidden) return;
-    // Native: only while the session is ambient, which the ringer switch
-    // silences. While music holds the session (.playback ignores the switch)
-    // an effect would sound with the phone on silent, so it does not play.
-    if (AudioMode.gated()) return;
-    if (!ctx) unlock();
-    if (!ctx || ctx.state !== 'running') { if (ctx) ctx.resume().catch(function () {}); return; }
+  /* play(name) → true when the sound started. */
+  function play(name) {
+    var s = SOUNDS[name];
+    if (!s) return false;
+    if (!enabled()) { note(name, false, 'off'); return false; }
+    if (document.hidden) { note(name, false, 'hidden'); return false; }
+    var over = musicAudible();
+    // While VINALL's preview plays, only like/rate may sound (owner, 2026-12-06).
+    if (over && !s.over) { note(name, false, 'music'); return false; }
+    // .playback ignores the silent switch: with no audible music of ours to
+    // justify it (the grace after a preview), nothing plays.
+    if (!over && AudioMode.gated()) { note(name, false, 'session'); return false; }
+    unlock();
+    if (!ctx || ctx.state !== 'running') { note(name, false, 'ctx'); return false; }
+    var entry = bufs[name];
+    if (!entry) { decode(name); note(name, false, 'loading'); return false; }
     var now = performance.now();
-    if (last[name] && now - last[name] < s[0]) return;
-    // Small sounds stand aside for a celebration rather than talking over it.
-    if (s[1] < 3 && now < duckUntil) return;
-    if (voices >= MAX_VOICES && s[1] < 3) return;
+    if (last[name] && now - last[name] < s.cooldown) { note(name, false, 'cooldown'); return false; }
+    if (s.group && lastGroup[s.group] && now - lastGroup[s.group].t < GROUP_MS && lastGroup[s.group].name !== name) { note(name, false, 'group'); return false; }
     last[name] = now;
-    if (s[1] >= 3) duckUntil = now + 450;
+    if (s.group) lastGroup[s.group] = { t: now, name: name };
+    // One voice per sound: a re-trigger takes over from the previous one with
+    // a 15 ms fade instead of stacking two copies (no phasing, no build-up).
+    stop(name, 0.015);
     try {
-      // Under a playing preview, everything is a third as loud.
-      master.gain.setTargetAtTime(musicOn() ? LEVEL_MUSIC : LEVEL, ctx.currentTime, 0.02);
-      s[2](ctx.currentTime + 0.005, o || {});
-    } catch (e) {}
+      var v = build(ctx, name, entry, ctx.currentTime + 0.002, over, ctx.destination);
+      live[name] = v;
+      v.src.onended = function () { if (live[name] === v) delete live[name]; try { v.stop.disconnect(); } catch (e) {} };
+      note(name, true, '', over);
+      return true;
+    } catch (e) { report('sfx play failed', { name: name, error: String(e && e.message || e) }); return false; }
+  }
+
+  // Fade a sounding effect out over `sec` (default 0.15 s) and stop it.
+  function stop(name, sec) {
+    var v = live[name];
+    if (!v || !ctx) return;
+    delete live[name];
+    var t = ctx.currentTime, d = Math.max(0.01, sec == null ? 0.15 : sec);
+    try {
+      v.stop.gain.cancelScheduledValues(t);
+      v.stop.gain.setValueAtTime(v.stop.gain.value, t);
+      // Exponential-feeling and click-free: a target curve, then a hard zero.
+      v.stop.gain.setTargetAtTime(0, t, d / 4);
+      v.src.stop(t + d + 0.02);
+    } catch (e) { try { v.src.stop(); } catch (x) {} }
+  }
+  function stopAll(sec) { Object.keys(live).forEach(function (n) { stop(n, sec); }); }
+
+  /* Backgrounding: fade whatever sounds, then let the context sleep so the app
+     holds no audio while hidden. Back in front it is resumed; the next
+     gesture resumes it too if the system refused. */
+  var sleepT = 0;
+  function hidden() {
+    stopAll(0.12);
+    clearTimeout(sleepT);
+    sleepT = setTimeout(function () { if (ctx && document.hidden && ctx.state === 'running') { try { ctx.suspend().catch(function () {}); } catch (e) {} } }, 200);
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) hidden();
+    else if (ctx && enabled()) { clearTimeout(sleepT); try { ctx.resume().catch(function () {}); } catch (e) {} }
+  });
+  window.addEventListener('pagehide', hidden);
+
+  /* Offline render through the exact live graph, for scripts/sfx and tests:
+     resolves to the channels of what play(name) would output. */
+  function render(name, opts) {
+    opts = opts || {};
+    var s = SOUNDS[name], OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if (!s || !OAC) return Promise.resolve(null);
+    var sr = opts.sampleRate || 48000, len = Math.ceil(sr * ((s.env ? s.env.end : 2) + 0.3));
+    var oc = new OAC(2, len, sr);
+    return fetchRaw(name).then(function (ab) { return decodeWith(oc, ab); }).then(function (b) {
+      var entry = { b: b, at: s.offset === 'auto' ? onsetOf(b) : s.offset };
+      build(oc, name, entry, 0, !!opts.over, oc.destination);
+      return oc.startRendering().then(function (out) {
+        return { sampleRate: sr, offset: entry.at, channels: [Array.from(out.getChannelData(0)), Array.from(out.getChannelData(1))] };
+      });
+    });
   }
 
   function wireSetting() {
@@ -274,13 +365,18 @@
       cb.checked = enabled();
       cb.addEventListener('change', function () { setEnabled(cb.checked); });
     }
+    // Bytes only (no context, no decoding) once the page has settled.
+    setTimeout(preloadIdle, 1200);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wireSetting); else wireSetting();
 
   window.Sfx = {
-    play: play, enabled: enabled, setEnabled: setEnabled, unlock: unlock,
-    // Kept so a stale caller is a no-op rather than a TypeError. buzz() no
-    // longer sounds; a sound is asked for by name.
-    fromBuzz: function () {}
+    play: play, stop: stop, stopAll: stopAll, preload: preload,
+    enabled: enabled, setEnabled: setEnabled, unlock: unlock,
+    names: function () { return Object.keys(SOUNDS); },
+    // Kept so a stale caller is a no-op rather than a TypeError.
+    fromBuzz: function () {},
+    _spec: SOUNDS, _log: log, _render: render,
+    _state: function () { return { ctx: ctx ? ctx.state : 'none', sr: ctx && ctx.sampleRate, base: ctx && ctx.baseLatency != null ? Math.round(ctx.baseLatency * 1000) : '-', out: ctx && ctx.outputLatency != null ? Math.round(ctx.outputLatency * 1000) : '-', decoded: Object.keys(bufs), fetched: Object.keys(raw), live: Object.keys(live), over: musicAudible(), mode: AudioMode.mode() }; }
   };
 })();

@@ -1,0 +1,92 @@
+<!doctype html><html><head><meta charset="utf-8"><title>widget asset generator</title>
+<style>body{margin:0;background:transparent}#f{display:flex;gap:40px}.fl{width:400px;height:520px}</style></head><body>
+<canvas id="v" width="1400" height="1400"></canvas>
+<div id="f"></div>
+<script>
+/* ---------- vinyl: per-pixel anisotropic groove lighting (baked, shipped as a PNG) ---------- */
+function vinyl(S, lightDeg, label){
+  const c=document.getElementById('v'); c.width=c.height=S; const x=c.getContext('2d');
+  const im=x.createImageData(S,S), d=im.data, R=S*0.49, cx=S/2, cy=S/2;
+  // 1-D micro-groove noise by radius
+  let seed=7; const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+  const N=Math.ceil(R)+4, n1=new Float32Array(N), n2=new Float32Array(N/6+4|0), n3=new Float32Array(N/40+4|0);
+  for(let i=0;i<N;i++)n1[i]=rnd(); for(let i=0;i<n2.length;i++)n2[i]=rnd(); for(let i=0;i<n3.length;i++)n3[i]=rnd();
+  const vn=(a,t)=>{const i=Math.floor(t),f=t-i,s=f*f*(3-2*f);return a[i]*(1-s)+a[i+1]*s};
+  const L=lightDeg*Math.PI/180, sm=(a,b,v)=>{const t=Math.min(1,Math.max(0,(v-a)/(b-a)));return t*t*(3-2*t)};
+  const bands=[0.50,0.66,0.82]; // gaps between tracks
+  for(let py=0;py<S;py++)for(let px=0;px<S;px++){
+    const dx=px-cx+.5, dy=py-cy+.5, r=Math.hypot(dx,dy), o=(py*S+px)*4;
+    if(r>R+1.2){d[o+3]=0;continue}
+    const rn=r/R, th=Math.atan2(dy,dx);
+    let a=Math.abs(((th-L+Math.PI*3)%(Math.PI*2))-Math.PI); // 0 = toward light side... lobes at L and L+pi
+    const da=Math.min(Math.abs(th-L), 2*Math.PI-Math.abs(th-L)), db=Math.abs(Math.PI-da);
+    const lob=(dd,s)=>Math.exp(-(dd/s)*(dd/s));
+    const core=Math.max(lob(da,.22),lob(db,.22)), mid=Math.max(lob(da,.55),lob(db,.55)), wide=Math.max(lob(da,1.1),lob(db,1.1));
+    let R_=10,G_=6,B_=6;
+    if(rn>0.335){
+      let m=0.5*vn(n1,r)+0.32*vn(n2,r/6)+0.18*vn(n3,r/40);
+      let gap=1; for(const b of bands)gap*=1-0.85*Math.exp(-Math.pow((rn-b)/0.012,2));
+      const lead=1-0.7*Math.exp(-Math.pow((rn-0.345)/0.01,2));
+      const g=(0.45+0.9*m)*gap*lead;
+      const I=(core*0.95+mid*0.38+wide*0.10)*g;
+      const hot=Math.min(1,core*core*g*1.2);
+      // warm spectrum: deep red shoulder -> orange -> pale core
+      R_+= 255*Math.min(1,I*1.0); G_+= (90+120*hot)*Math.min(1,I*.78); B_+= (40+120*hot)*Math.min(1,I*.5);
+      // faint cool dispersion on the broad lobe
+      B_+= 22*wide*g*(1-hot);
+      // lacquer sheen
+      const sheen=0.05*wide; R_+=255*sheen*.6;G_+=150*sheen*.5;B_+=90*sheen*.4;
+    } else if(rn>0.03){ // label
+      const t=rn/0.335, gl=(mid*.55+wide*.25);
+      R_=150+60*gl-40*t; G_=26+50*gl; B_=20+30*gl;
+      const ring=Math.exp(-Math.pow((rn-0.31)/0.006,2))+Math.exp(-Math.pow((rn-0.2)/0.004,2))*.5;
+      R_=R_*(1-0.55*ring); G_*=1-0.5*ring; B_*=1-0.5*ring;
+      R_+=core*70;G_+=core*30;
+    } else { R_=8;G_=5;B_=5 }
+    // bevelled rim
+    const rim=sm(0.975,0.992,rn)*(1-sm(0.992,1.0,rn));
+    R_+=rim*(60+190*mid); G_+=rim*(30+120*mid); B_+=rim*(20+70*mid);
+    const lip=sm(0.99,1.0,rn); R_*=1-0.5*lip; G_*=1-0.5*lip; B_*=1-0.5*lip;
+    const alpha=1-sm(R-1.2,R+1.0,r);
+    d[o]=Math.min(255,R_);d[o+1]=Math.min(255,G_);d[o+2]=Math.min(255,B_);d[o+3]=255*alpha;
+  }
+  x.putImageData(im,0,0);
+  // dust and fine scratches
+  x.globalCompositeOperation='source-atop'; x.lineWidth=.6;
+  for(let i=0;i<70;i++){const rr=R*(0.36+0.62*rnd()),a0=rnd()*6.28,len=.02+.06*rnd();x.strokeStyle=`rgba(255,200,160,${.04+.08*rnd()})`;x.beginPath();x.arc(cx,cy,rr,a0,a0+len);x.stroke()}
+  return c.toDataURL('image/png');
+}
+window.makeVinyl=(S,deg)=>vinyl(S,deg);
+
+/* ---------- flame ---------- */
+const OUT="M50 130 C24 130 8 110 10 88 C12 70 22 62 28 48 C32 38 30 24 40 0 C40 22 52 36 56 52 C60 44 68 38 74 24 C78 44 92 60 92 88 C92 112 76 130 50 130 Z";
+const INN="M50 126 C32 126 24 110 28 94 C31 83 40 76 42 62 C48 70 52 74 53 82 C57 78 60 72 60 66 C70 78 77 92 74 104 C72 118 62 126 50 126 Z";
+const COR="M50 125 C38 125 33 115 37 106 C40 99 47 96 49 88 C53 93 57 98 59 104 C61 114 57 125 50 125 Z";
+function flame(state){
+  const P={
+   lit:{o:['#ffc24f','#ff7a1c','#e63c0e'],i:['#ffe58f','#ffa22f','#ff6a1a'],c:['#fffbea','#ffe08a'],glow:'rgba(255,110,25,.55)',rim:.55,innerOp:1,coreOp:1},
+   ember:{o:['#6a3a26','#4a2417','#2c120c'],i:['#b8501c','#8f3512','#5d2008'],c:['#ff9a4a','#e8561a'],glow:'rgba(255,90,20,.0)',rim:.22,innerOp:.55,coreOp:.9,scale:.62},
+   out:{o:['#4a403d','#35302f','#262221'],i:['#4a403d','#35302f','#262221'],c:['#4a403d','#35302f'],glow:'rgba(0,0,0,0)',rim:.18,innerOp:0,coreOp:0}
+  }[state];
+  const sc=P.scale||1;
+  return `<svg class="fl" viewBox="-20 -14 140 160" width="400" height="520" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+   <linearGradient id="o${state}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P.o[0]}"/><stop offset=".55" stop-color="${P.o[1]}"/><stop offset="1" stop-color="${P.o[2]}"/></linearGradient>
+   <linearGradient id="i${state}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P.i[0]}"/><stop offset=".5" stop-color="${P.i[1]}"/><stop offset="1" stop-color="${P.i[2]}"/></linearGradient>
+   <radialGradient id="c${state}" cx=".5" cy=".75" r=".6"><stop offset="0" stop-color="${P.c[0]}"/><stop offset="1" stop-color="${P.c[1]}"/></radialGradient>
+   <linearGradient id="r${state}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="${P.rim}"/><stop offset=".35" stop-color="#fff" stop-opacity="0"/></linearGradient>
+   <filter id="g${state}" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="9"/></filter>
+   <filter id="s${state}"><feGaussianBlur stdDeviation="1.1"/></filter>
+  </defs>
+  <path d="${OUT}" fill="${P.glow}" filter="url(#g${state})"/>
+  <g transform="translate(50 129) scale(${sc}) translate(-50 -129)">
+    <path d="${OUT}" fill="url(#o${state})"/>
+    <path d="${OUT}" fill="url(#r${state})"/>
+  </g>
+  <g opacity="${P.innerOp}" transform="translate(50 125) scale(${sc}) translate(-50 -125)"><path d="${INN}" fill="url(#i${state})"/></g>
+  <g opacity="${P.coreOp}" transform="translate(50 124) scale(${sc}) translate(-50 -124)"><path d="${COR}" fill="url(#c${state})"/></g>
+  <g opacity="${state==='lit'?1:0}"><ellipse cx="34" cy="74" rx="9" ry="26" fill="#fff" opacity=".22" filter="url(#g${state})" transform="rotate(14 34 74)"/><path d="M12 96 C14 118 34 130 50 130 C70 130 90 118 92 96 C80 118 62 122 50 122 C34 122 20 114 12 96Z" fill="#7a1500" opacity=".35"/></g><g transform="translate(50 129) scale(${sc}) translate(-50 -129)"><path d="${OUT}" fill="none" stroke="#fff" stroke-opacity="${P.rim*.5}" stroke-width="1.1" filter="url(#s${state})"/></g>
+  </svg>`;
+}
+document.getElementById('f').innerHTML=['lit','ember','out'].map(flame).join('');
+</script></body></html>

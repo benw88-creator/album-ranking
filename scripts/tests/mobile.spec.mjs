@@ -1,8 +1,8 @@
-import { test, expect, start } from './fixtures.mjs';
+import { test, expect, start, openForYou } from './fixtures.mjs';
 test.use({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
 async function enter(page) {
   await start(page, { seeded: true });
-  await page.locator('#modes [data-mode="foryou"]').tap();
+  await openForYou(page, 'tap');
   await expect(page.locator('.fy-card').first()).toBeVisible();
   await expect.poll(() => page.locator('.fy-card').count()).toBeGreaterThan(5);
 }
