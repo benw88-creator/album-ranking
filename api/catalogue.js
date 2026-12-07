@@ -203,6 +203,7 @@ import { cors } from './_cors.js';
 import '../assets/search-rank.js';
 const SR = globalThis.SearchRank;
 import { spotifyMatch } from './_spotify-match.js';
+import { suggest, upcs } from './_suggest.js';
 import { musickitToken } from './_musickit.js';
 import {
   pickArtist, classifyRelease, dedupeReleases, countsForCompletion, dedupeArtists, rankArtists,
@@ -275,21 +276,25 @@ export default async function handler(req, res) {
     if (path === 'hints') {
       const term = String(q.q || '').slice(0, 120).trim();
       if (!term) { res.status(400).json({ error: { status: 400, message: 'q required' } }); return; }
-      const song = String(q.type || 'album') === 'track';
-      const j = await dz((song ? '/search/track' : '/search/album') + '?limit=25&q=' + encodeURIComponent(term));
-      const raw = (j.data || []).map(a => ({ a, title: a.title, artist: a.artist && a.artist.name,
-        kind: song ? undefined : a.record_type, rank: song ? a.rank : undefined, album: song && a.album ? a.album.title : undefined }));
-      const ranked = SR.rank(raw, term, { kind: song ? 'song' : 'album' });
-      const seen = new Set(), items = [];
-      for (const x of ranked) {
-        const k = String(x.artist || '').toLowerCase() + '|' + String(x.title || '').toLowerCase();
-        if (!x.title || !x.artist || seen.has(k)) continue;
-        seen.add(k);
-        items.push(song ? { name: x.title, artist: x.artist, album: x.album || '' } : { name: x.title, artist: x.artist, kind: x.kind || '' });
-        if (items.length >= 6) break;
-      }
-      res.setHeader('Cache-Control', DAY);
-      res.status(200).json({ items });
+      // api/_suggest.js: Apple chart + Deezer names/barcodes, ranked by popularity (build 6). Build 5 reads name/artist/album/kind only.
+      const out = await suggest({ term, type: String(q.type || 'album') === 'track' ? 'track' : 'album', dz, SR, UA });
+      // Without the chart (cold instance, feed slow) the answer is kept a minute, not six hours.
+      res.setHeader('Cache-Control', out.chart ? 'public, s-maxage=21600, stale-while-revalidate=3600' : 'public, s-maxage=60');
+      res.status(200).json(out);
+      return;
+    }
+
+    // ---- barcodes for records the app holds (Apple build artwork, build 6) ----
+    if (path === 'upc') {
+      const dzIds = String(q.dz || '').split(',').filter(x => /^\d{1,12}$/.test(x)).slice(0, 25);
+      let names = [];
+      try { names = JSON.parse(String(q.na || '[]')); } catch (e) { names = []; }
+      names = (Array.isArray(names) ? names : []).filter(x => Array.isArray(x) && x[0]).slice(0, 10).map(x => [String(x[0]).slice(0, 200), String(x[1] || '').slice(0, 200)]);
+      if (!dzIds.length && !names.length) { res.status(400).json({ error: { status: 400, message: 'dz or na required' } }); return; }
+      const out = await upcs({ dzIds, names, dz, pickAlbum });
+      // A barcode never changes: a week at the edge, shared by every device. Not when a lookup failed.
+      res.setHeader('Cache-Control', out.failed ? 'no-store' : WEEK);
+      res.status(200).json(out);
       return;
     }
 

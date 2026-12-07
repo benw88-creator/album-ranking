@@ -60,7 +60,7 @@
     return null;
   }
 
-  function tier(q, it) {
+  function tier(q, it, albumTier) {
     var qf = fold(q), qn = qf.replace(/ /g, ''), qw = qf ? qf.split(' ') : [];
     var bt = baseTitle(it.title), tf = fold(bt), tn = tf.replace(/ /g, ''), an = compact(it.artist);
     if (!qn) return T.OTHER;
@@ -82,6 +82,12 @@
     var words = (fold(it.title) + ' ' + fold(it.artist)).split(' ');   // the full title: "karaoke" may be in the tail
     if (qw.length && qw.every(function (w) { return words.indexOf(w) >= 0; })) return T.WORDS;
     if (tn.indexOf(qn) >= 0) return T.CONTAINS;
+    /* albumTier (songs, 1.0.1 build 6): the words start the song's ALBUM
+       ("nit" -> the songs of NITROUS). Ranked with an artist's partial name. */
+    if (albumTier && it.album) {
+      var al = fold(baseTitle(it.album)), aln = al.replace(/ /g, '');
+      if (qn.length >= 2 && (aln.indexOf(qn) === 0 || (al + ' ').indexOf(qf) === 0)) return T.ARTIST_PREFIX;
+    }
     return T.OTHER;
   }
 
@@ -147,7 +153,7 @@
     list.forEach(function (it) { if (it.prior != null) return; var k = compact(it.artist); byArtist[k] = (byArtist[k] || 0) + 1; });   // the provider's answer only
     var done = opts.complete && opts.complete.partial && !opts.complete.rest ? compact(opts.complete.name) : null;
     return list.map(function (it, i) {
-      var tr = tier(query, it);
+      var tr = tier(query, it, !!opts.albumTier);
       if (!album && tr === T.ARTIST && byArtist[compact(it.artist)] >= 3) tr = T.EXACT + 0.3;
       if (done && compact(String(it.artist || '').split(/\s*(?:,|&|\bfeat\.?|\bft\.?|\bwith\b)\s*/i)[0]) === done) tr = Math.max(tr, T.EXACT + 0.3);
       var s = tr + W * pop[i];

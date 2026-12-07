@@ -8848,7 +8848,7 @@ if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.is
 })();
 </script>
 
-<script src="/assets/search-rank.js?v=2"></script><script src="/assets/apple.js?v=38"></script>
+<script src="/assets/search-rank.js?v=3"></script><script src="/assets/apple.js?v=39"></script>
 
 <!-- ================================================================
      MINIMUM APP VERSION — the only lever over builds already installed.
@@ -11216,61 +11216,132 @@ function songSuggestion(t) {
     album: { id: String(al.id || ''), name: al.name || '', art: art, artist: (artists[0] && artists[0].name) || '' }
   };
 }
+/* YOUR OWN RECORDS, AT ONCE (1.0.1 build 6). Records you have rated, and the
+   unreleased songs you added (customsong.js: in your crate only, in no
+   catalogue), are matched on the device while the catalogue is asked: the
+   same word-prefix rule as the server's suggestions. They lead only when the
+   catalogue does not have them; a record it does have stays where it ranks. */
+function _sFold(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/\$/g, 's').replace(/[^a-z0-9]+/g, ' ').trim(); }
+function _sHits(q, title, artist) {
+  const qw = _sFold(q).split(' ').filter(Boolean); if (!qw.length) return false;
+  const words = _sFold(title + ' ' + artist).split(' '), last = qw[qw.length - 1];
+  if (_sFold(title).replace(/ /g, '').indexOf(qw.join('')) === 0) return true;
+  return qw.slice(0, -1).every(function (w) { return words.indexOf(w) >= 0; }) && words.some(function (w) { return w.indexOf(last) === 0; });
+}
+function localSuggestions(q, type) {
+  try {
+    if (type === 'track') {
+      const all = loadSongs(), out = [];
+      Object.keys(all).forEach(function (k) {
+        const r = all[k]; if (!r || !r.name || !_sHits(q, r.name, r.artist || '')) return;
+        out.push({ kind: 'song', id: String(r.id || k), name: r.name, artists: [{ id: String(r.artistId || ''), name: r.artist || '' }],
+          artist: r.artist || 'Unknown artist', artistId: String(r.artistId || ''), art: r.art || '',
+          album: { id: String(r.albumId || ''), name: r.albumName || '', art: r.art || '', artist: r.artist || '' }, custom: !!r.custom, _local: 1 });
+      });
+      return out.slice(0, 6);
+    }
+    const al = loadAlbums(), out2 = [];
+    Object.keys(al).forEach(function (k) {
+      const r = al[k]; if (!r || !r.name || !_sHits(q, r.name, r.artist || '')) return;
+      out2.push({ id: String(r.id || k), name: r.name, artist: r.artist || 'Unknown artist', artistId: String(r.artistId || ''), art: r.art || '', year: String(r.year || '').slice(0, 4), type: 'album', _local: 1 });
+    });
+    return out2.slice(0, 6);
+  } catch (e) { return []; }
+}
+function _sKey(s) { return _sFold(s.name).replace(/ /g, '') + '|' + _sFold(String(s.artist || '').split(',')[0]).replace(/ /g, ''); }
+/* Catalogue first, in its order; your own records it lacks are added: unreleased
+   songs and strong title matches at the top, the rest after the first three. */
+function withLocal(list, q, type) {
+  const have = {}; list.forEach(function (s) { have[_sKey(s)] = 1; });
+  const mine = localSuggestions(q, type).filter(function (s) { return !have[_sKey(s)]; });
+  if (!mine.length) return list;
+  const qn = _sFold(q).replace(/ /g, '');
+  const top = mine.filter(function (s) { return s.custom || _sFold(s.name).replace(/ /g, '').indexOf(qn) === 0; });
+  const rest = mine.filter(function (s) { return top.indexOf(s) < 0; });
+  return top.concat(list.slice(0, 3), rest, list.slice(3)).slice(0, 14);
+}
+function formatSearch(data, type, q) {
+  if (type === 'track') {
+    const seen = {};
+    let list = ((data.tracks && data.tracks.items) || []).filter(function (t) {
+      if (!t || !t.id || !t.name) return false;
+      const k = normalize((t.artists && t.artists[0] && t.artists[0].name) || '') + '|' + normalize(t.name);
+      if (seen[k]) return false; seen[k] = 1; return true;
+    });
+    /* Covers and karaoke tracks sink below the real recordings (Deezer put a
+       karaoke "Pink + White" second for "pink white frank ocean"). A demotion,
+       never a filter, and not when the search asks for one by name. Apple's
+       route already drops these on the phone. */
+    const COVER = /\b(karaoke|tribute|in the style of|made famous|originally performed|instrumental version|cover version)\b/i;
+    if (!COVER.test(q)) {
+      const isCover = function (t) { return COVER.test([t.name, t.album && t.album.name, t.artists && t.artists[0] && t.artists[0].name].join(' ')); };
+      list = list.map(function (t, i) { return { t: t, i: i, c: isCover(t) ? 1 : 0 }; })
+        .sort(function (a, b) { return a.c - b.c || a.i - b.i; }).map(function (x) { return x.t; });
+    }
+    return withLocal(list.slice(0, 12).map(songSuggestion), q, type);
+  }
+  const items = (data.albums && data.albums.items) || [];
+  return withLocal(cleanResults(items, q, data.albums && data.albums.complete).map(function (al) {
+    return {
+      id: al.id, name: al.name,
+      artist: (al.artists && al.artists[0] && al.artists[0].name) || 'Unknown artist',
+      artistId: (al.artists && al.artists[0] && al.artists[0].id) || '',
+      art: pickImage(al.images, 300),
+      year: (al.release_date || '').slice(0, 4),
+      type: al.album_type
+    };
+  }), q, type);
+}
+let _searchShown = '';   // the query the visible list answers (a later partial for it may refine it)
 async function doSearch(q) {
   const type = searchType, ck = type + '|' + q;
   function stale() { return searchInput.value.trim() !== q || searchType !== type; }
+  let settled = false;
   try {
-    if (_searchCache[ck]) { suggestions = _searchCache[ck]; renderSuggestions(); spinner.style.display = 'none'; return; }
+    if (_searchCache[ck]) { suggestions = _searchCache[ck]; _searchShown = ck; renderSuggestions(); spinner.style.display = 'none'; return; }
+    // Your own matching records while the catalogue is asked (only into an empty list: a narrowed list on screen stays).
+    const mine = localSuggestions(q, type);
+    if (mine.length && !(suggestionsEl.classList.contains('open') && suggestions.length)) { suggestions = mine; _searchShown = ck; renderSuggestions(); }
+    /* The Apple build answers in stages (assets/apple.js): chart records at
+       once, barcode-resolved ones a moment later, Apple's own search when it
+       lands. Each stage repaints this query's list; the last one is kept. */
+    if (window.Rights && Rights.ON) Rights.onSearch = function (t, ty, data) {
+      if (settled || t !== q || ty !== type || stale()) return;
+      const list = formatSearch(data, type, q);
+      if (!list.length) return;
+      suggestions = list; _searchShown = ck; renderSuggestions(); spinner.style.display = 'none';
+    };
     const qs = new URLSearchParams({ q: q, type: type });
     const data = await spotifyFetch('/search?' + qs.toString(), {
       priority: true,   // somebody typed this: ahead of every background lookup
+      tag: 'q',         // the Apple build drops a query's queued calls once it is typed past
       skip: stale
     });
     if (stale()) return;
-    if (type === 'track') {
-      const seen = {};
-      suggestions = ((data.tracks && data.tracks.items) || []).filter(function (t) {
-        if (!t || !t.id || !t.name) return false;
-        const k = normalize((t.artists && t.artists[0] && t.artists[0].name) || '') + '|' + normalize(t.name);
-        if (seen[k]) return false; seen[k] = 1; return true;
-      });
-      /* Covers and karaoke tracks sink below the real recordings (Deezer put a
-         karaoke "Pink + White" second for "pink white frank ocean"). A demotion,
-         never a filter, and not when the search asks for one by name. Apple's
-         route already drops these on the phone. */
-      const COVER = /\b(karaoke|tribute|in the style of|made famous|originally performed|instrumental version|cover version)\b/i;
-      if (!COVER.test(q)) {
-        const isCover = function (t) { return COVER.test([t.name, t.album && t.album.name, t.artists && t.artists[0] && t.artists[0].name].join(' ')); };
-        suggestions = suggestions.map(function (t, i) { return { t: t, i: i, c: isCover(t) ? 1 : 0 }; })
-          .sort(function (a, b) { return a.c - b.c || a.i - b.i; }).map(function (x) { return x.t; });
-      }
-      suggestions = suggestions.slice(0, 12).map(songSuggestion);
-    } else {
-      const items = (data.albums && data.albums.items) || [];
-      suggestions = cleanResults(items, q, data.albums && data.albums.complete).map(function (al) {
-        return {
-          id: al.id, name: al.name,
-          artist: (al.artists && al.artists[0] && al.artists[0].name) || 'Unknown artist',
-          artistId: (al.artists && al.artists[0] && al.artists[0].id) || '',
-          art: pickImage(al.images, 300),
-          year: (al.release_date || '').slice(0, 4),
-          type: al.album_type
-        };
-      });
-    }
-    // An answer the Apple route marked partial (its slower lookups were still running) is shown, not kept.
+    settled = true;
+    suggestions = formatSearch(data, type, q);
+    _searchShown = ck;
+    // An answer the Apple route marked partial (Apple's own search still running) is shown, not kept.
     if (!data.partial) _searchCache[ck] = suggestions;
+    else if (window.Rights && Rights.ON) Rights.onSearch = function (t, ty, d2) {
+      if (t !== q || ty !== type || stale()) return;
+      const list = formatSearch(d2, type, q);
+      if (!list.length) return;
+      suggestions = list; _searchCache[ck] = list; renderSuggestions();
+    };
     renderSuggestions();
   } catch (e) {
     if (e.stale) return;
     if (stale()) return;
+    // Something already on screen for this query (your records, an earlier stage) stays; the error does not replace it.
+    if (_searchShown === ck && suggestions.length) return;
     if (e.message === 'not-authenticated') {
       suggestionsEl.innerHTML = '<div class="sugg-empty">Music search unavailable — try refreshing.</div>';
       suggestionsEl.classList.add('open');
       return;
     }
     let msg;
-    if (e.message === 'token-expired' || e.status === 401) { msg = 'Session expired \u2014 try refreshing the page.'; }
+    if (e.message === 'token-expired' || e.status === 401) { msg = 'Session expired — try refreshing the page.'; }
     else if (e.status === 403) { msg = 'Search unavailable right now. Try again shortly.'; }
     else if (e.status === 429) { msg = 'The catalogue is busy. Give it a few seconds, then try again.'; }
     else if (e.status) { let reason = ''; try { const j = JSON.parse(e.detail || '{}'); reason = (j.error && (j.error.message || j.error)) || ''; } catch (_) { reason = (e.detail || '').slice(0, 140); } msg = 'Search failed (' + e.status + ')' + (reason ? ': ' + reason : '') + '.'; }
@@ -11369,6 +11440,12 @@ searchInput.addEventListener('input', function () {
   clearTimeout(searchTimer);
   if (q.length < 2) { closeSuggestions(); spinner.style.display = 'none'; return; }
   spinner.style.display = 'block';
+  /* While the next answer is on its way, the list on screen narrows to what
+     still matches the longer query ("nit" -> "nitr") instead of standing still. */
+  if (suggestionsEl.classList.contains('open') && suggestions.length) {
+    const keep = suggestions.filter(function (s) { return _sHits(q, s.name, s.artist || '') || _sHits(q, (s.album && s.album.name) || '', s.artist || ''); });
+    if (keep.length && keep.length < suggestions.length) { suggestions = keep; renderSuggestions(); }
+  }
   searchTimer = setTimeout(function () { doSearch(q); }, 280);
 });
 searchInput.addEventListener('keydown', function (e) {

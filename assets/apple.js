@@ -147,6 +147,9 @@
   var slots = [], slotTimer = 0;
   function lane(x) { if (x && typeof x === 'object') x = x.l; return x === 'high' || x === 'low' ? x : x === false ? 'low' : 'normal'; }
   function tagOf(x) { return x && typeof x === 'object' ? x.t || null : null; }
+  function deadOf(x) { return x && typeof x === 'object' && typeof x.d === 'function' ? x.d : null; }
+  // Places left in this minute for a request queued now (search decides whether Apple's own search is affordable).
+  function freeSlots() { var now = Date.now(); while (stamps.length && now - stamps[0] >= WINDOW) stamps.shift(); return Math.max(0, MAX - stamps.length - slots.length); }
   function drainSlots() {
     clearTimeout(slotTimer);
     var now = Date.now(), soonest = Infinity;
@@ -163,6 +166,8 @@
     var gone = [];
     for (var k = 0; k < order.length; k++) {
       var i = order[k], ticket = slots[i], cap = ticket.lane === 'low' ? lowCap() : CAP[ticket.lane];
+      // A search the person has typed past: dropped before it spends a place in the minute.
+      if (ticket.dead && ticket.dead()) { gone.push(i); if (ticket.reject) ticket.reject(Object.assign(new Error('stale'), { stale: true })); continue; }
       var wait = Math.max(pauseUntil - now, stamps.length >= cap ? WINDOW - (now - stamps[stamps.length - cap]) + 50 : 0);
       if (wait > 0) { soonest = Math.min(soonest, wait); if (ticket.lane === 'high') break; continue; }
       stamps.push(now); gone.push(i); ticket.resolve();
@@ -174,7 +179,7 @@
      minute instead of 12: the rest is kept for what the person is looking at. */
   var lowCap = function () { return CAP.low; };
   function slot(ticket) {
-    return new Promise(function (resolve) { ticket.resolve = resolve; slots.push(ticket); drainSlots(); });
+    return new Promise(function (resolve, reject) { ticket.resolve = resolve; ticket.reject = reject; slots.push(ticket); drainSlots(); });
   }
   // Raise a waiting request (deduplicated by url) when a more urgent caller wants the same answer.
   function raise(ticket, l) { if (RANK[l] > RANK[ticket.lane]) { ticket.lane = l; drainSlots(); } }
@@ -446,21 +451,26 @@
     var url = 'https://itunes.apple.com/' + kind + '?' + new URLSearchParams(params).toString();
     var hit = cacheGet(url); if (hit) { _st.hits++; return Promise.resolve(hit); }
     var l = lane(priority), tag = tagOf(priority);
-    if (inflight[url]) { if (tag && !inflight[url].ticket.tag) inflight[url].ticket.tag = tag; raise(inflight[url].ticket, l); return inflight[url]; }
+    if (inflight[url]) {
+      var it0 = inflight[url].ticket;
+      if (tag && !it0.tag) it0.tag = tag;
+      if (!it0.tags) it0.dead = deadOf(priority);   // the newest caller decides (never a batch's shared ticket: its members must all be answered)
+      raise(it0, l); return inflight[url];
+    }
     /* Not in memory: IndexedDB before the network. The holder stands in for
        the ticket meanwhile, so a raise while reading still reaches the slot. */
     if (alone === undefined || alone === true) {
-      var hold = { lane: l, tag: tag };
+      var hold = { lane: l, tag: tag, dead: deadOf(priority) };
       var ip = cacheGetP(url).then(function (d) {
         if (inflight[url] === ip) delete inflight[url];
         if (d) { _st.hits++; return d; }
-        return itunes(kind, params, { l: hold.lane, t: hold.tag }, alone ? 'net' : 'netb');
+        return itunes(kind, params, { l: hold.lane, t: hold.tag, d: hold.dead }, alone ? 'net' : 'netb');
       });
       ip.ticket = hold; inflight[url] = ip;
       return ip;
     }
     if (alone === 'netb' && batchable(kind, params)) { var bp = viaBatch(url, params, l, tag); inflight[url] = bp; return bp; }
-    var ticket = { lane: l, tag: tag };
+    var ticket = { lane: l, tag: tag, dead: deadOf(priority) };
     var p = (function attempt(n) {
       return slot(ticket).then(function () {
         var ctrl = new AbortController(), to = setTimeout(function () { ctrl.abort(); }, 12000);
@@ -473,6 +483,7 @@
         if (!r.ok) { var e = new Error('apple ' + r.status); e.status = r.status; throw e; }
         return r.json();
       }, function (err) {
+        if (err && err.stale) throw err;
         if (n < 2) return new Promise(function (ok) { setTimeout(ok, 600 * (n + 1)); }).then(function () { return attempt(n + 1); });
         throw err;
       });
@@ -568,7 +579,7 @@
   }
   function searchRank(list, term, kind, complete) {
     if (!window.SearchRank) return list.map(function (x) { return x.a; });
-    return window.SearchRank.rank(list, term, { kind: kind, boost: chartBoost(), complete: complete }).map(function (x) { return x.a; });
+    return window.SearchRank.rank(list, term, { kind: kind, boost: chartBoost(), complete: complete, albumTier: kind === 'song' }).map(function (x) { return x.a; });
   }
   /* ARTIST COMPLETION (search-rank.js completion/needsExpansion). The song
      search also asks for artists (entity=musicArtist,song: the same request,
@@ -599,57 +610,81 @@
   }
   // The artist's own order is best-known first: the same steep curve the ranker gives a provider's order.
   function prior(j) { return 0.6 / (1 + j / 4); }
-  /* SEARCH HINTS (1.0.1 build 5). Apple's Search API matches whole words only
-     ("nit" never finds NITROUS) and its index misses some releases that a
-     lookup finds (measured: A$AP Rocky "Don't Be Dumb", absent from album and
-     song search in GB and US at limit 200). Our server asks Deezer's search,
-     which does prefix matching and orders by popularity, for the best few
-     NAMES (text only; /api/catalogue?path=hints, edge-cached a day, not the
-     Apple budget). Each name is resolved to Apple's own record through the
-     artist (one artist search kept 30 days + the batched discography/popular
-     songs lookup), and the hint order is the popularity the ranker lacked
-     for Apple answers. Nothing from Deezer is shown. */
-  var hintMem = {}, HINT_MS = 2500, HINT_N = 3;
-  function hintPrior(j) { return 1.0 / (1 + j / 2); }
+  /* SEARCH SUGGESTIONS (1.0.1 build 6; api/_suggest.js). Apple's Search API
+     matches whole words only, misses some releases its lookup has, gives no
+     popularity and allows ~20 calls a minute here. Build 5 spent up to eight
+     of those on one album query, so a few quick queries emptied the minute and
+     the next search waited for it to roll over (the "unresponsive" search).
+     Now our server does candidate retrieval and ranking: Apple's own charts
+     (Apple ids + sleeves: no Apple call at all) and Deezer's popularity-ranked
+     NAMES and BARCODES (text only: nothing from Deezer is shown). The barcodes
+     become Apple records through ONE batched `lookup?upc=` call. Apple's own
+     search runs beside it only when the minute can afford it. */
+  var hintMem = {}, HINT_MS = 2500;
   function hints(term, type) {
     var k = type + '|' + term.toLowerCase();
     if (hintMem[k]) return hintMem[k];
-    var u = ((window.Native && Native.api) || '') + '/api/catalogue?path=hints&type=' + type + '&q=' + encodeURIComponent(term);
+    var u = ((window.Native && Native.api) || '') + '/api/catalogue?path=hints&v=2&type=' + type + '&q=' + encodeURIComponent(term);
     var ctl = typeof AbortController === 'function' ? new AbortController() : null;
     var t = ctl && setTimeout(function () { ctl.abort(); }, HINT_MS);
-    hintMem[k] = _fetch(u, ctl ? { signal: ctl.signal } : {}).then(function (r) { clearTimeout(t); return r.ok ? r.json() : null; })
-      .then(function (j) { return ((j && j.items) || []).filter(function (h) { return h && h.name && h.artist; }); },
-            function () { clearTimeout(t); delete hintMem[k]; return []; });
+    // null = the route failed (Apple's own search answers alone); [] = it answered with nothing.
+    hintMem[k] = _fetch0(u, ctl ? { signal: ctl.signal } : {}).then(function (r) { clearTimeout(t); return r.ok ? r.json() : null; })
+      .then(function (j) { return j && Array.isArray(j.items) ? j.items.filter(function (h) { return h && h.name && h.artist; }) : null; },
+            function () { clearTimeout(t); return null; })
+      .then(function (v) { if (v === null) delete hintMem[k]; return v; });
     return hintMem[k];
   }
-  function sameRec(aTitle, aArtist, bTitle, bArtist) {
-    var t1 = mk(aTitle), t2 = mk(bTitle), a1 = mk(aArtist), a2 = mk(bArtist);
-    return !!t1 && t1 === t2 && !!a1 && (a1 === a2 || a1.indexOf(a2) >= 0 || a2.indexOf(a1) >= 0);
+  // The server's popularity (Deezer track-rank scale, chart #1 = 1,000,000) as the ranker's prior; its order breaks ties.
+  function popPrior(pop, j) { return Math.max(0.05, Math.min(1, (+pop || 0) / 1000000)) * (1 - j * 0.01); }
+  function numId(am) { var m = /^am(\d+)$/.exec(String(am || '')); return m ? +m[1] : 0; }
+  // A chart entry already is Apple's record: shaped as a lookup answer, no call needed.
+  function chartAlbum(h) {
+    return { wrapperType: 'collection', collectionType: 'Album', collectionId: numId(h.am), collectionName: h.name,
+      artistId: numId(h.artistAm) || undefined, artistName: h.artist, artworkUrl100: h.art, releaseDate: h.date || '' };
   }
-  // The hinted record from the artist's own discography (exact title + artist), or null.
-  function hintAlbum(h, pr) {
-    var key = 'pick:' + loose(h.artist) + '|' + loose(h.name);
-    var known = cacheGet(key); if (known && known.c) return Promise.resolve(known.c);
-    return resolveArtist(null, h.artist, pr).then(function (aid) {
-      if (!aid) return null;
-      return itunes('lookup', { id: aid, entity: 'album', limit: '200' }, pr).then(function (j) {
-        var b = bestAlbum(((j && j.results) || []).filter(function (r) { return r.wrapperType === 'collection'; }), h.name, h.artist);
-        if (b.c && b.score >= 8) { cacheSet(key, { c: b.c }); return b.c; }
-        return null;
-      });
-    }).catch(function () { return null; });
+  function chartTrack(h, p) {
+    return { wrapperType: 'track', kind: 'song', trackId: numId(h.am), trackName: h.name, artistId: numId(h.artistAm) || undefined,
+      artistName: h.artist, collectionId: numId(h.albumAm) || undefined, collectionName: h.album || '', artworkUrl100: h.art, _prior: p };
   }
-  // The hinted song from the artist's popular songs (song|100, batched, kept 3 days), or null.
-  function hintSong(h, pr) {
-    return resolveArtist(null, h.artist, pr).then(function (aid) {
-      if (!aid) return null;
-      return itunes('lookup', { id: aid, entity: 'song', limit: '100' }, pr).then(function (j) {
-        var want = mk(h.name);
-        return ((j && j.results) || []).filter(function (t) { return t.wrapperType === 'track' && t.kind === 'song' && t.trackId && mk(t.trackName) === want; })[0] || null;
-      });
-    }).catch(function () { return null; });
+  /* Barcodes to Apple records in one call. A batch answer does not say which
+     barcode each record came from (one barcode can return several editions),
+     so records are matched back by folded title + artist, never by position. */
+  function byBarcode(want, song, pr) {
+    var codes = [];
+    want.forEach(function (w) { (w.h.upcs || []).forEach(function (u) { if (/^\d{8,14}$/.test(u) && codes.indexOf(u) < 0) codes.push(u); }); });
+    if (!codes.length) return Promise.resolve([]);
+    var params = song ? { upc: codes.slice(0, 30).join(','), entity: 'song', limit: '200' } : { upc: codes.slice(0, 40).join(',') };
+    return itunes('lookup', params, pr).then(function (j) {
+      var rs = (j && j.results) || [];
+      return want.map(function (w) {
+        var t = mk(w.h.name), a = mk(String(w.h.artist).split(/\s*,\s*/)[0]);
+        if (!t) return null;
+        var same = function (x, y) { return !!x && !!y && (x === y || x.indexOf(y) >= 0 || y.indexOf(x) >= 0); };
+        if (song) {
+          var tr = rs.filter(function (r) { return r.wrapperType === 'track' && r.kind === 'song' && r.trackId && mk(r.trackName) === t && same(mk(r.artistName), a); })[0];
+          return tr ? Object.assign({}, tr, { _prior: w.p }) : null;
+        }
+        var cs = rs.filter(function (r) { return r.wrapperType === 'collection' && (mk(r.collectionName) === t || mk(r.collectionName).indexOf(t) === 0 || t.indexOf(mk(r.collectionName)) === 0); });
+        var c = cs.filter(function (r) { return same(mk(r.artistName), a); })[0] || (cs.length === 1 ? cs[0] : null);
+        return c ? { c: c, p: w.p } : null;
+      }).filter(Boolean);
+    }, function () { return []; });
   }
-  function withinHint(p) { return Promise.race([p, new Promise(function (ok) { setTimeout(function () { ok(null); }, HINT_MS); })]); }
+  // -> { direct: records with no call, more: Promise of the barcode-resolved rest }
+  function hintRecords(hs, song, pr) {
+    var direct = [], want = [];
+    hs.forEach(function (h, j) {
+      var p = popPrior(h.pop, j);
+      if (numId(h.am)) direct.push(song ? chartTrack(h, p) : { c: chartAlbum(h), p: p });
+      else if (h.upcs && h.upcs.length) want.push({ h: h, p: p });
+    });
+    return { direct: direct, more: byBarcode(want, song, pr) };
+  }
+  function partial(type, term, o) {
+    try { if (Rights.onSearch) { o.partial = true; Rights.onSearch(term, type, o); } } catch (e) {}
+  }
+  function wait(ms, v) { return new Promise(function (ok) { setTimeout(function () { ok(v); }, ms); }); }
+  var APPLE_GRACE = 900;   // after the suggestions are in, Apple's own answer gets this long to join the first full list
   function albumSearch(term, pr) {
     return Promise.all([
       itunes('search', { media: 'music', entity: 'musicArtist,song', limit: '50', term: term }, pr).catch(function () { return null; }),
@@ -777,6 +812,134 @@
     });
   }
 
+  var searchGen = {};
+  function appleAlbums(rs) { return (rs || []).map(function (c, i) { return { c: c, p: 0.45 / (1 + i / 4) }; }); }
+  function appleSongs(j) {
+    return ((j && j.results) || []).filter(function (t) { return t.wrapperType !== 'artist' && t.trackId; })
+      .map(function (t, i) { return Object.assign({}, t, { _prior: 0.45 / (1 + i / 4) }); });
+  }
+  function albumsOut(all, term, limit, complete) {
+    var seen = {};
+    var items = all.filter(function (x) {
+      if (!x || !x.c || !x.c.collectionId || seen[x.c.collectionId] || BAD.test(x.c.collectionName || '')) return false;
+      seen[x.c.collectionId] = 1; return true;
+    }).map(function (x) {
+      var a = albumLite(x.c);
+      if (x.p != null) a._prior = x.p;   // the Rate list's second ranking keeps it (index.html cleanResults)
+      return { a: a, title: a.name, artist: (a.artists && a.artists[0] && a.artists[0].name) || '', kind: a.album_type, prior: x.p };
+    });
+    items = searchRank(items, term, 'album', complete).slice(0, Math.max(limit, 15));
+    var o = { items: items, total: items.length };
+    // The Rate list ranks again (index.html cleanResults): the completion goes with the answer.
+    if (complete) o.complete = { name: complete.name, partial: complete.partial, rest: complete.rest };
+    return o;
+  }
+  function songsOut(raw, term, limit, complete) {
+    var seen = {}, items = [], plain = {};
+    // Copies per recording, counted before duplicates go (search-rank.js: Apple's only popularity signal).
+    var cps = window.SearchRank ? SearchRank.copies(raw.map(function (t) { return { title: t.trackName, artist: t.artistName }; })) : {};
+    raw.forEach(function (t) {
+      if (!t.trackId || BAD.test(t.trackName || '') || BAD.test(t.collectionName || '')) return;
+      var k = loose(t.artistName) + '|' + loose(t.trackName);
+      /* One row per recording, and it is the plain one: "Espresso" over
+         "Espresso (On Vacation Version)", whichever came first. The row keeps
+         the better popularity of the two. */
+      var isPlain = !/[(\[]| - /.test(t.trackName || '');
+      if (seen[k]) {
+        var was0 = items[seen[k] - 1];
+        if (!isPlain || plain[k]) { if (was0 && t._prior != null && !(was0._prior >= t._prior)) was0._prior = t._prior; return; }
+        var at = seen[k] - 1, was = items[at];
+        t = Object.assign({}, t, { _prior: Math.max(t._prior || 0, (was && was._prior) || 0) || undefined });
+        if (t._prior === undefined) delete t._prior;
+        items.splice(at, 1, null);
+      }
+      plain[k] = isPlain;
+      var it = trackItem(t, 0);
+      it.album = { id: t.collectionId ? 'am' + t.collectionId : '', name: cleanName(t.collectionName), images: images(t.artworkUrl100) };
+      it.external_urls = { spotify: t.trackViewUrl || '' };
+      if (!t.artistId) it.artists = [{ id: '', name: t.artistName }];
+      if (t._prior != null) it._prior = t._prior;
+      if (seen[k]) items[seen[k] - 1] = it; else { items.push(it); seen[k] = items.length; }
+    });
+    items = items.filter(Boolean);
+    items = searchRank(items.map(function (it) {
+      var ar = (it.artists && it.artists[0] && it.artists[0].name) || '';
+      var x = { a: it, title: it.name, artist: ar, album: it.album && it.album.name, copies: window.SearchRank ? cps[SearchRank.songKey(it.name, ar)] : 1 };
+      if (it._prior != null) { x.prior = it._prior; delete it._prior; }
+      return x;
+    }), term, 'song', complete);
+    return { items: items.slice(0, limit), total: items.length };
+  }
+  /* Albums: suggestions first (chart records at once, the rest through one
+     barcode lookup), Apple's own search beside them when the minute can
+     afford it (two calls), and Apple alone (the build-5 road, with artist
+     completion) when the suggestion route is down or has nothing. */
+  function searchAlbums(term, limit, pr, out, type) {
+    var ap = freeSlots() >= 7 ? albumSearch(term, pr).catch(function () { return null; }) : null;
+    function alone(p) {
+      return p.then(function (rs) {
+        if (!rs) throw new Error('apple search failed');
+        return expansion(term, rs.artists, rs.map(function (c) { return { title: c.collectionName, artist: c.artistName }; }), 'album', pr).then(function (extra) {
+          var have = {}; rs.forEach(function (c) { have[c.collectionId] = 1; });
+          var all = appleAlbums(rs).concat(extra.filter(function (c) { return !have[c.collectionId]; }).map(function (c, j) { return { c: c, p: prior(j) }; }));
+          out.albums = albumsOut(all, term, limit, extra.c);
+        });
+      });
+    }
+    return hints(term, 'album').then(function (hs) {
+      if (!hs || !hs.length) return alone(ap || albumSearch(term, pr));
+      var r = hintRecords(hs, false, pr);
+      if (r.direct.length) partial(type, term, { albums: albumsOut(r.direct, term, limit) });
+      return r.more.then(function (more) {
+        var hl = r.direct.concat(more);
+        if (!ap) { if (hl.length) { out.albums = albumsOut(hl, term, limit); return; } return alone(albumSearch(term, pr)); }
+        if (!hl.length) return alone(ap);
+        partial(type, term, { albums: albumsOut(hl, term, limit) });
+        return Promise.race([ap, wait(APPLE_GRACE, 'late')]).then(function (rs) {
+          if (rs === 'late') {
+            out.partial = true;   // shown, not kept: Apple's answer joins when it lands
+            ap.then(function (rs2) { if (rs2) partial(type, term, { albums: albumsOut(hl.concat(appleAlbums(rs2)), term, limit) }); });
+            rs = null;
+          }
+          out.albums = albumsOut(hl.concat(appleAlbums(rs)), term, limit);
+        });
+      });
+    });
+  }
+  function searchSongs(term, limit, pr, out, type) {
+    var ask = function () { return itunes('search', { media: 'music', entity: 'musicArtist,song', limit: '50', term: term }, pr); };
+    var ap = freeSlots() >= 6 ? ask().catch(function () { return null; }) : null;
+    function alone(p) {
+      return p.then(function (j) {
+        if (!j) throw new Error('apple search failed');
+        var res = (j && j.results) || [], hit = appleSongs(j);
+        return expansion(term, artistsOf(res), hit.map(function (t) { return { title: t.trackName, artist: t.artistName }; }), 'song', pr).then(function (extra) {
+          var all = hit.concat(extra.map(function (t, k) { return Object.assign({}, t, { _prior: prior(k) }); }));
+          out.tracks = songsOut(all, term, limit, extra.c);
+        });
+      });
+    }
+    return hints(term, 'track').then(function (hs) {
+      if (!hs || !hs.length) return alone(ap || ask());
+      var r = hintRecords(hs, true, pr);
+      if (r.direct.length) partial(type, term, { tracks: songsOut(r.direct, term, limit) });
+      return r.more.then(function (more) {
+        var hl = r.direct.concat(more);
+        if (!ap) { if (hl.length) { out.tracks = songsOut(hl, term, limit); return; } return alone(ask()); }
+        if (!hl.length) return alone(ap);
+        partial(type, term, { tracks: songsOut(hl, term, limit) });
+        return Promise.race([ap, wait(APPLE_GRACE, 'late')]).then(function (j) {
+          if (j === 'late') {
+            out.partial = true;
+            ap.then(function (j2) { if (j2) partial(type, term, { tracks: songsOut(hl.concat(appleSongs(j2)), term, limit) }); });
+            j = null;
+          }
+          out.tracks = songsOut(hl.concat(appleSongs(j)), term, limit);
+        });
+      });
+    });
+  }
+
   /* ---- the routes, answered here --------------------------------------- */
   var NOT_STUDIO = /\b(live|unplugged|in concert|at the|karaoke|tribute|instrumental|remix(es|ed)?|commentary|b-?sides|rarities|greatest hits|best of|the collection|anthology|box ?set)\b|\((demos?|sessions?)\)|\b(demos?|sessions?)\s*$/i;
   var EDITION = /\s*[([]?[^()[\]]*\b(deluxe|edition|remaster(ed)?|anniversary|expanded|bonus|version)\b[^()[\]]*[)\]]?\s*$/i;
@@ -801,89 +964,12 @@
       var term = (p.get('q') || '').slice(0, 200), type = p.get('type') || 'album', limit = Math.min(parseInt(p.get('limit'), 10) || 10, 25);
       if (!term) return Promise.resolve([400, { error: { status: 400, message: 'q required' } }]);
       var out = {}, jobs = [];
-      if (/album/.test(type)) jobs.push(Promise.all([albumSearch(term, pr), hints(term, 'album')]).then(function (both) {
-        var rs = both[0], hs = both[1] || [];
-        return expansion(term, rs.artists, rs.map(function (c) { return { title: c.collectionName, artist: c.artistName }; }), 'album', pr).then(function (extra) {
-          var have = {}; rs.forEach(function (c) { have[c.collectionId] = 1; });
-          var all = rs.map(function (c) { return { c: c, p: null }; })
-            .concat(extra.filter(function (c) { return !have[c.collectionId]; }).map(function (c, j) { have[c.collectionId] = 1; return { c: c, p: prior(j) }; }));
-          all.c = extra.c;
-          // Hint order is popularity: a record already found takes it; the top missing few are looked up.
-          var missing = [];
-          hs.forEach(function (h, j) {
-            var hit = all.filter(function (x) { return sameRec(x.c.collectionName, x.c.artistName, h.name, h.artist); });
-            if (hit.length) hit.forEach(function (x) { x.p = Math.max(x.p || 0, hintPrior(j)); });
-            else if (missing.length < HINT_N) missing.push({ h: h, j: j });
-          });
-          if (!missing.length) return all;
-          return withinHint(Promise.all(missing.map(function (m) { return hintAlbum(m.h, pr).then(function (c) { return c && { c: c, p: hintPrior(m.j) }; }); })))
-            .then(function (found) {
-              if (!found) out.partial = true;   // the lookups are still running: not an answer to keep
-              (found || []).forEach(function (x) { if (x && !have[x.c.collectionId]) { have[x.c.collectionId] = 1; all.push(x); } });
-              return all;
-            });
-        });
-      }).then(function (rs) {
-        var items = rs.filter(function (x) { return !BAD.test(x.c.collectionName || ''); }).map(function (x) {
-          var a = albumLite(x.c);
-          if (x.p != null) a._prior = x.p;   // the Rate list's second ranking keeps it (index.html cleanResults)
-          return { a: a, title: a.name, artist: (a.artists && a.artists[0] && a.artists[0].name) || '', kind: a.album_type, prior: x.p };
-        });
-        items = searchRank(items, term, 'album', rs.c).slice(0, Math.max(limit, 15));
-        out.albums = { items: items, total: items.length };
-        // The Rate list ranks again (index.html cleanResults): the completion goes with the answer.
-        if (rs.c) out.albums.complete = { name: rs.c.name, partial: rs.c.partial, rest: rs.c.rest };
-      }));
-      if (/track/.test(type)) jobs.push(Promise.all([itunes('search', { media: 'music', entity: 'musicArtist,song', limit: '50', term: term }, pr), hints(term, 'track')]).then(function (both) {
-        var j = both[0], hs = both[1] || [];
-        var res = (j && j.results) || [], hit = res.filter(function (t) { return t.wrapperType !== 'artist' && t.trackId; });
-        return expansion(term, artistsOf(res), hit.map(function (t) { return { title: t.trackName, artist: t.artistName }; }), 'song', pr)
-          .then(function (extra) {
-            var all = hit.concat(extra.map(function (t, k) { return Object.assign({}, t, { _prior: prior(k) }); })); all.c = extra.c;
-            var missing = [];
-            hs.forEach(function (h, k) {
-              var m = all.filter(function (t) { return sameRec(t.trackName, t.artistName, h.name, h.artist); });
-              if (m.length) m.forEach(function (t, n) { var p = hintPrior(k); if (t._prior == null || t._prior < p) { var c = Object.assign({}, t, { _prior: p }); all[all.indexOf(t)] = c; } });
-              else if (missing.length < HINT_N) missing.push({ h: h, k: k });
-            });
-            if (!missing.length) return all;
-            return withinHint(Promise.all(missing.map(function (m) { return hintSong(m.h, pr).then(function (t) { return t && Object.assign({}, t, { _prior: hintPrior(m.k) }); }); })))
-              .then(function (found) { if (!found) out.partial = true; (found || []).forEach(function (t) { if (t) all.unshift(t); }); return all; });
-          });
-      }).then(function (raw) {
-        var seen = {}, items = [], plain = {};
-        // Copies per recording, counted before duplicates go (search-rank.js: Apple's only popularity signal).
-        var cps = window.SearchRank ? SearchRank.copies(raw.map(function (t) { return { title: t.trackName, artist: t.artistName }; })) : {};
-        raw.forEach(function (t) {
-          if (!t.trackId || BAD.test(t.trackName || '') || BAD.test(t.collectionName || '')) return;
-          var k = loose(t.artistName) + '|' + loose(t.trackName);
-          /* One row per recording, and it is the plain one: "Espresso" over
-             "Espresso (On Vacation Version)", whichever Apple listed first.
-             The row keeps the better popularity of the two. */
-          var isPlain = !/[(\[]| - /.test(t.trackName || '');
-          if (seen[k]) {
-            if (!isPlain || plain[k]) return;
-            var at = seen[k] - 1, was = items[at];
-            t = Object.assign({}, t, { _prior: Math.max(t._prior || 0, was._prior || 0) || undefined });
-            if (t._prior === undefined) delete t._prior;
-            items.splice(at, 1, null);
-          }
-          plain[k] = isPlain;
-          var it = trackItem(t, 0);
-          it.album = { id: 'am' + t.collectionId, name: cleanName(t.collectionName), images: images(t.artworkUrl100) };
-          it.external_urls = { spotify: t.trackViewUrl || '' };
-          if (t._prior != null) it._prior = t._prior;
-          if (seen[k]) items[seen[k] - 1] = it; else { items.push(it); seen[k] = items.length; }
-        });
-        items = items.filter(Boolean);
-        items = searchRank(items.map(function (it) {
-          var ar = (it.artists && it.artists[0] && it.artists[0].name) || '';
-          var x = { a: it, title: it.name, artist: ar, album: it.album && it.album.name, copies: window.SearchRank ? cps[SearchRank.songKey(it.name, ar)] : 1 };
-          if (it._prior != null) { x.prior = it._prior; delete it._prior; }
-          return x;
-        }), term, 'song', raw.c);
-        out.tracks = { items: items.slice(0, limit), total: items.length };
-      }));
+      /* The Rate search (tag 'q') is the one somebody types into: a query they
+         have typed past gives up its queued Apple calls instead of spending them. */
+      var live = tagOf(pr) === 'q', gen = live ? (searchGen[type] = (searchGen[type] || 0) + 1) : 0;
+      var prs = live ? { l: lane(pr), t: 'q', d: function () { return searchGen[type] !== gen; } } : pr;
+      if (/album/.test(type)) jobs.push(searchAlbums(term, limit, prs, out, type));
+      if (/track/.test(type)) jobs.push(searchSongs(term, limit, prs, out, type));
       if (/artist/.test(type)) jobs.push(itunes('search', { media: 'music', entity: 'musicArtist', limit: String(Math.max(limit, 10)), term: term }, pr).then(function (j) {
         var want = loose(term);
         var rs = ((j && j.results) || []).map(function (a, i) {
@@ -1234,6 +1320,11 @@
     var src = r.album_art || r.art;
     if (!name || typeof name !== 'string' || typeof artist !== 'string' || !artist) return;
     var item = { name: name, artist: artist, kind: album ? 'album' : (kind || 'album') };
+    // The record's Deezer album id, when it has one: its barcode is one cached server call (viaBarcode).
+    var dzid = String((album ? (r.albumId || r.album_id) : (r.id || r.album_id)) || '');
+    if (/^\d{1,12}$/.test(dzid) && item.kind === 'album') item.dz = dzid;
+    var prev = named[artworkKey(artist, name)];
+    if (prev && prev.dz && !item.dz) item.dz = prev.dz;
     named[artworkKey(artist, name)] = item;
     if (src && isForeignArt(src)) {
       var key = sourceKey(src);
@@ -1257,13 +1348,100 @@
       } catch (e) {}
     });
   }
+  /* SLEEVES BY BARCODE (1.0.1 build 6). Nearly every rating made before the
+     Apple build carries a Deezer or Spotify sleeve (97% in the production
+     data, 2026-12-07), and each was matched to Apple by name: an artist search
+     plus a discography lookup, from a budget of ~20 a minute, per device. A
+     library of a few hundred records took the better part of an hour, so
+     sleeves stayed empty until opened. Now the record's barcode comes from our
+     server (api/_suggest.js upcs: the Deezer album id, or the name for
+     Spotify-era ratings; edge-cached) and Apple answers 40 barcodes in ONE
+     lookup. Records are matched back by title + artist. A record with no
+     barcode match falls back to the name search, on screen only. */
+  var UPC_N = 40, UPC_CONC = 3, upcWait = [], upcActive = 0, upcMem = {};
+  function chunks(a, n) { var o = []; for (var i = 0; i < a.length; i += n) o.push(a.slice(i, i + n)); return o; }
+  /* One record's barcodes from our server: one small GET per record, so the
+     edge cache is shared by every device that holds the same record. Three in
+     flight (the server's Deezer allowance is per IP); on-screen records first.
+     -> [upc...] ([] = genuinely none), or null = could not ask (not remembered). */
+  function barcodesOf(item, pr) {
+    var k = item.dz ? 'dz:' + item.dz : 'na:' + artworkKey(item.artist, item.name);
+    if (upcMem[k]) return upcMem[k];
+    upcMem[k] = new Promise(function (res) {
+      upcWait.push({ k: k, item: item, res: res, r: RANK[lane(pr)] || 0, at: upcWait.length });
+      pumpUpc();
+    }).then(function (v) { if (v === null) delete upcMem[k]; return v; });
+    return upcMem[k];
+  }
+  function pumpUpc() {
+    while (upcActive < UPC_CONC && upcWait.length) {
+      upcWait.sort(function (x, y) { return (y.r - x.r) || (x.at - y.at); });
+      var w = upcWait.shift(); upcActive++;
+      (function (w) {
+        var it = w.item, qs = it.dz ? 'dz=' + it.dz : 'na=' + encodeURIComponent(JSON.stringify([[it.name, String(it.artist).split(/\s*,\s*/)[0]]]));
+        var u = ((window.Native && Native.api) || '') + '/api/catalogue?path=upc&' + qs;
+        var ctl = typeof AbortController === 'function' ? new AbortController() : null, t = ctl && setTimeout(function () { ctl.abort(); }, 10000);
+        _fetch0(u, ctl ? { signal: ctl.signal } : {}).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+          var v = !j ? null : it.dz ? (j.dz && j.dz[it.dz]) : (j.na && j.na[0]);
+          w.res(Array.isArray(v) ? v : null);
+        }, function () { w.res(null); }).then(function () { clearTimeout(t); upcActive--; pumpUpc(); });
+      })(w);
+    }
+  }
+  // Barcodes -> Apple records, 40 to one lookup. Visible work leaves after a frame or two; background gathers longer.
+  var appleQ = [], appleTimer = 0;
+  function viaBarcode(item, pr) {
+    return barcodesOf(item, pr).then(function (upcs) {
+      if (!upcs) return undefined;            // could not ask: try again later
+      if (!upcs.length) return null;          // no barcode: a genuine miss for this road
+      return new Promise(function (res) {
+        appleQ.push({ item: item, upcs: upcs, res: res, pr: pr });
+        var codes = 0; appleQ.forEach(function (b) { codes += b.upcs.length; });
+        if (codes >= UPC_N) { clearTimeout(appleTimer); appleTimer = 0; flushApple(); }
+        else if (!appleTimer) appleTimer = setTimeout(flushApple, RANK[lane(pr)] >= 1 ? 120 : 600);
+      });
+    });
+  }
+  function flushApple() {
+    appleTimer = 0;
+    var batch = [], codes = [];
+    while (appleQ.length && codes.length + appleQ[0].upcs.length <= UPC_N) {
+      var b0 = appleQ.shift(); batch.push(b0);
+      b0.upcs.forEach(function (u) { if (/^\d{8,14}$/.test(u) && codes.indexOf(u) < 0) codes.push(u); });
+    }
+    if (!batch.length && appleQ.length) { batch.push(appleQ.shift()); codes = batch[0].upcs.slice(0, UPC_N); }
+    if (appleQ.length) appleTimer = setTimeout(flushApple, 120);
+    if (!batch.length) return;
+    if (!codes.length) { batch.forEach(function (b) { b.res(null); }); return; }
+    // The batch goes in the most urgent lane any of its records asked for.
+    var best = 'low'; batch.forEach(function (b) { var l = lane(b.pr); if (RANK[l] > RANK[best]) best = l; });
+    itunes('lookup', { upc: codes.join(',') }, { l: best, t: 'art' }).then(function (j) {
+      var rs = ((j && j.results) || []).filter(function (r) { return r.wrapperType === 'collection' && r.artworkUrl100; });
+      var same = function (x, y) { return !!x && !!y && (x === y || x.indexOf(y) >= 0 || y.indexOf(x) >= 0); };
+      batch.forEach(function (b) {
+        var t = mk(b.item.name), a = mk(String(b.item.artist).split(/\s*,\s*/)[0]);
+        if (!t) { b.res(null); return; }
+        var cs = rs.filter(function (r) { var n = mk(r.collectionName); return n === t || n.indexOf(t) === 0 || t.indexOf(n) === 0; });
+        var hit = cs.filter(function (r) { return mk(r.collectionName) === t && same(mk(r.artistName), a); })[0] ||
+          cs.filter(function (r) { return same(mk(r.artistName), a); })[0] || (cs.length === 1 ? cs[0] : null);
+        b.res(hit || null);
+      });
+    }, function () { batch.forEach(function (b) { b.res(undefined); }); });
+  }
   function cachedArtwork(item) { var hit = cacheGet('art2:' + item.kind + ':' + artworkKey(item.artist, item.name)); return hit && hit.url; }
-  function resolveArtwork(item, priority) {
+  function resolveArtwork(item, priority, barcodeOnly) {
     var key = item.kind + ':' + artworkKey(item.artist, item.name), hit = cachedArtwork(item);
     if (hit) return Promise.resolve(hit);
     if (artworkJobs[key]) return artworkJobs[key];
     if (retryAfter[key] > Date.now()) return Promise.resolve(null);
-    var job = item.kind === 'album' ? pickAlbum(item.name, item.artist, priority || false) :
+    // Barcode first (a share of one batched call); the name search only for what is on screen and had no barcode match.
+    var noCode = cacheGet('bm:' + key);
+    if (noCode && barcodeOnly) return Promise.resolve(null);
+    var job = item.kind === 'album' ? (noCode ? Promise.resolve(null) : viaBarcode(item, priority)).then(function (c) {
+      if (c) return c;
+      if (c === null && !noCode) cacheSet('bm:' + key, 1, TTL);   // undefined = could not ask: not remembered
+      return barcodeOnly ? null : pickAlbum(item.name, item.artist, priority || false);
+    }) :
       itunes('search', { media: 'music', entity: 'song', limit: '50', term: termOf(item.artist, item.name) }, priority || false).then(function (j) {
         /* Featured artists are joined into the stored artist ("A, B") where
            Apple credits the main one: the first artist and the folded title. */
@@ -1345,23 +1523,33 @@
   // 1.0.1: every 10 s, not 30: a cover missed in the first minute came back a minute later.
   // Only on-screen pending sleeves are asked again, and a repeat search is a URL-cache hit.
   setInterval(function () { if (pendingImages.size && !document.hidden) retryImages(); }, 10000);
-  /* AT LAUNCH, QUIETLY: the most recent ratings' sleeves are looked up in the
-     background lane a few seconds after start (nothing waits on it), so the
-     first screens of Ratings and Records are drawn from the cache. Only
-     records whose cover is not Apple's and not already resolved. */
+  /* AT LAUNCH, QUIETLY (build 6): every record in the crate (albums, and the
+     albums of rated and liked songs), newest first, through the barcode
+     batches in the background lane: a few hundred records is a handful of
+     Apple calls, so Ratings, Records, Home and Favourites draw from the cache.
+     Barcode only: the name searches stay for sleeves actually on screen. */
   setTimeout(function () {
     try {
-      var saved = JSON.parse(localStorage.getItem('crate_albums_v1') || '{}');
-      Object.keys(saved).map(function (k) { return saved[k]; })
-        .filter(function (r) { return r && r.name && r.artist && !isApple(r.art); })
-        .sort(function (a, b) { var t = function (r) { var v = r.ratedAt || r.date; return typeof v === 'number' ? v : (Date.parse(v) || 0); }; return t(b) - t(a); })
-        .slice(0, 30)
-        .forEach(function (r) {
-          var item = { kind: 'album', name: r.name, artist: r.artist };
-          if (!cachedArtwork(item)) resolveArtwork(item, 'low');
+      var all = [], seen = {};
+      ['crate_albums_v1', 'crate_songs_v1', 'crate_liked_songs_v1'].forEach(function (k, i) {
+        var saved = JSON.parse(localStorage.getItem(k) || '{}');
+        Object.keys(saved).forEach(function (id) {
+          var r = saved[id]; if (!r || isApple(r.art)) return;
+          var name = i ? (r.albumName || r.album_name || (typeof r.album === 'string' ? r.album : '') || (r.album && r.album.name)) : r.name;
+          var artist = String(r.album_artist || r.artist || '');
+          if (!name || !artist) return;
+          var item = { kind: 'album', name: name, artist: artist }, dzid = String(i ? (r.albumId || (r.album && r.album.id) || '') : (r.id || id));
+          if (/^\d{1,12}$/.test(dzid)) item.dz = dzid;
+          var k2 = artworkKey(artist, name); if (seen[k2]) return; seen[k2] = 1;
+          var t = r.ratedAt || r.savedAt || r.date; item.t = typeof t === 'number' ? t : (Date.parse(t) || 0);
+          all.push(item);
         });
+      });
+      all.sort(function (a, b) { return b.t - a.t; }).forEach(function (item) {
+        if (!cachedArtwork(item)) resolveArtwork(item, 'low', true);
+      });
     } catch (e) {}
-  }, 4000);
+  }, 3000);
   lowCap = function () { return pendingImages.size ? MAX - 12 : CAP.low; };
   window.addEventListener('online', retryImages);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) retryImages(); });
