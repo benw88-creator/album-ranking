@@ -7696,7 +7696,7 @@ html[data-motion="none"] .dm-toggle.ready .dm-ico-core { animation: none; }
 .fy-cue {
   position: absolute; left: 50%; top: 50%; width: 76px; height: 76px;
   margin: -38px 0 0 -38px; border-radius: 50%; pointer-events: none; z-index: 3;
-  background: rgba(10,9,8,.55); backdrop-filter: blur(8px);
+  background: rgba(10,9,8,.55);
   border: 1.5px solid rgba(255,245,235,.4);
   display: grid; place-items: center;
   opacity: 0; transform: scale(.8);
@@ -7707,7 +7707,7 @@ html[data-motion="none"] .dm-toggle.ready .dm-ico-core { animation: none; }
   border-left: 21px solid #fff;
   border-top: 13px solid transparent; border-bottom: 13px solid transparent;
 }
-.fy-card.needs-tap .fy-cue { opacity: 1; transform: none; animation: fyTap 1.6s ease-in-out infinite; }
+.fy-card.needs-tap .fy-cue { opacity: 1; transform: none; animation: fyTap 1.6s ease-in-out infinite; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
 @keyframes fyTap { 0%,100% { transform: scale(1); } 50% { transform: scale(1.08); } }
 .fy-card.no-clip .fy-art::after {
   content: 'No preview for this one';
@@ -7726,11 +7726,12 @@ html[data-motion="none"] .dm-toggle.ready .dm-ico-core { animation: none; }
 .fy-head { display: flex; align-items: center; justify-content: center; gap: 9px; max-width: 100%; }
 .fy-eq { display: none; align-items: flex-end; gap: 3px; height: 16px; flex: 0 0 auto; }
 .fy-card.is-playing .fy-eq { display: flex; }
-.fy-eq i { width: 3px; border-radius: 2px; background: var(--c-lime); animation: fyBar 1s ease-in-out infinite; }
-.fy-eq i:nth-child(1) { height: 6px;  animation-duration: .74s; }
-.fy-eq i:nth-child(2) { height: 15px; animation-duration: .97s; }
-.fy-eq i:nth-child(3) { height: 10px; animation-duration: 1.19s; }
-@keyframes fyBar { 0%,100% { height: 5px; } 50% { height: 16px; } }
+.fy-eq i { width: 3px; height: 16px; border-radius: 2px; background: var(--c-lime); transform-origin: 50% 100%; animation: fyBar 1s ease-in-out infinite; }
+.fy-eq i:nth-child(1) { transform: scaleY(.375); animation-duration: .74s; }
+.fy-eq i:nth-child(2) { transform: scaleY(.9375); animation-duration: .97s; }
+.fy-eq i:nth-child(3) { transform: scaleY(.625); animation-duration: 1.19s; }
+/* transform, not height: a height animation is layout + paint every frame, through every swipe */
+@keyframes fyBar { 0%,100% { transform: scaleY(.3125); } 50% { transform: scaleY(1); } }
 
 .fy-title {
   background: none; border: 0; padding: 0; cursor: pointer; color: #fff;
@@ -8446,7 +8447,7 @@ input, textarea, select, [contenteditable="true"],
 <link rel="stylesheet" href="/assets/pro.css?v=7">
 <link rel="stylesheet" href="/assets/ios.css?v=21">
 <link rel="stylesheet" href="/assets/ui2.css?v=6">
-<link rel="stylesheet" href="/assets/ui2-discover.css?v=32">
+<link rel="stylesheet" href="/assets/ui2-discover.css?v=33">
 <link rel="stylesheet" href="/assets/ui2-rate.css?v=44">
 <link rel="stylesheet" href="/assets/ui2-crate.css?v=31">
 <link rel="stylesheet" href="/assets/ui2-arcade.css?v=9">
@@ -33274,19 +33275,50 @@ window.renderAdminStats = renderAdminStats;
 
   function audio() {
     if (el) return el;
-    el = new Audio();
-    el.preload = 'auto';
-    el.addEventListener('ended', function () { halt(); emit('end'); });
+    el = mkEl();
+    return el;
+  }
+  /* Every element gets the same listeners, each ignoring events from an
+     element that is not the current one (the warm spare below). */
+  function mkEl() {
+    var e = new Audio();
+    e.preload = 'auto';
+    e.addEventListener('ended', function () { if (this !== el) return; halt(); emit('end'); });
     /* The window is enforced here as well as in the animation frame, and it
        has to be. requestAnimationFrame is SUSPENDED in a background tab while
        media playback carries on — so pressing play and switching apps would
        leave the clip running to the full thirty seconds and hand the answer
        over on the way back. timeupdate keeps firing on a playing element. */
-    el.addEventListener('timeupdate', function () {
+    e.addEventListener('timeupdate', function () {
+      if (this !== el) return;
       if (stopAt && el.currentTime >= stopAt) { cut(); emit('end'); }
     });
-    el.addEventListener('error', function () { emit('error'); });
-    return el;
+    e.addEventListener('error', function () { if (this !== el) return; emit('error'); });
+    return e;
+  }
+  /* WARM SPARE (native app only, 1.0.1 build 5). The next clip a caller
+     expects (For You's next card) is handed to a second, silent, never-played
+     element with preload=auto, so WebKit opens the connection and buffers the
+     stream ahead. play() of that url swaps it in instead of starting cold.
+     Still a streamed media element: no fetch of preview bytes, no decode.
+     Only one element ever plays; the swapped-out one is paused and emptied.
+     The website keeps the single element (iOS Safari grants playback per
+     element, inside a gesture). */
+  var spare = null;
+  function warmOK() { return !!(window.Native && Native.on); }
+  function warm(url) {
+    if (!url || !warmOK()) return;
+    try {
+      if (el && el.src === url) return;
+      if (!spare) spare = mkEl();
+      if (spare.src !== url) { spare.src = url; spare.load(); }
+    } catch (e) {}
+  }
+  function takeWarm(url) {
+    if (!spare || !url || spare.src !== url) return false;
+    var old = el; el = spare; spare = old || null;
+    try { if (spare) { spare.pause(); spare.removeAttribute('src'); spare.load(); } } catch (e) {}
+    return true;
   }
 
   /* iOS grants an element permission only inside a real gesture, and by the
@@ -33458,11 +33490,13 @@ window.renderAdminStats = renderAdminStats;
         });
       }
       var a = audio();
+      if (a.src !== res.url && takeWarm(res.url)) a = el;
       if (a.src !== res.url) { a.src = res.url; }
       /* Before metadata a seek is held as the start position by most engines
          and dropped by some, so it is asserted again once the clip knows its
          own length. Only while this play is still the current one. */
-      try { a.currentTime = from; } catch (e) {}
+      // A seek to 0 on a fresh or warmed source only costs time.
+      if (from || a.currentTime) { try { a.currentTime = from; } catch (e) {} }
       if (from) a.addEventListener('loadedmetadata', function once() {
         a.removeEventListener('loadedmetadata', once);
         if (tok === playTok && Math.abs(a.currentTime - from) > 0.25) { try { a.currentTime = from; } catch (e) {} }
@@ -33513,6 +33547,7 @@ window.renderAdminStats = renderAdminStats;
     resolve: resolve,
     isAvailable: isAvailable,
     prefetch: prefetch,
+    warm: warm,
     playPreview: play,
     play: play,
     stopPreview: stopExternal,
@@ -36178,8 +36213,9 @@ window.renderAdminStats = renderAdminStats;
      couple at a time, which is what makes ten records into a hundred songs
      for ten requests. */
   var _inflight = {}, _byName = {};
-  function albumTracks(alb) {
+  function albumTracks(alb, lane) {
     if (_tracks[alb.id]) return Promise.resolve(_tracks[alb.id]);
+    // lane: 'normal' for look-ahead, so it never spends the minute a waited-on card needs.
     if (_inflight[alb.id]) return _inflight[alb.id];
     /* /api/preview is asked by NAME, and a discography lists a record once per
        edition under different ids — measured, three identical requests for
@@ -36188,7 +36224,7 @@ window.renderAdminStats = renderAdminStats;
        drawFrom's exclusions are unchanged. */
     var nk = norm(alb.artist) + '|' + norm(alb.name);
     var tok = _feedTok;
-    var raw = _byName[nk] || (_byName[nk] = albumTracksFetch(alb).then(function (box) {
+    var raw = _byName[nk] || (_byName[nk] = albumTracksFetch(alb, lane).then(function (box) {
       setTimeout(function () { if (_byName[nk] === raw) delete _byName[nk]; }, 0);
       return box;
     }));
@@ -36226,7 +36262,7 @@ window.renderAdminStats = renderAdminStats;
       return { t: t, s: s, i: i };
     }).sort(function (a, b) { return (a.s - b.s) || (a.i - b.i); }).map(function (x) { return x.t; });
   }
-  async function albumTracksFetch(alb) {
+  async function albumTracksFetch(alb, lane) {
     var apple = !!(window.Rights && Rights.ON);
     if (apple && Rights.topSongs) Rights.topSongs(alb.artist, alb.artistId, 'low'); // start the lookup (only with an id: see apple.js)
     var base = ((window.Native && Native.api) || '') + '/api/preview';
@@ -36245,7 +36281,7 @@ window.renderAdminStats = renderAdminStats;
     for (var attempt = 0; attempt < 2 && !j; attempt++) {
       if (attempt) await new Promise(function (ok) { setTimeout(ok, 700); });
       try {
-        var r = await fetch(u, { priority: fyLane(), vinallTag: 'fy' });
+        var r = await fetch(u, { priority: (lane && fyLane() === 'high' && window.Rights && Rights.ON) ? lane : fyLane(), vinallTag: 'fy' });
         if (r.ok) j = await r.json();
       } catch (e) {}
     }
@@ -36387,7 +36423,7 @@ window.renderAdminStats = renderAdminStats;
       // carries ten tracklists (apple.js batching), so nine ride with this one.
       queue.slice(0, (window.Rights && Rights.ON) ? 9 : 4).forEach(function (a) {
         if (!(a && a.id && !_tracks[a.id] && !isSpent(a.id))) return;
-        if (cheapAlb(a)) albumTracks(a).catch(function () { return null; }); else resolveLater(a);
+        if (cheapAlb(a)) albumTracks(a, 'normal').catch(function () { return null; }); else resolveLater(a);
       });
       if (!cheapAlb(alb)) costlyN++;   // only counted once it is really opened (the spacing rule above is free)
       var tb = performance.now(), wasCheap = cheapAlb(alb), had = !!_tracks[alb.id], inQ = window.__fyTraceOn && window.Rights && Rights._q ? JSON.stringify(Rights._q()) : '';
@@ -36675,7 +36711,7 @@ window.renderAdminStats = renderAdminStats;
     /* Fired, not awaited. Waiting on all six made the first card exactly as
        slow as the slowest album lookup; now each draw waits only for its own
        album, and the rest are already on the way when the loop reaches them. */
-    want.slice(0, Math.min(8, (count || 2) + 2)).forEach(function (a) { albumTracks(a).catch(function () { return null; }); });
+    want.slice(0, Math.min(8, (count || 2) + 2)).forEach(function (a) { albumTracks(a, 'normal').catch(function () { return null; }); });
   }
 
   /* Opt-in trace for scripts/perf/apple-live.mjs (window.__fyTraceOn); costs nothing otherwise. */
@@ -36839,7 +36875,7 @@ window.renderAdminStats = renderAdminStats;
   }
 
   /* ---- playback -------------------------------------------------------- */
-  function trackOf(c) { return { artist: c.artist, title: c.title, album: c.albumName }; }
+  function trackOf(c) { return { artist: c.artist, title: c.title, album: c.albumName, albumId: c.albumId }; }
 
   async function playCard(i) {
     var c = _items[i], host = el('fy-feed');
@@ -36893,6 +36929,13 @@ window.renderAdminStats = renderAdminStats;
     _autoSkips = 0;
     _unlocked = true;
     if (card) { card.classList.remove('needs-tap', 'no-clip'); card.classList.add('is-playing'); }
+    warmNext(i);
+  }
+  // The next card's clip goes to VinalAudio's warm spare (native app only):
+  // buffered while this one plays, so the swipe starts it from memory.
+  function warmNext(i) {
+    var n = _items[i + 1];
+    if (n && n.clip && n.clip.url && window.VinalAudio && VinalAudio.warm) VinalAudio.warm(n.clip.url);
   }
 
   function stopAll() {
@@ -37008,7 +37051,10 @@ window.renderAdminStats = renderAdminStats;
     // the destination owns playback, even when another key interrupts it.
     if (_navTarget != null && (at !== _navTarget || Math.abs(host.scrollTop - at * host.clientHeight) > 2)) return;
     _navTarget = null; _activeCard = at;
-    try { var _ci = parseInt(card.dataset.i, 10); if (window.SongComments) SongComments.focus(card, _items[_ci]); } catch (e) {}
+    // Sound first: everything below is bookkeeping and must not sit in front of the clip.
+    var _pi = parseInt(card.dataset.i, 10);
+    if (_pi >= 0 && _pi !== _playing) playCard(_pi);
+    try { if (window.SongComments) SongComments.focus(card, _items[_pi]); } catch (e) {}
     /* The next two sleeves load now, not when they scroll in — a lazy image
        arriving mid-snap is the flash between songs. */
     for (var w = at + 1; w <= at + 2 && w < cards.length; w++)
@@ -37024,6 +37070,22 @@ window.renderAdminStats = renderAdminStats;
     if (i < 0) { stopAll(); topUp(); return; }
     if (i >= _items.length - LOOKAHEAD) topUp();
     if (i >= 0 && i !== _playing) playCard(i);
+  }
+
+  /* START AT THE CROSSING, NOT AFTER THE SNAP. With scroll-snap-stop:always a
+     card that is 60% in view once the finger is up is where the flick lands,
+     so its clip starts now instead of after the snap animation + the 140 ms
+     settle. Only once a clip has played this session (_unlocked: the first
+     card never autoplays), only for touch (keys/wheel keep settle), and
+     settle() still runs afterwards for the bookkeeping. */
+  var _touchDown = false, _ioAt = null;
+  function earlyPlay(i) {
+    if (_touchDown || !_unlocked || _navTarget != null || i == null || i < 0 || i === _playing || !_items[i]) return;
+    var host = el('fy-feed'), card = host && host.querySelector('.fy-card[data-i="' + i + '"]');
+    if (!card) return;
+    var hb = host.getBoundingClientRect(), cb = card.getBoundingClientRect();
+    var vis = Math.max(0, Math.min(hb.bottom, cb.bottom) - Math.max(hb.top, cb.top)) / Math.max(1, cb.height);
+    if (vis >= 0.6) playCard(i);
   }
 
   var _advT = 0;
@@ -37058,7 +37120,10 @@ window.renderAdminStats = renderAdminStats;
         // must never trigger the native snap engine alongside arrow keys.
         if (desktopFeed() && !e.ctrlKey) e.preventDefault();
       }, { passive: false });
-      host.addEventListener('touchstart', function () { _navTarget = null; cancelAdvance(); }, { passive: true });
+      host.addEventListener('touchstart', function () { _navTarget = null; _touchDown = true; cancelAdvance(); }, { passive: true });
+      var lift = function () { _touchDown = false; if (_ioAt != null) earlyPlay(_ioAt); };
+      host.addEventListener('touchend', lift, { passive: true });
+      host.addEventListener('touchcancel', lift, { passive: true });
       host.addEventListener('wheel', cancelAdvance, { passive: true });
       host.addEventListener('pointerdown', function (e) { if (!e.target.closest('[data-save]')) cancelAdvance(); }, { passive: true });
       document.addEventListener('keydown', function (e) { if (e.key !== 'Enter' && e.key !== ' ') cancelAdvance(); });
@@ -37079,6 +37144,8 @@ window.renderAdminStats = renderAdminStats;
         if (isNaN(i)) return;
         // The end card. Reaching it asks once more rather than being final.
         if (i < 0) { if (!_settle) settle(); return; }
+        _ioAt = i;
+        earlyPlay(i);
         /* IT TRIES. This used to be `if (!_unlocked) return;`, so nothing in
            the feed played until somebody had guessed that the sleeve was a
            play button — which is the reported "playback sometimes requires
@@ -37502,6 +37569,22 @@ window.renderAdminStats = renderAdminStats;
       if (stash.length) {
         stash.forEach(function (c) { _used[c.skey] = true; });
         _items = stash;
+        /* Stashed cards carry no clip (urls are never stored). Fetch each
+           album's tracklist now (an Apple id is one batched, usually cached
+           lookup) and hand the card its clip before it is reached, so playing
+           it is not a name search at play time. First card high, rest normal. */
+        stash.forEach(function (c, n) {
+          if (!c.albumId || !c.albumName) return;
+          albumTracks({ id: c.albumId, name: c.albumName, artist: c.artist, artistId: c.artistId }, n ? 'normal' : 'high').then(function (box) {
+            if (mine !== _feedTok || c.clip || !box || !box.list) return;
+            var want = songFold(c.title), hit = box.list.filter(function (t) { return songFold(t.title) === want; })[0];
+            if (hit && hit.preview) {
+              c.clip = { url: hit.preview, ms: hit.ms || 30000 };
+              var at = _items.indexOf(c);
+              if (at === _playing + 1 && window.VinalAudio && VinalAudio.warm) VinalAudio.warm(c.clip.url);
+            }
+          }).catch(function () {});
+        });
         host.innerHTML = stash.map(cardHtml).join('');
         fitFeed();
         try { __vxMark('fyStash'); } catch (e) {}

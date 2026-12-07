@@ -159,7 +159,7 @@
                env: { hold: 1.3, end: 4.40, curve: 2.2 }, preload: 'request' }
   };
 
-  var ctx = null, raw = {}, bufs = {}, decoding = {}, last = {}, lastGroup = {}, live = {}, log = [];
+  var everRan = false, ctx = null, raw = {}, bufs = {}, decoding = {}, last = {}, lastGroup = {}, live = {}, log = [];
 
   function setEnabled(on) {
     try { localStorage.setItem(KEY, on ? 'on' : 'off'); } catch (e) {}
@@ -234,7 +234,8 @@
       preloadIdle();
       Object.keys(SOUNDS).forEach(function (n) { if (raw[n]) decode(n); });
     }
-    if (ctx.state !== 'running' && !document.hidden) { try { var p = ctx.resume(); if (p && p.catch) p.catch(function () {}); } catch (e) {} }
+    if (ctx.state === 'running') everRan = true;
+    if (ctx.state !== 'running' && !document.hidden) { try { var p = ctx.resume(); if (p && p.then) p.then(function () { if (ctx.state === 'running') everRan = true; }, function () {}); } catch (e) {} }
   }
   ['pointerdown', 'keydown', 'touchend'].forEach(function (ev) {
     window.addEventListener(ev, function () { if (enabled()) unlock(); }, { capture: true, passive: true });
@@ -295,7 +296,9 @@
     // wait is fine: a context iOS left suspended/interrupted, or a buffer still
     // decoding, gets up to 600 ms to come good instead of the sound being lost.
     if (!ctx || ctx.state !== 'running' || !bufs[name]) {
-      if (s.group === 'reward' && ctx && !arguments[1]) {
+      // Only a context that has run before (a gesture unlocked it): at a cold
+      // open nothing may play late.
+      if (s.group === 'reward' && ctx && everRan && !arguments[1]) {
         decode(name);
         var t0 = performance.now();
         (function wait() {
