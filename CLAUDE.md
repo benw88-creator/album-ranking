@@ -1,3 +1,6 @@
+> **THIS CHECKOUT IS PRODUCTION** (`benw88-creator/album-ranking`, vinall.xyz, Supabase `cqfxyebejpkyhswolrwi`, bundle `xyz.wildcrate.vinall`).
+> The text below was written for the VINALL Lab tree and came across with the 1.0.1 release (2026-12-07, `421a0c2`): where it says "this tree = Lab", read the opposite. Lab work happens in the `vinall-lab` repo; changes reach here only by promotion. Release record: `docs/MASTER_1.01.md` in vinall-lab. Rollback point: tag `pre-1.0.1-release-2026-12-07`.
+
 # VINALL Lab — project guide (streamlined 2026-12-06)
 
 Album-ranking app. Vanilla JS, no framework, no build step. iOS/Android: Capacitor in `app/`. Operator Excus Ltd (UK, co. 17517058; data controller + Online Safety Act provider). UK-first pricing, copy, compliance.
