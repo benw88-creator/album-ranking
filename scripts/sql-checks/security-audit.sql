@@ -8,7 +8,7 @@ begin
   insert into auth.users (id, instance_id, aud, role, email, created_at) values
     (a, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'sec-a@test.invalid', now()),
     (b, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'sec-b@test.invalid', now());
-  insert into public.profiles (id, username) values (a, 'sec_a'), (b, 'sec_b');
+  insert into public.profiles (id, username) values (a, 'sec_a'), (b, 'sec_b') on conflict (id) do update set username = excluded.username;
   perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
   set local role authenticated;
 
