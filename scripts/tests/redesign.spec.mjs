@@ -12,13 +12,11 @@ test('five places, and every old view lights the right one', async ({ page }) =>
   await start(page, { seeded: true });
   await expect(page.locator('#modes button[data-mode]')).toHaveCount(5);
   const expectPlace = {
-    home: 'home', foryou: 'foryou', crate: 'foryou', choice: 'foryou', people: 'foryou', grooves: 'foryou',
+    home: 'home', foryou: 'foryou', crate: 'foryou', choice: 'foryou', people: 'foryou', // grooves retired 1.0.2
     rate: 'rate', games: 'games', wars: 'games',
-    profile: 'profile', albums: 'profile', songs: 'profile', liked: 'profile', collection: 'profile',
-    rewards: 'profile', achievements: 'profile', passport: 'profile', about: 'profile', yourmusic: 'profile', replay: 'home'
+    profile: 'profile', albums: 'profile', songs: 'profile', liked: 'profile', // collection retired 1.0.2 (COLLECTION_RETIRED: lands on Ratings)
+    rewards: 'profile', achievements: 'profile', passport: 'profile', about: 'profile', yourmusic: 'profile'
   };
-  // UI2 (1.01 final repairs): Replay is a You dashboard page, so it keeps You lit.
-  if (await page.evaluate(() => document.documentElement.classList.contains('u2'))) expectPlace.replay = 'profile';
   for (const [mode, place] of Object.entries(expectPlace)) {
     await page.evaluate(m => goToView(m), mode);
     await expect(page.locator('#view-' + mode)).toBeVisible();
@@ -73,7 +71,7 @@ test('Rate: search, sheet, saved rating', async ({ page }) => {
 test('screenshots of each place', async ({ page }) => {
   test.skip(!SHOTS, 'SHOTS not set');
   await start(page, { seeded: true });
-  const places = ['home', 'foryou', 'crate', 'choice', 'people', 'rate', 'games', 'wars', 'profile', 'albums', 'songs', 'collection', 'passport', 'rewards', 'achievements', 'about', 'yourmusic', 'replay', 'grooves'];
+  const places = ['home', 'foryou', 'crate', 'choice', 'people', 'rate', 'games', 'wars', 'profile', 'albums', 'songs', 'passport', 'rewards', 'achievements', 'about', 'yourmusic', 'grooves'];
   let i = 20;
   for (const m of places) {
     await page.evaluate(v => goToView(v), m);

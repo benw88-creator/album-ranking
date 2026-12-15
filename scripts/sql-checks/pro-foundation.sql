@@ -1,8 +1,10 @@
 -- LAB ONLY (needs supabase/lab/pro-mock.sql). Rolled back; proves the Pro pins.
--- supabase db query --linked --project-ref cqfxyebejpkyhswolrwi -f scripts/sql-checks/pro-foundation.sql
+-- supabase db query --linked --project-ref obqwjntjlyuawmybkddm -f scripts/sql-checks/pro-foundation.sql
 begin;
 create temp table r(step text, v text) on commit drop;
 grant all on r to authenticated;
+-- 20261215120000 revoked the mock from clients (Pro is archived); this rolled-back check re-grants it.
+grant execute on function public.pro_mock_set(boolean, integer) to authenticated;
 select set_config('request.jwt.claims', json_build_object('sub', (select id::text from public.profiles limit 1), 'role','authenticated')::text, true);
 set local role authenticated;
 update public.profiles set pro_look = '{"bg":"grooves"}', pro_until = now() + interval '9 years' where id = auth.uid();

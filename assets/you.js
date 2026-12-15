@@ -140,7 +140,7 @@
   }
   function depthTile() {
     var d = depthNow(), top = Object.keys(d.dims).sort(function (a, b) { return d.dims[b].score - d.dims[a].score; })[0];
-    return '<div class="stat stat-wallet stat-level" id="stat-depth" title="' + esc(d.identity.because || d.identity.line) + '"><div class="s-label">◈ Depth</div>' +
+    return '<div class="stat stat-wallet stat-deep" id="stat-depth" title="' + esc(d.identity.because || d.identity.line) + '"><div class="s-label">◈ Depth</div>' +
       '<div class="s-val s-val-word">' + esc(d.identity.name) + '</div>' +
       (top ? '<div class="lvl-bar"><i style="width:' + d.dims[top].score + '%"></i></div><div class="lvl-sub">' + DIMS.filter(function (x) { return x.k === top; })[0].label + ' ' + d.dims[top].score + '</div>' : '<div class="lvl-sub">' + esc(d.identity.line) + '</div>') + '</div>';
   }
@@ -172,15 +172,16 @@
     }
     return '';
   }
+  /* About You (1.0.2): the statistics (assets/about-stats.js, StatsCore) first, from the very
+     first rating; the insight cards follow once there are 10 albums. The Depth radar and its
+     identity headline are gone from here: half its axes were empty on small libraries and
+     Obscurity needs other people. The Depth dimensions that are measured stay as a list. */
   async function renderAbout() {
     var host = $('ab-body'); if (!host) return;
     var A = albums(), S = songs();
     var base = T.insights(A, S, {});
-    if (!base.ready) {
-      host.innerHTML = '<div class="ab-empty"><span class="ab-kicker">About you</span><h1 class="ab-title">Not yet.</h1><p>About you reads patterns out of your ratings, and patterns need a few. Rate ' + base.need + ' more album' + (base.need === 1 ? '' : 's') + '.</p><button class="btn-primary" data-go="albums">Rate albums</button></div>';
-      return;
-    }
     host.innerHTML = paint(base);
+    if (!base.ready) return;
     // The parts that need the network arrive after the page: everybody else's
     // scores on your records, and your imported listening.
     var ids = Object.keys(A);
@@ -191,21 +192,23 @@
     if ($('ab-body') === host) host.innerHTML = paint(full);
   }
   function paint(r) {
-    var A = albums(), d = depthNow();
-    var top = Object.keys(A).map(function (id) { return A[id]; }).sort(function (a, b) { return (b.score || 0) - (a.score || 0); }).slice(0, 12).map(function (a) { return a.art; }).filter(Boolean);
-    var cards = r.list.map(function (x, i) {
+    var A = albums(), S = songs(), d = depthNow();
+    var stats = window.AboutStats ? AboutStats.html(A, S) : '';
+    // Insight ids the statistics above already answer (own method, own numbers) are left out, so no figure appears twice.
+    var DUP = { core: 1, scale: 1, eras: 1, drift: 1, minds: 1 };
+    var cards = r.ready ? r.list.filter(function (x) { return !DUP[x.id]; }).map(function (x, i) {
       return '<article class="ab-card' + (i === 0 ? ' lead' : '') + '"><span class="ab-kicker">' + esc(x.kicker) + '</span><h2>' + esc(x.headline) + '</h2>' +
         (x.detail ? '<p>' + esc(x.detail) + '</p>' : '') + visual(x.visual) +
         (x.items && x.items.length ? '<div class="ab-items">' + x.items.map(function (it) { return '<span>' + cover(it.art, '', 160) + '<b>' + esc(it.name) + '</b><small>' + esc(it.note || it.artist || '') + '</small></span>'; }).join('') + '</div>' : '') + '</article>';
+    }).join('') : '';
+    var dims = DIMS.filter(function (x) { return d.dims[x.k]; }).map(function (x) {
+      var dim = d.dims[x.k];
+      return '<div class="dp-dim"><div class="dp-dim-top"><b>' + x.label + '</b><span>' + dim.score + '</span></div><i><em style="width:' + dim.score + '%"></em></i><small>' + esc(dim.evidence) + '</small></div>';
     }).join('');
-    return '<div class="ab-hero"><div class="ab-wall" aria-hidden="true">' + top.map(function (u) { return '<img src="' + esc(th(u, 160)) + '" alt="">'; }).join('') + '</div>' +
-      '<span class="ab-kicker">About you</span><h1 class="ab-title">' + esc(d.identity.name) + '</h1><p class="ab-sub">' + esc(d.identity.line) + ' Based on ' + n(r.albums) + ' albums' + (r.songs ? ' and ' + n(r.songs) + ' songs' : '') + '.</p></div>' +
-      '<section class="ab-depth"><div class="dp-radar">' + radar(d, 240) + '</div><div class="dp-dims">' + DIMS.map(function (x) {
-        var dim = d.dims[x.k];
-        return '<div class="dp-dim' + (dim ? '' : ' off') + '"><div class="dp-dim-top"><b>' + x.label + '</b><span>' + (dim ? dim.score : '—') + '</span></div><i><em style="width:' + (dim ? dim.score : 0) + '%"></em></i><small>' + esc(dim ? dim.evidence : x.q) + '</small></div>';
-      }).join('') + '</div></section>' +
-      '<div class="ab-grid">' + cards + '</div>' +
-      '<p class="ab-foot">Only you can see this.</p>';
+    return stats +
+      (dims ? '<section class="ab-depth as-depth"><h3 class="as-h">How you explore</h3><div class="dp-dims">' + dims + '</div></section>' : '') +
+      (cards ? '<div class="ab-grid">' + cards + '</div>' : (r.need ? '<p class="as-more">' + 'Rate ' + r.need + ' more album' + (r.need === 1 ? '' : 's') + ' and pattern cards join these.</p>' : '')) +
+      '';
   }
 
   /* ================================================================

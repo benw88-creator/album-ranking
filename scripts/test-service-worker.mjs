@@ -42,7 +42,7 @@ test('static assets retain their cache refresh through worker suspension', async
 });
 test('private API, cross-origin, reset and live share requests bypass caches', () => {
   const w = worker();
-  for (const url of ['https://vinall.test/api/catalogue', 'https://remote.test/image.png', 'https://vinall.test/reset.html', 'https://vinall.test/u/person', 'https://vinall.test/a/42', 'https://vinall.test/r/rating']) assert.equal(w.dispatch(url).response, undefined);
+  for (const url of ['https://vinall.test/api/catalogue', 'https://remote.test/image.png', 'https://vinall.test/reset.html', 'https://vinall.test/u/person', 'https://vinall.test/a/42', 'https://vinall.test/r/rating', 'https://vinall.test/s/3135556']) assert.equal(w.dispatch(url).response, undefined);
   assert.equal(w.dispatch('https://vinall.test/', 'navigate', 'POST').response, undefined);
 });
 test('a cached versioned asset is served with no network request', async () => {

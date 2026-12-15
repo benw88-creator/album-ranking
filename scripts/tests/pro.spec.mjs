@@ -8,6 +8,11 @@ import path from 'node:path';
 const SHOTS = process.env.SHOTS;
 async function shot(page, name, full) { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, name + '.png'), fullPage: !!full }); }
 test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true });
+// Lab baseline 2026-12-09 (= iOS 1.0.1 (6)): Pro is off everywhere, the ?pro=1 / vinall_pro opt-in included.
+// Only the 'Pro shows nowhere' tests run; the Pro feature tests need the 1.02 code on archive/lab-premium /
+// archive/1.02-*. Delete this skip when Pro (or its successor) returns to main.
+const PRO_OFF = 'Pro is off in the 1.0.1 (6) baseline; feature tests return with the 1.02 work (archive/1.02-*)';
+test.beforeEach(({}, info) => { test.skip(!/Pro shows nowhere/.test(info.title), PRO_OFF); });
 
 const ME = '00000000-0000-4000-8000-000000000001';
 const DAY = 864e5;
@@ -199,8 +204,8 @@ test('member: Stats and Looks tabs; Which artist never names an artist you rate 
   await shot(page, 'pro-profile');
 });
 
-test('1.01: without the tester opt-in Pro shows nowhere (Shop, About You, Settings, Pro page, menu)', async ({ page }) => {
-  await signIn(page, { hidden: true });
+for (const hidden of [true, false]) test('baseline: ' + (hidden ? 'without' : 'even with') + ' the old tester opt-in Pro shows nowhere (Shop, About You, Settings, Pro page, menu)', async ({ page }) => {
+  await signIn(page, { hidden });
   await boot(page);
   expect(await page.evaluate(() => Pro.surface())).toBe(false);
   await page.evaluate(() => goToView('rewards'));

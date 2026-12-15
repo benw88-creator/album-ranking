@@ -122,15 +122,27 @@
     }
     return '<div class="hm-glow" aria-hidden="true"></div><div class="hm-core" aria-hidden="true"></div><div class="hm-eq" aria-hidden="true">' + o + '</div>';
   }
-  /* The surviving dailies, read the same way NavBadges reads them: done = filled. */
-  function dailies() {
-    var list = [];
-    function add(done) { list.push(!!done); }
-    try { if (window.DropDaily) add(DropDaily.done()); } catch (x) {}
-    try { if (window.EarwormDaily) add(EarwormDaily.done()); } catch (x) {}
-    try { if (window.Blitz && Blitz.dailyDone) add(Blitz.dailyDone()); } catch (x) {}
-    return list;
+  /* Today's dailies still to play: the one count the nav badge and the Arcade
+     pill use (window.ArcadeToday, shell.js NavBadges), so all three agree. */
+  function toPlay() {
+    try { if (typeof window.ArcadeToday === 'function') return Math.max(0, window.ArcadeToday() | 0); } catch (x) {}
+    return 0;
   }
+  /* The cabinet (1.0.2, the owner's reference, 2026-12-12): the reference's own
+     cabinet as one picture (assets/arcade-cabinet.webp, its pill, logo and name
+     wiped out) cut in three: the top to the middle of the screen, the bottom
+     from just above the stick, and the screen's middle band between them, which
+     stretches on a tall tile and is covered on a short one. A theme turns the
+     cabinet to its hue; the three button caps are laid over it untouched, so
+     they stay cream. The pill text, the
+     name and the screen's picture are live on top of it.
+     The screen shows the VINALL mark in pixels: the official artwork's own
+     geometry (assets/icons/vinall-official.png: the V's edges and flat tops, the
+     record's rim, grooves, label ring and spindle) drawn one pixel wide on a
+     56 x 44 grid by scripts/make-arcade-mark.mjs. */
+  var PIXV = '<svg class="hm-px" viewBox="0 0 56 44" shape-rendering="crispEdges" aria-hidden="true"><filter id="hm-px-glow" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation=".5"/><feComponentTransfer><feFuncA type="linear" slope=".55"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter><path filter="url(#hm-px-glow)" d="M23 0h10v1h-10zM20 1h3v1h-3zM33 1h3v1h-3zM19 2h1v1h-1zM24 2h8v1h-8zM36 2h1v1h-1zM17 3h2v1h-2zM21 3h3v1h-3zM32 3h3v1h-3zM37 3h2v1h-2zM16 4h1v1h-1zM19 4h2v1h-2zM25 4h6v1h-6zM35 4h2v1h-2zM39 4h1v1h-1zM15 5h1v1h-1zM18 5h1v1h-1zM22 5h3v1h-3zM31 5h3v1h-3zM37 5h1v1h-1zM40 5h1v1h-1zM14 6h1v1h-1zM17 6h1v1h-1zM20 6h2v1h-2zM26 6h4v1h-4zM34 6h2v1h-2zM38 6h1v1h-1zM41 6h1v1h-1zM0 7h12v1h-12zM13 7h1v1h-1zM16 7h1v1h-1zM19 7h1v1h-1zM23 7h3v1h-3zM30 7h3v1h-3zM36 7h1v1h-1zM39 7h1v1h-1zM42 7h1v1h-1zM44 7h12v1h-12zM1 8h1v1h-1zM12 8h1v1h-1zM15 8h1v1h-1zM18 8h1v1h-1zM21 8h2v1h-2zM33 8h2v1h-2zM37 8h1v1h-1zM40 8h1v1h-1zM42 8h2v1h-2zM54 8h1v1h-1zM2 9h1v1h-1zM13 9h2v1h-2zM17 9h1v1h-1zM20 9h1v1h-1zM24 9h8v1h-8zM35 9h1v1h-1zM38 9h1v1h-1zM41 9h2v1h-2zM53 9h1v1h-1zM3 10h1v1h-1zM13 10h1v1h-1zM16 10h1v1h-1zM19 10h1v1h-1zM22 10h2v1h-2zM27 10h2v1h-2zM32 10h2v1h-2zM36 10h1v1h-1zM39 10h1v1h-1zM42 10h1v1h-1zM52 10h1v1h-1zM3 11h1v1h-1zM14 11h1v1h-1zM16 11h1v1h-1zM18 11h1v1h-1zM21 11h1v1h-1zM24 11h3v1h-3zM29 11h3v1h-3zM34 11h1v1h-1zM37 11h1v1h-1zM39 11h1v1h-1zM41 11h1v1h-1zM52 11h1v1h-1zM4 12h1v1h-1zM15 12h1v1h-1zM18 12h1v1h-1zM20 12h1v1h-1zM23 12h1v1h-1zM26 12h4v1h-4zM32 12h1v1h-1zM35 12h1v1h-1zM37 12h1v1h-1zM40 12h1v1h-1zM51 12h1v1h-1zM5 13h1v1h-1zM16 13h2v1h-2zM20 13h1v1h-1zM22 13h1v1h-1zM24 13h2v1h-2zM30 13h2v1h-2zM33 13h1v1h-1zM35 13h1v1h-1zM38 13h1v1h-1zM40 13h1v1h-1zM50 13h1v1h-1zM6 14h1v1h-1zM16 14h1v1h-1zM19 14h1v1h-1zM21 14h1v1h-1zM23 14h1v1h-1zM32 14h1v1h-1zM34 14h1v1h-1zM36 14h1v1h-1zM39 14h1v1h-1zM49 14h1v1h-1zM6 15h1v1h-1zM17 15h1v1h-1zM19 15h1v1h-1zM21 15h1v1h-1zM23 15h1v1h-1zM32 15h1v1h-1zM34 15h1v1h-1zM36 15h1v1h-1zM38 15h1v1h-1zM48 15h1v1h-1zM7 16h1v1h-1zM18 16h2v1h-2zM21 16h2v1h-2zM27 16h2v1h-2zM33 16h2v1h-2zM36 16h2v1h-2zM48 16h1v1h-1zM8 17h1v1h-1zM18 17h1v1h-1zM20 17h1v1h-1zM22 17h1v1h-1zM26 17h4v1h-4zM33 17h1v1h-1zM35 17h1v1h-1zM37 17h1v1h-1zM47 17h1v1h-1zM8 18h1v1h-1zM19 18h1v1h-1zM22 18h1v1h-1zM26 18h4v1h-4zM33 18h1v1h-1zM36 18h1v1h-1zM46 18h1v1h-1zM9 19h1v1h-1zM20 19h3v1h-3zM27 19h2v1h-2zM33 19h3v1h-3zM45 19h1v1h-1zM10 20h1v1h-1zM20 20h1v1h-1zM23 20h1v1h-1zM32 20h1v1h-1zM35 20h1v1h-1zM45 20h1v1h-1zM11 21h1v1h-1zM21 21h1v1h-1zM23 21h1v1h-1zM32 21h1v1h-1zM34 21h1v1h-1zM44 21h1v1h-1zM11 22h1v1h-1zM22 22h1v1h-1zM24 22h2v1h-2zM30 22h2v1h-2zM33 22h1v1h-1zM43 22h1v1h-1zM12 23h1v1h-1zM22 23h1v1h-1zM26 23h4v1h-4zM32 23h1v1h-1zM42 23h1v1h-1zM13 24h1v1h-1zM23 24h1v1h-1zM25 24h2v1h-2zM29 24h2v1h-2zM32 24h1v1h-1zM42 24h1v1h-1zM14 25h1v1h-1zM24 25h1v1h-1zM27 25h2v1h-2zM31 25h1v1h-1zM41 25h1v1h-1zM14 26h1v1h-1zM25 26h6v1h-6zM40 26h1v1h-1zM15 27h1v1h-1zM25 27h1v1h-1zM30 27h1v1h-1zM39 27h1v1h-1zM16 28h1v1h-1zM26 28h1v1h-1zM29 28h1v1h-1zM38 28h1v1h-1zM17 29h1v1h-1zM27 29h2v1h-2zM38 29h1v1h-1zM17 30h1v1h-1zM27 30h1v1h-1zM37 30h1v1h-1zM18 31h1v1h-1zM36 31h1v1h-1zM19 32h1v1h-1zM35 32h1v1h-1zM19 33h1v1h-1zM35 33h1v1h-1zM20 34h1v1h-1zM34 34h1v1h-1zM21 35h1v1h-1zM33 35h1v1h-1zM22 36h1v1h-1zM32 36h1v1h-1zM22 37h1v1h-1zM32 37h1v1h-1zM23 38h1v1h-1zM31 38h1v1h-1zM24 39h1v1h-1zM30 39h1v1h-1zM25 40h1v1h-1zM29 40h1v1h-1zM25 41h1v1h-1zM29 41h1v1h-1zM26 42h1v1h-1zM28 42h1v1h-1zM27 43h1v1h-1z"/></svg>';
+  var CAB = '<div class="hm-cab" aria-hidden="true"><i class="hm-cab-t"></i><i class="hm-cab-m"></i><i class="hm-cab-b"></i></div><i class="hm-cab-k"></i>' +
+    '<div class="hm-crt" aria-hidden="true">' + PIXV + '</div>';
   function stash() {
     try {
       var raw = localStorage.getItem(rights() ? 'crate_fy_stash_am1' : 'crate_fy_stash_v1'), j = raw && JSON.parse(raw);
@@ -145,9 +157,10 @@
   /* Each entrance as {label, inner}. paint() swaps a tile's inside only when
      its own markup changed, so Moments (which never changes) is never rebuilt
      and its animation never restarts. */
-  var PAD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 7h9a4.5 4.5 0 0 1 4.4 5.5l-1 4.3a2.4 2.4 0 0 1-4.2.9L14 16h-4l-1.7 1.7a2.4 2.4 0 0 1-4.2-.9l-1-4.3A4.5 4.5 0 0 1 7.5 7Z"/><path d="M8 10v3M6.5 11.5h3"/><circle cx="15.5" cy="10.6" r=".6" fill="currentColor"/><circle cx="17" cy="12.4" r=".6" fill="currentColor"/></svg>';
-  var NOTE = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9 17.5V6.6l10-2.1v10.9a2.6 2.6 0 1 1-1.8-2.5V8.1L10.8 9.4v8.1A2.6 2.6 0 1 1 9 15Z"/></svg>';
-  var INV = '<svg class="hm-inv" viewBox="0 0 11 8" fill="currentColor" aria-hidden="true" shape-rendering="crispEdges"><path d="M2 0h1v1H2zM8 0h1v1H8zM3 1h5v1H3zM2 2h7v1H2zM1 3h2v1H1zM4 3h3v1H4zM8 3h2v1H8zM0 4h11v1H0zM0 5h1v2H0zM2 5h7v1H2zM10 5h1v2h-1zM2 6h1v1H2zM8 6h1v1H8zM3 7h2v1H3zM6 7h2v1H6z"/></svg>';
+  /* the reference's pill icon: a wide controller, a cross on the left, four buttons on the right */
+  var PADW = '<svg viewBox="0 0 38 22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M10.5 1.5h17c4.6 0 7.6 3.3 8.3 8l.6 4.6c.5 3.6-1.6 6.4-4.5 6.4-1.8 0-3.1-1-4.1-2.5L26.6 16H11.4l-1.2 2c-1 1.5-2.3 2.5-4.1 2.5-2.9 0-5-2.8-4.5-6.4l.6-4.6c.7-4.7 3.7-8 8.3-8Z"/>' +
+    '<path d="M10.6 7.6v6.2M7.5 10.7h6.2"/><g fill="currentColor" stroke="none"><circle cx="26.4" cy="8" r="1.45"/><circle cx="29.6" cy="10.9" r="1.45"/><circle cx="26.4" cy="13.8" r="1.45"/><circle cx="23.2" cy="10.9" r="1.45"/></g></svg>';
   function pct(q) { return 'left:' + q[0] + '%;top:' + q[1] + '%;width:' + q[2] + '%;transform:rotate(' + q[3] + 'deg)'; }
   function tileParts() {
     var all = albums(), rows = rated();
@@ -162,14 +175,10 @@
       fy.map(function (a, i) { return { a: a, i: i }; }).reverse().map(function (x) { return sleeve(x.a, pct(fyAt[x.i]) + ';z-index:' + (4 - x.i)); }).join('') +
       '</div></div><div class="hm-ttl">For You<small>Songs picked for you</small><i></i></div><div class="hm-rim"></div>';
 
-    /* Arcade: two records stood behind a turntable on a lit deck */
-    var dl = dailies(), todo = dl.filter(function (d) { return !d; }).length;
-    var ar = topUp([], 2, 4);
-    var arIn = '<div class="hm-stage"><div class="hm-box">' +
-      sleeve(ar[0], pct([3, 13, 48, -6]) + ';z-index:1') + sleeve(ar[1], pct([50, 1, 46, 5]) + ';z-index:1') +
-      '<div class="hm-plat"></div><div class="hm-disc"></div><div class="hm-note">' + NOTE + '</div></div></div>' +
-      (todo ? '<div class="hm-pill">' + PAD + todo + ' to play</div>' : '') +
-      '<div class="hm-ttl"><span>' + INV + 'Arcade' + INV + '</span><i></i></div><div class="hm-rim"></div>';
+    /* Arcade: the cabinet; its pill always says how many dailies are left */
+    var todo = toPlay();
+    var arIn = CAB + '<div class="hm-pill">' + PADW + '<span>' + (todo ? todo + ' to play' : 'All done') + '</span></div>' +
+      '<div class="hm-ttl">Arcade<i></i></div><div class="hm-rim"></div>';
 
     /* Your Crate: your best-rated records as a wall, topped up so it is never bare */
     var n = Object.keys(all).filter(function (k) { var a = all[k]; return a && typeof a.score === 'number'; }).length;
@@ -191,13 +200,13 @@
     var crIn = '<div class="hm-wall">' + slots.map(function (a, k) {
       return a ? sleeve(a, '', LIT.indexOf(k) < 8 ? 320 : 160) : '<div class="hm-sl" aria-hidden="true"></div>';
     }).join('') + '</div>' +
-      '<div class="hm-fade"></div><div class="hm-ttl">Your Crate<small>' + e(sub) + '</small><i></i></div><div class="hm-rim"></div>';
+      '<div class="hm-fade"></div><div class="hm-ttl">Your Ratings<small>' + e(sub) + '</small><i></i></div><div class="hm-rim"></div>';
 
     return {
       foryou: { label: 'For You. Songs picked for you', inner: fyIn },
       choice: { label: 'Moments. Best in songs', inner: null },
       games: { label: 'Arcade' + (todo ? ', ' + todo + ' to play' : ''), inner: arIn },
-      albums: { label: 'Your Crate. ' + sub, inner: crIn }
+      albums: { label: 'Your Ratings. ' + sub, inner: crIn }
     };
   }
   var TILES = [['foryou', 'hm-fy'], ['choice', 'hm-mo'], ['games', 'hm-ar'], ['albums', 'hm-cr']];
@@ -237,10 +246,11 @@
     if (mo) mo.classList.toggle('eq-pause', document.hidden);
   }
 
-  var WORDMARK = '<svg class="u2-wm" viewBox="-6 -6 456 52" role="img" aria-label="VINALL"><polygon points="0,0 7,0 20,31 33,0 40,0 23.5,40 16.5,40"/>' +
-    '<polygon points="92,0 99,0 99,40 92,40"/><polygon points="151,0 158,0 181,29 181,0 188,0 188,40 181,40 158,11 158,40 151,40"/>' +
-    '<polygon points="240,40 256.5,0 263.5,0 280,40 273,40 260,9 247,40"/><polygon points="332,0 339,0 339,33 362,33 362,40 332,40"/>' +
-    '<polygon points="414,0 421,0 421,33 444,33 444,40 414,40"/></svg>';
+  /* letter gaps 32 units (were 52) and no padding, so the lettering fills the box (owner 2026-12-10) */
+  var WORDMARK = '<svg class="u2-wm" viewBox="0 0 344 40" role="img" aria-label="VINALL"><polygon points="0,0 7,0 20,31 33,0 40,0 23.5,40 16.5,40"/>' +
+    '<polygon points="72,0 79,0 79,40 72,40"/><polygon points="111,0 118,0 141,29 141,0 148,0 148,40 141,40 118,11 118,40 111,40"/>' +
+    '<polygon points="180,40 196.5,0 203.5,0 220,40 213,40 200,9 187,40"/><polygon points="252,0 259,0 259,33 282,33 282,40 252,40"/>' +
+    '<polygon points="314,0 321,0 321,33 344,33 344,40 314,40"/></svg>';
 
   /* The signed-in person's picture: their photo or their own gradient, from the
      one source every screen uses (assets/avatar.js). The same markup goes in the
@@ -279,7 +289,7 @@
     var avatar = meHtml();
     var me = host.querySelector('.u2-me'); if (me && avatar !== avatarMarkup) me.innerHTML = avatar;
     var hb = document.querySelector('nav.modes button[data-mode="home"]');
-    if (hb && !hb.querySelector('.u2-nav-home')) hb.insertAdjacentHTML('afterbegin', '<svg class="u2-nav-home" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="13" cy="13" r="10"/><circle cx="13" cy="13" r="4.2"/></svg>');
+    if (hb && !hb.querySelector('.u2-nav-home')) hb.insertAdjacentHTML('afterbegin', '<svg class="u2-nav-home" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.4 7.1 8 2.6l5.6 4.5v5.8a.9.9 0 0 1-.9.9H3.3a.9.9 0 0 1-.9-.9Z"/><path d="M6.4 13.8V9.5h3.2v4.3"/></svg>');
     var nav = document.querySelector('nav.modes button[data-mode="profile"]');
     if (nav) {
       var av = nav.querySelector('.u2-nav-av');

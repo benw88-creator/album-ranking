@@ -3,7 +3,7 @@
 -- no payments. Grants or ends Pro for the CALLER only, marked
 -- environment = 'lab-mock'. Production gets its entitlements from the
 -- RevenueCat webhook instead, and has no such function.
--- Apply ONLY with: supabase db query --linked --project-ref cqfxyebejpkyhswolrwi -f supabase/lab/pro-mock.sql
+-- Apply ONLY with: supabase db query --linked --project-ref obqwjntjlyuawmybkddm -f supabase/lab/pro-mock.sql
 -- (SQL cannot reliably tell which project it is in, so the guard is the command.)
 
 create or replace function public.pro_mock_set(p_on boolean, p_days integer default 365)

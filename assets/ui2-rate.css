@@ -1,31 +1,51 @@
 /* UI2 slice: rate. Scoped to html.u2. Loaded after ui2.css. */
 
-/* ===== Rate sheet (draft 13/05): black sheet, record row, big score, white ✓, score-coloured save ===== */
-html.u2 #rs-modal .rs-panel { background: #0f0f12; border: 1px solid rgba(255,255,255,.07); border-bottom: 0; }
+/* ===== Rate sheet (POLISH 1.0.2): the record is the hero =====
+   The one rating sheet: Rate search, Rate tab, Up next, the album page and the tournament all open it.
+   The sleeve is sized from the screen (--rs-art: everything else is a fixed 536pt), so it is 240pt+ on a
+   6.1" phone and still 120pt on an SE; the score is a 56pt line with its history beside it, not the poster. */
+html.u2 #rs-modal .rs-panel { background: #0f0f12; border: 1px solid rgba(255,255,255,.07); border-bottom: 0; padding: 0 16px 18px;
+  --rs-art: clamp(120px, calc(var(--app-h, 100dvh) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 536px), 252px);
+  overscroll-behavior: contain; scrollbar-width: none; }
+html.u2 #rs-modal .rs-panel::-webkit-scrollbar { display: none; }
+html.u2 #rs-panel .rs-bar { padding-top: 16px; }
 html.u2 #rs-panel .rs-x, html.u2 #rs-panel .rs-step { background: rgba(255,255,255,.1); color: #fff; width: 44px; height: 44px; }
 html.u2 #rs-panel .rs-ok { background: #fff; color: #000; }
-html.u2 #rs-panel .rs-h { font-size: 20px; font-weight: 700; letter-spacing: -.03em; }
-html.u2 #rs-panel .rs-rec { flex-direction: row; text-align: left; align-items: center; gap: 14px; margin-top: 18px; flex-wrap: wrap; }
-html.u2 #rs-panel .rs-art { width: 72px; height: 72px; border-radius: 18px; flex: none; box-shadow: 0 8px 22px rgba(0,0,0,.5); }
-html.u2 #rs-panel .rs-rec h3 { flex: 1 1 0; min-width: 0; margin: 0; font-size: 22px; letter-spacing: -.035em; }
-html.u2 #rs-panel .rs-rec p { flex-basis: 100%; margin: -50px 0 0 86px; font-size: 15px; color: var(--u2-t2); }
-html.u2 #rs-panel .rs-score { margin-top: 16px; }
-html.u2 #rs-panel .rs-score span { font-size: 128px; letter-spacing: -.06em; color: var(--rs-c); }
-html.u2 #rs-panel .rs-score small { font-size: 26px; font-weight: 600; color: var(--u2-t3); }
-html.u2 #rs-panel .rs-hist { height: 34px; padding: 0 16px; border-radius: 17px; font: 600 15px/34px var(--font-body); border: 1px solid transparent; }
+html.u2 #rs-panel .rs-h { font: 600 17px/1 var(--font-display); letter-spacing: -.02em; }
+html.u2 #rs-panel .rs-rec { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 0; margin: 6px auto 0; max-width: 100%;
+  padding: 0; border: 0; background: none; color: inherit; font: inherit; -webkit-tap-highlight-color: transparent; }
+html.u2 #rs-panel .rs-art-w { display: block; width: var(--rs-art); height: var(--rs-art); border-radius: 14px; background: #1c1c1f;
+  box-shadow: 0 22px 44px -12px rgba(0,0,0,.75), 0 0 0 .5px rgba(255,255,255,.12); overflow: hidden;
+  transition: width .25s cubic-bezier(.2,.8,.25,1), height .25s cubic-bezier(.2,.8,.25,1), transform .16s ease; }
+html.u2 #rs-panel .rs-art { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 0; box-shadow: none; }
+html.u2 #rs-panel .rs-link { cursor: pointer; }
+html.u2 #rs-panel .rs-link:active .rs-art-w { transform: scale(.97); }
+html.u2 #rs-panel .rs-rec h3 { margin: 14px 0 0; max-width: 100%; font: 700 clamp(18px, 5.4vw, 21px)/1.2 var(--font-display); letter-spacing: -.03em;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+html.u2 #rs-panel .rs-rec p { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; margin: 3px 0 0; font-size: 15px; line-height: 1.3; color: var(--u2-t2); }
+html.u2 #rs-panel .rs-rec p .rs-chev { flex: none; width: 12px; height: 12px; margin: 0; color: var(--u2-t3); }
+html.u2 #rs-panel .rs-pv { justify-content: center; gap: 10px; margin: 14px 0 0; }
+html.u2 #rs-panel .rs-later { flex: none; width: 40px; height: 40px; border-radius: 50%; border: 0; padding: 0; display: grid; place-items: center; color: #fff; cursor: pointer;
+  background: linear-gradient(180deg, #232327, #141417); box-shadow: inset 0 1px 0 rgba(255,255,255,.18), inset 0 0 0 1px rgba(255,255,255,.12), 0 8px 20px rgba(0,0,0,.45); }
+html.u2 #rs-panel .rs-later:active { transform: scale(.94); }
+html.u2 #rs-panel .rs-sc { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 12px; margin-top: 16px; min-height: 56px; }
+html.u2 #rs-panel .rs-score { margin: 0; gap: 3px; }
+html.u2 #rs-panel .rs-score span { font: 700 56px/1 var(--font-display); letter-spacing: -.05em; color: var(--rs-c); font-variant-numeric: tabular-nums; }
+html.u2 #rs-panel .rs-score small { font: 600 17px/1 var(--font-body); color: var(--u2-t3); }
+html.u2 #rs-panel .rs-hist { display: block; margin: 0; height: 30px; padding: 0 12px; border-radius: 15px; font: 600 13px/30px var(--font-body); border: 1px solid transparent; white-space: nowrap; }
+html.u2 #rs-panel .rs-hist:empty { display: none; }
 html.u2 #rs-panel .rs-hist.up { border-color: rgba(48,209,88,.35); background: rgba(48,209,88,.12); }
 html.u2 #rs-panel .rs-hist.down { border-color: rgba(255,69,58,.35); background: rgba(255,69,58,.12); }
-html.u2 #rs-panel .rs-slide { gap: 10px; margin-top: 26px; }
-html.u2 #rs-panel .rs-step { width: 52px; height: 52px; }
-html.u2 #rs-panel .rs-range::-webkit-slider-runnable-track { height: 16px; border-radius: 8px; }
-html.u2 #rs-panel .rs-range::-webkit-slider-thumb { width: 34px; height: 34px; margin-top: -9px; background: #fff; border: 0; box-shadow: 0 3px 14px rgba(0,0,0,.5); }
-html.u2 #rs-panel .rs-range::-moz-range-track { height: 16px; border-radius: 8px; }
-html.u2 #rs-panel .rs-range::-moz-range-thumb { width: 34px; height: 34px; background: #fff; border: 0; }
-html.u2 #rs-panel .rs-grp { background: #1a1a1e; border: 1px solid rgba(255,255,255,.07); border-radius: 26px; }
-html.u2 #rs-panel .rs-row { height: 58px; color: #fff; font-size: 17px; }
-html.u2 #rs-panel .rs-tile { background: rgba(255,255,255,.1) !important; border-radius: 50%; width: 34px; height: 34px; color: #fff; }
-html.u2 #rs-panel .rs-row + .rs-row::before { left: 62px; }
-html.u2 #rs-panel .rs-save { height: 58px; border-radius: 29px; background: var(--rs-c); color: rgba(0,0,0,.82); border: 0; font-size: 18px; letter-spacing: -.02em; }
+html.u2 #rs-panel .rs-slide { gap: 12px; margin-top: 12px; }
+html.u2 #rs-panel .rs-range { height: 44px; }
+html.u2 #rs-panel .rs-range::-webkit-slider-runnable-track { height: 10px; border-radius: 5px; }
+html.u2 #rs-panel .rs-range::-webkit-slider-thumb { width: 30px; height: 30px; margin-top: -10px; background: #fff; border: 0; box-shadow: 0 3px 12px rgba(0,0,0,.5), 0 0 0 4px color-mix(in srgb, var(--rs-c) 28%, transparent); }
+html.u2 #rs-panel .rs-range::-moz-range-track { height: 10px; border-radius: 5px; }
+html.u2 #rs-panel .rs-range::-moz-range-thumb { width: 30px; height: 30px; background: #fff; border: 0; }
+html.u2 #rs-panel .rs-grp { margin-top: 14px; background: #1a1a1e; border: 1px solid rgba(255,255,255,.07); border-radius: 20px; }
+html.u2 #rs-panel .rs-row { height: 52px; color: #fff; font-size: 16px; }
+html.u2 #rs-panel .rs-tile { background: rgba(255,255,255,.1); border-radius: 50%; width: 30px; height: 30px; color: #fff; }
+html.u2 #rs-panel .rs-save { margin-top: 14px; height: 54px; border-radius: 27px; background: var(--rs-c); color: rgba(0,0,0,.82); border: 0; font-size: 18px; letter-spacing: -.02em; }
 
 /* ===== Rate / search (draft 12): pill search, bare rows with hairlines, bold chips, white Rate pills ===== */
 html.u2 #view-rate .pg-sub { display: none; }
@@ -73,12 +93,13 @@ html.u2 #rate-search-slot .s-tag { padding-bottom: 3px; box-sizing: border-box; 
   html.u2 #view-album-detail .ap-stat span { font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--u2-t3); }
   html.u2 #view-album-detail .tracks-head { display: flex; justify-content: space-between; align-items: baseline; margin: 30px 0 6px; font: 700 28px/1 var(--font-display); letter-spacing: -.04em; color: var(--u2-t3); text-transform: none; }
   html.u2 #detail-tracks { background: none; border-radius: 0; margin-top: 4px; overflow: visible; }
-  html.u2 #detail-tracks .song-row { padding: 0; gap: 16px; min-height: 76px; box-shadow: none; position: relative; }
-  html.u2 #detail-tracks .song-row + .song-row::before { content: ""; position: absolute; left: 66px; right: 0; top: 0; height: 1px; background: rgba(255,255,255,.09); }
-  html.u2 #detail-tracks .song-row button.idx { width: 50px; height: 50px; border-radius: 50%; background: rgba(255,255,255,.08); color: var(--u2-t2); font-size: 18px; flex: none; }
-  html.u2 #detail-tracks .song-row .song-name { font: 600 19px/1.2 var(--font-display); letter-spacing: -.03em; }
-  html.u2 #detail-tracks .song-chip { min-width: 62px; height: 42px; border-radius: 14px; font: 700 21px/42px var(--font-display); letter-spacing: -.03em; }
-  html.u2 #detail-tracks .song-chip.none { border: 1.5px dashed rgba(255,255,255,.3); color: #fff; font: 600 17px/39px var(--font-display); padding: 0 14px; border-radius: 14px; }
+  html.u2 #detail-tracks .song-row { padding: 0; gap: 12px; min-height: 52px; box-shadow: none; position: relative; }
+  html.u2 #detail-tracks .song-row + .song-row::before { content: ""; position: absolute; left: 48px; right: 0; top: 0; height: 1px; background: rgba(255,255,255,.09); }
+  html.u2 #detail-tracks .song-row button.idx { width: 36px; height: 36px; border-radius: 50%; background: rgba(255,255,255,.08); color: var(--u2-t2); font-size: 15px; flex: none; }
+  html.u2 #detail-tracks .song-row .song-meta { padding: 7px 0; }
+  html.u2 #detail-tracks .song-row .song-name { font: 600 16px/1.2 var(--font-display); letter-spacing: -.03em; }
+  html.u2 #detail-tracks .song-chip { min-width: 50px; height: 34px; border-radius: 11px; font: 700 17px/34px var(--font-display); letter-spacing: -.03em; }
+  html.u2 #detail-tracks .song-chip.none { border: 1.5px dashed rgba(255,255,255,.3); color: #fff; font: 600 15px/31px var(--font-display); padding: 0 12px; border-radius: 11px; }
 }
 html.u2 #view-album-detail .rv h3, html.u2 #view-album-detail .rv .rv-h { font: 700 30px/1 var(--font-display); letter-spacing: -.045em; }
 @media (max-width: 699px) { html.u2 #view-album-detail .tracks-head { font: 600 17px/1 var(--font-body); letter-spacing: 0; color: var(--u2-t3); margin: 28px 0 8px; } }
@@ -102,7 +123,7 @@ html.u2 #detail-reviews .rv-meta { margin-top: 2px; }
 html.u2 #detail-reviews .rv-who { align-items: flex-start; }
 
 /* ===== Song row expanded (songs are /10): fat gradient slider, white thumb, big score ===== */
-html.u2 #detail-tracks .song-row.open .song-rate { padding: 0 0 18px 66px; gap: 14px; align-items: center; }
+html.u2 #detail-tracks .song-row.open .song-rate { padding: 0 0 12px 48px; gap: 14px; align-items: center; }
 html.u2 #detail-tracks .song-slider { height: 34px; }
 html.u2 #detail-tracks .song-slider::-webkit-slider-runnable-track { height: 14px; border-radius: 7px; }
 html.u2 #detail-tracks .song-slider::-webkit-slider-thumb { width: 32px; height: 32px; margin-top: -9px; background: #fff; border: 0; box-shadow: 0 3px 12px rgba(0,0,0,.5); }
@@ -120,8 +141,6 @@ html.u2 .reveal-num span { display: none; }
 html.u2 .reveal-name { order: 4; font: 400 22px/1.2 var(--font-body); color: var(--u2-t2); letter-spacing: -.01em; margin: 0; }
 html.u2 .reveal-artist, html.u2 .reveal-scale { display: none; }
 
-/* Preview under UI2: sits on its own line under the record row, left-aligned with the title */
-html.u2 #rs-panel .rs-pv { justify-content: flex-start; margin: 12px 0 0 86px; }
 
 /* ===== Rate search: Albums / Songs switch and the "already rated" chip (1.01) ===== */
 html.u2 #rate-search-slot .srch-seg { margin: 0 0 14px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.08); }
@@ -231,10 +250,23 @@ html.u2 #view-rate .rx-shelf-row .rx-chev { flex: none; color: var(--u2-t3); }
 /* 1.0.1 build 5 alignment (owner): */
 /* the score in an already-rated result's badge, centred both ways (the block/line-height:0 rule above it set the Rate pill) */
 html.u2 #rate-search-slot .s-tag.s-mine { display: flex; align-items: center; justify-content: center; line-height: 1; padding: 0 10px; font-variant-numeric: tabular-nums; }
-/* the rating sheet: sleeve + title/artist as one centred group, and Preview + Apple Music centred under it (same sizes) */
-html.u2 #rs-panel .rs-rec { display: grid; grid-template-columns: 72px auto; grid-template-rows: auto auto; column-gap: 14px; row-gap: 2px;
-  justify-content: center; align-content: center; text-align: left; max-width: 100%; }
-html.u2 #rs-panel .rs-rec .rs-art { grid-row: 1 / span 2; grid-column: 1; align-self: center; }
-html.u2 #rs-panel .rs-rec h3 { grid-column: 2; grid-row: 1; align-self: end; margin: 0; min-width: 0; max-width: calc(100vw - 150px); }
-html.u2 #rs-panel .rs-rec p { grid-column: 2; grid-row: 2; align-self: start; margin: 0; min-width: 0; max-width: calc(100vw - 150px); }
-html.u2 #rs-panel .rs-pv { justify-content: center; margin: 14px 0 0; }
+/* (the 1.0.1 build 5 sleeve + title group and centred Preview row live in the Rate sheet block at the top) */
+
+/* Rate sheet with the keyboard up (writing a note): the sheet stands on the keys (#rs-modal's own inset
+   padding outranked the shared .modal lift, so the note used to sit under the keyboard); the sleeve shrinks,
+   and Preview, the slider and the big Save step aside (the ✓ in the bar saves, as Done does in an iOS
+   nav bar; Return puts the keys away and they come back) so the record, the score and the note fit above it. */
+html.u2 body.kb-up #rs-modal { padding-bottom: calc(var(--kb, 0px) + 8px); }
+html.u2 body.kb-up #rs-modal .rs-panel { --rs-art: 64px; }
+html.u2 body.kb-up #rs-panel .rs-rec h3 { margin-top: 8px; font-size: 17px; -webkit-line-clamp: 1; }
+html.u2 body.kb-up #rs-panel .rs-pv, html.u2 body.kb-up #rs-panel .rs-slide, html.u2 body.kb-up #rs-panel .rs-save { display: none; }
+html.u2 body.kb-up #rs-panel .rs-sc { margin-top: 8px; }
+
+/* ===== Compact song rows (2026-12-12): more songs on a screen. Song results 52px with 40px
+   sleeves; on the album page the 36px number circle and 34px score chip keep a 44px touch
+   area through an invisible ::after, so the smaller look costs no tap accuracy. ===== */
+html.u2 #rate-search-slot .suggestion.is-song { min-height: 52px; padding: 6px 0; }
+html.u2 #rate-search-slot .suggestion.is-song img { width: 40px; height: 40px; border-radius: 9px; }
+html.u2 #rate-search-slot .suggestion.is-song + .suggestion::before { left: 52px; }
+html.u2 #detail-tracks .song-row button.idx, html.u2 #detail-tracks .song-chip { position: relative; overflow: visible; }
+html.u2 #detail-tracks .song-row button.idx::after, html.u2 #detail-tracks .song-chip::after { content: ""; position: absolute; inset: -5px -4px; }

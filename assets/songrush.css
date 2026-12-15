@@ -1,0 +1,140 @@
+/* SONG RUSH (1.02). One full-screen sheet in the Arcade's language: true black,
+   the game's hue as a glow from the top, white capsule for the one action. */
+#sr-modal { --sr-hue: #FF2D55; --gh: #FF2D55; }
+#sr-modal .modal-panel {
+  position: fixed; inset: 0; width: 100%; max-width: none; align-items: stretch; text-align: left; height: 100%; max-height: none; margin: 0; border: 0; border-radius: 0; box-shadow: none;
+  box-sizing: border-box; overflow: hidden; color: #fff;
+  padding: max(env(safe-area-inset-top, 0px), 12px) 18px max(env(safe-area-inset-bottom, 0px), 16px);
+  background: radial-gradient(130% 40% at 50% 0%, rgba(255,45,85,.30), transparent 74%), #000;
+}
+#sr-modal .modal-panel::before { display: none; }
+#sr-modal .modal-close {
+  position: absolute; left: 16px; right: auto; top: max(calc(env(safe-area-inset-top, 0px) + 4px), 16px); z-index: 6;
+  width: 40px; height: 40px; border-radius: 20px; font-size: 22px; line-height: 1; color: #fff;
+  background: rgba(40,40,44,.62); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,.12);
+}
+#sr-modal [hidden] { display: none !important; }
+#sr-modal .sr-btn { height: 52px; padding: 0 18px; border-radius: 26px; border: 1px solid rgba(255,255,255,.08); background: #1c1c1f; color: #fff; font: 600 16px/1 var(--font-body, inherit); flex: 1; min-width: 0; }
+#sr-modal .sr-btn:active, #sr-modal .btn-primary:active { transform: scale(.97); }
+#sr-modal .btn-primary { background: #fff; color: #000; border: 0; border-radius: 999px; font: 700 17px/1 var(--font-body, inherit); box-shadow: none; height: 56px; width: 100%; }
+#sr-modal .btn-primary:disabled { opacity: .35; }
+#sr-modal .sr-kicker { display: block; font: 700 11px/1 var(--font-body, inherit); letter-spacing: .12em; text-transform: uppercase; color: var(--sr-hue); }
+
+/* ---- lobby ---- */
+#sr-modal .sr-lobby { display: flex; flex-direction: column; height: 100%; }
+#sr-modal .sr-lobby .modal-head { display: block; text-align: left; padding: 58px 4px 0; margin: 0 0 18px; }
+#sr-modal .sr-lobby .modal-head .mh-emoji { display: none; }
+#sr-modal .sr-lobby .modal-head h2 { font: 700 44px/1 var(--font-display, inherit); letter-spacing: -.05em; margin: 0; }
+#sr-modal .sr-lobby .modal-head p { font-size: 17px; margin: 8px 0 0; color: rgba(255,255,255,.6); }
+/* 1.0.2: the lobby is a picker: Search | Popular (Guess from Tracklist's own
+   picker, window.GamePicker), the chosen artist, Start. No artist card, no deal.
+   It ends above the keyboard so a search's results stay reachable. */
+#sr-modal .sr-lobby { height: calc(100% - var(--kb, 0px)); min-height: 0; }
+#sr-modal .sr-seg { display: flex; flex: none; width: 100%; box-sizing: border-box; margin: 0 0 14px; padding: 4px; border-radius: 999px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.08); }
+#sr-modal .sr-seg button { flex: 1; height: 38px; border: 0; border-radius: 999px; background: none; color: rgba(255,255,255,.7); font: 600 15px/1 var(--font-body, inherit); }
+#sr-modal .sr-seg button.active { background: #fff; color: #000; }
+#sr-modal .sr-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+#sr-modal .sr-pick-in { height: 50px; box-sizing: border-box; padding: 0 44px 0 20px; border-radius: 25px; border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.07); color: #fff; font: 500 17px/1 var(--font-body, inherit); -webkit-appearance: none; appearance: none; }
+#sr-modal .sr-pick-in:focus { outline: none; border-color: rgba(255,45,85,.7); box-shadow: none; }
+#sr-modal .sr-pick-in::-webkit-search-cancel-button { -webkit-appearance: none; }
+#sr-modal .g-spinner { top: 17px; right: 18px; }
+#sr-modal .sr-list { flex: 1; min-height: 0; overflow-y: auto; margin-top: 10px; padding-bottom: 6px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+#sr-modal .sr-list::-webkit-scrollbar { display: none; }
+#sr-modal .sr-h { margin: 6px 4px 6px; font: 700 11px/1 var(--font-body, inherit); letter-spacing: .12em; text-transform: uppercase; color: rgba(255,255,255,.45); }
+#sr-modal .sr-hint { margin: 18px 4px; font: 500 15px/1.4 var(--font-body, inherit); color: rgba(255,255,255,.5); }
+#sr-modal .sr-row { display: flex; width: 100%; min-height: 54px; box-sizing: border-box; padding: 9px 14px; border: 0; border-bottom: 1px solid rgba(255,255,255,.07); border-radius: 0; background: none; color: #fff; text-align: left; cursor: pointer; }
+#sr-modal .sr-row .g-sugg-name { font: 600 16px/1.25 var(--font-body, inherit); }
+#sr-modal .sr-row .g-sugg-genre { margin-top: 2px; font-size: 13px; color: rgba(255,255,255,.5); }
+#sr-modal .sr-row.sel { background: rgba(255,45,85,.16); border-radius: 14px; border-bottom-color: transparent; }
+#sr-modal .sr-row.sel .g-sugg-name::after { content: " ✓"; color: var(--sr-hue); }
+#sr-modal .sr-pop { flex: 1; min-height: 0; max-height: none; align-content: start; padding-bottom: 6px; }
+#sr-modal .sr-pop .g-pop-a.g-pop-t { border-color: rgba(255,255,255,.08); background: rgba(255,255,255,.06); color: #fff; font-size: 14px; }
+#sr-modal .sr-pop .g-pop-a.g-pop-t.sel { border-color: var(--sr-hue); background: rgba(255,45,85,.16); }
+#sr-modal .sr-pop .g-pop-a.g-pop-t:active { transform: scale(.97); }
+#sr-modal .sr-foot { flex: none; padding-top: 10px; }
+#sr-modal .sr-ready { min-height: 20px; margin: 0 4px 10px; font: 500 14px/1.4 var(--font-body, inherit); color: rgba(255,255,255,.55); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#sr-modal .sr-ready b { color: #fff; font-weight: 700; }
+#sr-modal .sr-err { color: #FF9F0A; }
+#sr-modal .sr-link { background: none; border: 0; padding: 0; color: #fff; font: inherit; text-decoration: underline; text-underline-offset: 3px; }
+#sr-modal .sr-lobby .modal-head { margin-bottom: 16px; }
+
+/* ---- play: everything above the keyboard ---- */
+/* Sized to what is visible: --vv-top/--vv-h are the visible area while a keyboard is up
+   (web: the visual viewport, so a Safari pan never hides the clock; the app: set once on
+   keyboardWillShow). The web gets no transition (it would trail the keyboard's own frames);
+   the app transitions with the keyboard, like every sheet (interactions.css). */
+#sr-modal .sr-stage { position: absolute; left: 0; right: 0; top: var(--vv-top, 0px); bottom: auto; height: var(--vv-h, calc(100% - var(--kb, 0px))); width: 100%; max-width: none; align-items: stretch; text-align: left; display: flex; flex-direction: column; box-sizing: border-box;
+  padding: max(calc(env(safe-area-inset-top, 0px) + 4px), 16px) 18px 12px; }
+html.is-native #sr-modal .sr-stage { transition: height .25s cubic-bezier(.2, .8, .25, 1); }
+#sr-modal .sr-play-artist { height: 40px; display: flex; align-items: center; justify-content: center; padding: 0 52px; font: 700 17px/1 var(--font-display, inherit); letter-spacing: -.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#sr-modal .sr-hud { display: flex; align-items: center; gap: 16px; margin: 14px 2px 10px; }
+#sr-modal .sr-ring { position: relative; width: 74px; height: 74px; flex: none; display: grid; place-items: center; --sr-p: 1; }
+#sr-modal .sr-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+#sr-modal .sr-ring circle { fill: none; stroke-width: 5; }
+#sr-modal .sr-ring-t { stroke: rgba(255,255,255,.1); }
+#sr-modal .sr-ring-f { stroke: #fff; stroke-linecap: round; stroke-dasharray: calc(var(--sr-p) * 100) 100; }
+#sr-modal .sr-ring b { font: 800 28px/1 var(--font-display, inherit); letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+#sr-modal .sr-hud.sr-low .sr-ring-f { stroke: var(--sr-hue); }
+#sr-modal .sr-hud.sr-low .sr-ring b { color: var(--sr-hue); animation: srPulse 1s ease-in-out infinite; }
+#sr-modal .sr-scorebox { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+#sr-modal .sr-score { display: block; font: 800 46px/1 var(--font-display, inherit); letter-spacing: -.055em; font-variant-numeric: tabular-nums; }
+#sr-modal .sr-score.sr-bump { animation: srBump .32s cubic-bezier(.2,.9,.3,1.4); }
+#sr-modal .sr-scorebox > span { font: 500 14px/1 var(--font-body, inherit); color: rgba(255,255,255,.55); }
+#sr-modal .sr-scorebox > span b { color: #fff; font-weight: 700; }
+#sr-modal .sr-streak { align-self: flex-start; margin: 0 0 8px 2px; height: 26px; padding: 0 12px; border-radius: 13px; display: inline-flex; align-items: center; background: var(--sr-hue); color: #fff; font: 700 13px/1 var(--font-body, inherit); animation: srIn .25s ease backwards; }
+#sr-modal .sr-chips { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 7px; padding: 2px; scrollbar-width: none; -webkit-mask-image: linear-gradient(180deg, #000 82%, transparent); mask-image: linear-gradient(180deg, #000 82%, transparent); }
+#sr-modal .sr-chips::-webkit-scrollbar { display: none; }
+#sr-modal .sr-chip { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; box-sizing: border-box; height: 34px; padding: 0 13px; border-radius: 17px; background: rgba(255,255,255,.1); font: 600 15px/1 var(--font-body, inherit); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#sr-modal .sr-chip:not(.sr-static) { animation: srChip .42s cubic-bezier(.2,.9,.3,1.25) backwards; }
+#sr-modal .sr-chip:first-child:not(.sr-static) { background: #fff; color: #000; }
+#sr-modal .sr-chip span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#sr-modal .sr-chip i { flex: none; font-style: normal; font-size: 12px; font-weight: 700; color: rgba(255,255,255,.55); }
+#sr-modal .sr-chip:first-child:not(.sr-static) i { color: var(--sr-hue); }
+#sr-modal .sr-chip.sr-deep { box-shadow: inset 0 0 0 1.5px var(--sr-hue); }
+#sr-modal .sr-dock { flex: none; padding-top: 6px; }
+#sr-modal .sr-note { height: 20px; text-align: center; font: 700 13px/20px var(--font-body, inherit); color: rgba(255,255,255,.7); opacity: 0; }
+#sr-modal .sr-note.sr-show { animation: srNote 1.1s ease forwards; }
+#sr-modal .sr-field { border-radius: 30px; background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); transition: box-shadow .2s ease, background .2s ease; }
+#sr-modal .sr-input { display: block; width: 100%; height: 58px; box-sizing: border-box; padding: 0 24px; border: 0; background: none; color: #fff; outline: none; font: 600 19px/1 var(--font-body, inherit); -webkit-appearance: none; border-radius: 30px; }
+#sr-modal .sr-input::placeholder { color: rgba(255,255,255,.35); }
+#sr-modal .sr-field.sr-ok { animation: srOk .45s ease; }
+#sr-modal .sr-field.sr-dup { animation: srShake .32s ease; box-shadow: inset 0 0 0 1.5px #FF9F0A; }
+#sr-modal .sr-field.sr-no { animation: srShake .32s ease; box-shadow: inset 0 0 0 1.5px #FF453A; }
+#sr-modal .sr-count { position: absolute; left: 0; right: 0; top: var(--vv-top, 0px); height: var(--vv-h, calc(100% - var(--kb, 0px))); display: grid; place-items: center; pointer-events: none; font: 800 140px/1 var(--font-display, inherit); letter-spacing: -.06em; color: #fff; text-shadow: 0 0 60px rgba(255,45,85,.6); }
+#sr-modal .sr-count.sr-tick { animation: srCount .5s cubic-bezier(.2,.8,.2,1) both; }
+
+/* ---- result ---- */
+#sr-modal .sr-over { height: 100%; overflow-y: auto; box-sizing: border-box; padding: 64px 4px 8px; display: flex; flex-direction: column; scrollbar-width: none; }
+#sr-modal .sr-over::-webkit-scrollbar { display: none; }
+#sr-modal .sr-o-score { display: flex; align-items: flex-end; gap: 12px; margin-top: 10px; flex-wrap: wrap; }
+#sr-modal .sr-o-score b { font: 800 84px/.9 var(--font-display, inherit); letter-spacing: -.065em; font-variant-numeric: tabular-nums; animation: srIn .5s cubic-bezier(.2,.8,.2,1) backwards; }
+#sr-modal .sr-o-badge { margin-bottom: 10px; height: 28px; padding: 0 12px; border-radius: 14px; display: inline-flex; align-items: center; background: var(--sr-hue); font: 700 13px/1 var(--font-body, inherit); animation: srPop .5s .25s cubic-bezier(.2,.9,.3,1.5) backwards; }
+#sr-modal .sr-o-best { min-height: 18px; margin-top: 8px; font: 500 14px/1.3 var(--font-body, inherit); color: rgba(255,255,255,.55); }
+#sr-modal .sr-o-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 22px 0 0; }
+#sr-modal .sr-o-stats div { padding: 14px 12px; border-radius: 20px; background: #141416; display: flex; flex-direction: column; gap: 6px; }
+#sr-modal .sr-o-stats b { font: 800 26px/1 var(--font-display, inherit); letter-spacing: -.04em; }
+#sr-modal .sr-o-stats small { font-size: 14px; color: rgba(255,255,255,.45); font-weight: 600; letter-spacing: 0; }
+#sr-modal .sr-o-stats span { font: 500 12px/1 var(--font-body, inherit); color: rgba(255,255,255,.55); }
+#sr-modal .sr-o-missed { margin-top: 22px; }
+#sr-modal .sr-o-missed h4 { margin: 0 0 8px; font: 700 11px/1 var(--font-body, inherit); letter-spacing: .12em; text-transform: uppercase; color: rgba(255,255,255,.5); }
+#sr-modal .sr-o-missed p { margin: 0; font: 500 15px/1.5 var(--font-body, inherit); color: rgba(255,255,255,.85); }
+#sr-modal .sr-o-missed p { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+#sr-modal .sr-o-missed p span { white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+#sr-modal .sr-o-got { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 18px; }
+#sr-modal .sr-o-got .sr-chip { height: 30px; font-size: 13px; padding: 0 11px; }
+#sr-modal .sr-o-actions { margin-top: auto; padding-top: 22px; display: flex; flex-direction: column; gap: 10px; }
+#sr-modal .sr-o-actions .sr-btn { flex: none; }
+
+@keyframes srIn { from { opacity: 0; transform: translateY(8px); } }
+@keyframes srPulse { 50% { transform: scale(1.12); } }
+@keyframes srBump { 40% { transform: scale(1.12); color: var(--sr-hue); } }
+@keyframes srChip { from { opacity: 0; transform: translateY(14px) scale(.85); } }
+@keyframes srNote { 0% { opacity: 0; transform: translateY(4px); } 15%, 70% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@keyframes srOk { 0% { background: rgba(48,209,88,.35); box-shadow: inset 0 0 0 1.5px #30D158; } 100% { background: rgba(255,255,255,.08); } }
+@keyframes srShake { 20% { transform: translateX(-7px); } 45% { transform: translateX(6px); } 70% { transform: translateX(-3px); } }
+@keyframes srCount { from { opacity: 0; transform: scale(1.5); } to { opacity: 1; transform: scale(1); } }
+@keyframes srPop { from { opacity: 0; transform: scale(.6); } }
+@media (prefers-reduced-motion: reduce) {
+  #sr-modal *, #sr-modal *::before, #sr-modal *::after { animation: none !important; transition: none !important; }
+  #sr-modal .sr-note.sr-show { opacity: 1; }
+}

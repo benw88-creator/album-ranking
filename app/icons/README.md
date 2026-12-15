@@ -8,4 +8,8 @@
 Live icon: `app/ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png` (festive for 1.0.1).
 
 **After Christmas:** `cp app/icons/original-1024.png app/ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png`,
-bump the build number, ship an update. In the production repo the AppIcon file is the same path.
+bump the build number, ship an update. Then `cd scripts && node make-app-icons.mjs` so the App Icon page's VINALL tile previews the restored primary. In the production repo the AppIcon file is the same path.
+
+**Alternate icons (VINALL ∞, 1.0.2 Lab):** `alternates/<name>.webp` are the owner's supplied masters, kept byte-for-byte.
+`cd scripts && node make-app-icons.mjs` builds `AppIcon-<Name>.appiconset` (frame trimmed, no pixel edits) and the web previews.
+See `docs/handover/APPICONS-1.02.md`.

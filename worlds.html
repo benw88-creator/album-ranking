@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Listening Worlds · Lab preview</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: #fff; font: 13px -apple-system, system-ui, sans-serif; overflow: hidden; }
+  #w { position: fixed; inset: 0; }
+  #hud { position: fixed; left: 8px; right: 8px; top: max(8px, env(safe-area-inset-top)); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; z-index: 2; }
+  #hud button { background: rgba(0,0,0,.45); color: #fff; border: 1px solid rgba(255,255,255,.25); border-radius: 14px; padding: 5px 10px; font: inherit; }
+  #hud button.on { background: rgba(255,179,64,.85); color: #000; }
+  #fps { margin-left: auto; background: rgba(0,0,0,.5); border-radius: 8px; padding: 3px 7px; font-variant-numeric: tabular-nums; }
+  #safe { position: fixed; border: 1px dashed rgba(255,255,255,.7); pointer-events: none; z-index: 1; display: none; }
+  body.clean #hud { display: none; }
+</style>
+</head>
+<body>
+<div id="w"></div>
+<div id="safe"></div>
+<div id="hud"><span id="fps">–</span></div>
+<script>document.write('<script src="/assets/rx/rx-world.js?x=' + Date.now() + '"><\/script>');</script>
+<script>
+(function () {
+  'use strict';
+  // ?w=city|wild|summit|lounge|outlands  ?still=1  ?intro=1  ?t=<s> (frozen, dev)  ?grain=0  ?par=x,y  ?safe=1  ?clean=1
+  var q = new URLSearchParams(location.search), host = document.getElementById('w'), hud = document.getElementById('hud');
+  var id = q.get('w') || 'city', api = null;
+  if (q.get('clean') === '1') document.body.classList.add('clean');
+  function opts() {
+    var o = { still: q.get('still') === '1', intro: q.get('intro') === '1', keep: q.has('t') };
+    if (q.has('t')) o.at = +q.get('t');
+    if (q.get('grain') === '0') o.grain = false;
+    if (q.has('par')) o.par = q.get('par').split(',').map(Number);
+    o.onReady = function () { document.documentElement.setAttribute('data-ready', id); };
+    return o;
+  }
+  function safe() {
+    var el = document.getElementById('safe'), W = RxWorld.WORLDS[id];
+    if (q.get('safe') !== '1') return;
+    // map painting UV to screen under cover-fit with the world's crop centre (ignores the GL overscan)
+    var sw = innerWidth, sh = innerHeight, A = 941 / 1672, sa = sw / sh, wf = sa < A ? sa / A : 1, hf = sa < A ? 1 : A / sa;
+    var cx = Math.min(Math.max(W.fx, wf / 2), 1 - wf / 2), x0 = cx - wf / 2, y0 = 0.5 - hf / 2;
+    var b = W.safe;
+    el.style.display = 'block';
+    el.style.left = ((b[0] - x0) / wf * sw) + 'px'; el.style.width = ((b[2] - b[0]) / wf * sw) + 'px';
+    el.style.top = ((b[1] - y0) / hf * sh) + 'px'; el.style.height = ((b[3] - b[1]) / hf * sh) + 'px';
+  }
+  function go(n) { if (api) api.stop(); host.innerHTML = ''; id = n; api = RxWorld.mount(host, id, opts()); window.__rxw = api; if (api.mode === 'still') setTimeout(function () { document.documentElement.setAttribute('data-ready', id); }, 1500); mark(); safe(); }
+  function mark() { [].forEach.call(hud.querySelectorAll('button'), function (b) { b.classList.toggle('on', b.dataset.w === id); }); }
+  Object.keys(RxWorld.WORLDS).forEach(function (k) {
+    var b = document.createElement('button'); b.type = 'button'; b.dataset.w = k; b.textContent = RxWorld.WORLDS[k].name;
+    b.onclick = function () { q.set('w', k); history.replaceState(null, '', '?' + q); go(k); };
+    hud.insertBefore(b, document.getElementById('fps'));
+  });
+  go(id);
+  setInterval(function () { document.getElementById('fps').textContent = (api.mode === 'gl' ? api.fps().toFixed(0) + ' fps' : api.mode); }, 500);
+})();
+</script>
+</body>
+</html>

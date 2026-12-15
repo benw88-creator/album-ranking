@@ -235,7 +235,7 @@ export default async function handler(req, res) {
 
   try {
     const pool = await poolP;
-    if (!Array.isArray(pool)) { res.status(502).json({ error: 'Could not read the crate' }); return; }
+    if (!Array.isArray(pool)) { res.status(502).json({ error: 'Could not read the ratings' }); return; }
     if (!pool.length) { res.status(200).json({ items: [] }); return; }
 
     /* Older than STALE_DAYS used to come back null, so every record went

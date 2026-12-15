@@ -207,13 +207,14 @@ No tracking of any kind — answer **No** to "Used for Tracking" on every data t
 | User content — other | Yes | Yes | App Functionality + Product Personalization (ratings, notes, lore answers, comments, reports, imported listening history) |
 | User ID | Yes | Yes | App Functionality |
 | Product interaction | Yes | Yes | Analytics, App Functionality and Product Personalization |
-| Crash data | Yes | **No** | Analytics (anonymous crashes accepted by design) |
-| Phone, address, location, search/browsing history, device ID, performance data, purchases, financial info, contacts, health, sensitive info | No | — | — |
+| Crash data | Yes | **Yes** | App Functionality (`client_errors` rows carry `user_id` and the user agent when signed in) |
+| Device ID | Yes (if push is allowed) | Yes | App Functionality (APNs device token in `push_devices`; conservative: Apple's definition is ambiguous for push tokens) |
+| Phone, address, location, search/browsing history, performance data, purchases, financial info, contacts, health, sensitive info | No | — | — |
 
 Notes:
 - 1.01: if onboarding v3 ships (D1), **Name** also covers the first name typed during set-up (`assets/onb.js:171`, stored in auth metadata), and **Other User Content** covers the picked artists (`crate_taste_artists_v1`) and the streak goal (`streak_goals`). The answers (Yes / linked / App Functionality) do not change. If the derived username stays (gap A2), the name is also shown to others: keep "Linked to you" and re-read the label's definitions.
 - Photos only applies if avatar upload is still live — it is (`Cloud.uploadAvatar`).
-- Crash data (`client_errors`) is explicitly *not* linked to identity — logged-out crashes are accepted too.
+- 1.02 (2026-12-15): Crash data is **linked** (the row stores `user_id` when signed in; the old "not linked" answer was wrong). The app now ships `app/ios/App/App/PrivacyInfo.xcprivacy` with the same answers: change both together. Time zone (`push_devices.tz`, quiet hours) is not location. Preview plays add to `listening_plays` (Product interaction).
 - Product interaction genuinely covers two purposes (`analytics_events` + `listening_plays`); understating it to just one is the kind of thing Apple flags.
 
 ### Google Play Data Safety (if also submitting there)

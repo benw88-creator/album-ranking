@@ -102,7 +102,7 @@
       if (totalPlays() < 2 && !visited('games')) out.push({ id: 'arcade', hue: 'var(--c-violet)', ico: 'trophy',
         kicker: 'Arcade', title: 'Eleven music games', cta: 'Play', act: function () { go('games'); } });
       if (c >= 25 && !plays('bidwar')) out.push({ id: 'bidwar', hue: 'var(--c-pink)', ico: 'trophy',
-        kicker: 'Bid Wars', title: 'Challenge a friend', cta: 'Start one', act: function () { go('wars'); } });
+        kicker: 'Search Snipe', title: 'Challenge a friend', cta: 'Start one', act: function () { go('wars'); } });
       if (c >= 1 && document.getElementById('dm-toggle')) out.push({ id: 'missions', hue: 'var(--gold)', ico: 'check', where: ['home'],
         kicker: 'Daily missions', title: 'Three goals, every day', cta: 'Show me',
         act: function () { var t = document.getElementById('dm-toggle'); if (t) { window.scrollTo({ top: 0, behavior: 'smooth' }); setTimeout(function () { t.click(); }, 300); } } });
@@ -145,7 +145,8 @@
     return null;
   }
   function retire(id, how) { var s = read(); s.d = s.d || {}; s.d[id] = how || 1; write(s); }
-  function busy() { return !!document.querySelector('.modal.open, .activity.open, .onb.open, .celebrate.show, .lvl-pop'); }
+  // The Calendar is a full-screen overlay (html.cal-on): a prompt over it would cover its bar and act behind it.
+  function busy() { return document.documentElement.classList.contains('cal-on') || !!document.querySelector('.modal.open, .activity.open, .onb.open, .onb2.open, .celebrate.show'); }  // .onb2: onboarding v3 (a prompt drew over its back chevron and wordmark)
 
   function remove() {
     clearTimeout(openT);

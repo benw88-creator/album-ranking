@@ -392,14 +392,14 @@ test.describe('390x844 touch, keyboard simulated through the native keyboard eve
   });
 });
 
-// Privacy v1.10 (1.01): the policy promises an in-app line when what we store changes.
-test('privacy v1.10 notice: shown once to an account made before it, never again; never to a new account', async ({ page }) => {
+// Privacy v1.11 (1.02): the policy promises an in-app line when what we store changes.
+test('privacy v1.11 notice: shown once to an account made before it, never again; never to a new account', async ({ page }) => {
   await page.addInitScript('window.__vinallPolicy = true;');
   await restored(page, { owner: UID, local: { crate_onboard_v1: { done: true, step: 5, v: 2 } } });
   await expect(page.locator('#ask-modal')).toHaveClass(/open/, { timeout: 15000 });
   await expect(page.locator('#ask-title')).toHaveText('Privacy policy updated');
   await page.locator('#ask-no').click();
-  expect(await page.evaluate(() => localStorage.getItem('vinall_policy_seen'))).toBe('1.10');
+  expect(await page.evaluate(() => localStorage.getItem('vinall_policy_seen'))).toBe('1.11');
   await page.reload();
   await page.evaluate(() => Cloud.ready);
   await page.waitForTimeout(1500);

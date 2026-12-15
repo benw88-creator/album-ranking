@@ -60,17 +60,11 @@ test('a hand held still stops the record and pushes nothing on release', async (
   await expect(page.locator('#onb-rpm b')).toHaveText('33', { timeout: 6000 });
 });
 
-test('the finale says Let’s go! and no level-up appears before or after it', async ({ page }) => {
+test('the finale says Let’s go! and nothing is announced after it', async ({ page }) => {
   await openTutorial(page);
-  await page.evaluate(() => { Wallet.levelUp(3, 1); Wallet.levelUp(5, 3); });
-  await page.waitForTimeout(600);
-  await expect(page.locator('.lvl-pop')).toHaveCount(0);
   await page.evaluate(() => Onboard._go('finale'));
   await expect(page.locator('.onb-fin .onb-h')).toHaveText('Let’s go!');
   await expect(page.locator('#onb-body')).not.toContainText('Your turn');
-  await page.evaluate(() => Wallet.levelUp(6, 5));
-  await page.waitForTimeout(400);
-  await expect(page.locator('.lvl-pop')).toHaveCount(0);
   await page.locator('#onb-go').click();
   // Levels were removed (owner, 2026-12-06): nothing is announced after the tutorial either.
   await page.waitForTimeout(1800);
@@ -113,48 +107,18 @@ test('Earworm solved on the second guess is a win', async ({ page }) => {
   expect(day.r).toBe('W'); expect(day.gs.length).toBe(2);
 });
 
-test('no Earworm or Daily Drop answer ever needs a numeral, on any day', async ({ page }) => {
+test('no Earworm answer ever needs a numeral, on any day', async ({ page }) => {
   await start(page);
   const res = await page.evaluate(() => {
-    const bad = [], seen = { ew: new Set(), album: new Set(), song: new Set() };
+    const bad = [], seen = { ew: new Set() };
     for (let d = 0; d < 1500; d++) {
-      const e = __ewDailyTitle(d), a = __dropAnswerOn('album', d), s = __dropAnswerOn('song', d);
-      [[e, 'ew'], [a, 'album'], [s, 'song']].forEach(([t, k]) => { if (!t || /\p{N}/u.test(t)) bad.push(k + ':' + t); else seen[k].add(t); });
+      const e = __ewDailyTitle(d);
+      [[e, 'ew']].forEach(([t, k]) => { if (!t || /\p{N}/u.test(t)) bad.push(k + ':' + t); else seen[k].add(t); });
     }
     for (let i = 0; i < 300; i++) { const t = __ewRandomTitle(); if (!t || /\p{N}/u.test(t)) bad.push('random:' + t); }
-    // Records with numerals stay in the Drop list as guesses.
-    const numericInPool = __dropPool('album').concat(__dropPool('song')).filter(n => /\p{N}/u.test(n)).length;
-    return { bad, numericInPool, ew: seen.ew.size, album: seen.album.size, song: seen.song.size };
+    return { bad, ew: seen.ew.size };
   });
   expect(res.bad).toEqual([]);
-  expect(res.numericInPool).toBeGreaterThan(0);
   expect(res.ew).toBeGreaterThan(50);
-  expect(res.album).toBeGreaterThan(50);
-  expect(res.song).toBeGreaterThan(50);
 });
 
-test('a Drop game saved against a numeral answer before the fix starts fresh, a stamped one is kept', async ({ page }) => {
-  await start(page);
-  // Find a day whose raw cycle pick had a numeral, and pretend it is today.
-  const info = await page.evaluate(() => {
-    const pool = __dropPool('album');
-    const raw = __dropRaw('album');
-    return { raw, rawName: pool[raw], today: __dropAnswer ? null : null };
-  });
-  // Today's raw pick may well be fine; the stale case is exercised directly.
-  await page.evaluate(() => {
-    const key = 'vinal_drop2_album_' + (() => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })();
-    // An unstamped game is only trusted when today's raw pick IS the answer.
-    localStorage.setItem(key, JSON.stringify({ g: [0, 1], done: false, won: false }));
-    window.__key = key;
-  });
-  await page.evaluate(() => openDailyDrop && openDailyDrop());
-  const rows = await page.locator('#drop-rows > *').count();
-  const rawIsAnswer = await page.evaluate(() => __dropPool('album')[__dropRaw('album')] === __dropAnswer());
-  expect(rows).toBe(rawIsAnswer ? 2 : 0);
-  // Stamped with a different record: always discarded.
-  await page.evaluate(() => { localStorage.setItem(__key, JSON.stringify({ g: [0, 1], done: false, won: false, a: -5 })); });
-  await page.evaluate(() => { document.querySelector('#drop-mode button[data-drop-mode="song"]').click(); document.querySelector('#drop-mode button[data-drop-mode="album"]').click(); });
-  expect(await page.locator('#drop-rows > *').count()).toBe(0);
-  expect(info.rawName).toBeTruthy();
-});

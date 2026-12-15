@@ -1,0 +1,69 @@
+/* Arcade challenges (assets/challenge.js). Every class is ac- prefixed; the
+   sheet itself is Social's (.sx-*). Each game tints it with --ac-c, its own
+   accent. Motion: opacity only; reduced motion gets none. */
+
+.ac-sheet { z-index: 240; }
+.ac-ic { width: 18px; height: 18px; flex: none; position: relative; display: inline-block; }
+/* Two arrows passing each other: the head-to-head mark, drawn, never an emoji. */
+.ac-ic::before { content: ''; position: absolute; inset: 0; background: var(--ac-c, var(--gold));
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 3.5 3 7.5l4 4M3 7.5h14M17 12.5l4 4-4 4M21 16.5H7'/%3E%3C/svg%3E") center / contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 3.5 3 7.5l4 4M3 7.5h14M17 12.5l4 4-4 4M21 16.5H7'/%3E%3C/svg%3E") center / contain no-repeat; }
+.sx-head > .ac-ic { width: 40px; height: 40px; border-radius: 12px; background: color-mix(in srgb, var(--ac-c, var(--gold)) 16%, transparent); }
+.sx-head > .ac-ic::before { inset: 10px; }
+.ac-row-go { flex: none; font-size: 14px; font-weight: 600; color: var(--ac-c, var(--gold)); }
+
+/* ---- start-screen strip ------------------------------------------------ */
+.ac-strip { display: flex; gap: 8px; margin-top: 12px; }
+.ac-strip .ac-go { flex: 1 1 auto; }
+.ac-strip .ac-box { flex: 0 0 auto; margin-left: auto; }
+.ac-strip .ac-go[hidden] { display: none; }
+.ac-strip[hidden] { display: none; }
+.ac-strip button { min-height: 44px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--ac-c, var(--gold)) 38%, transparent); background: color-mix(in srgb, var(--ac-c, var(--gold)) 9%, transparent); color: #fff; font: 600 15px/1 var(--font-body, system-ui); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 16px; min-width: 0; transition: background .15s, opacity .15s; }
+.ac-strip button span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ac-strip button:active { background: color-mix(in srgb, var(--ac-c, var(--gold)) 18%, transparent); }
+.ac-box { border-color: rgba(255,255,255,.1) !important; background: rgba(118,118,128,.16) !important; color: rgba(235,235,245,.8) !important; font-weight: 500 !important; }
+.ac-box b { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--ac-c, var(--gold)); color: #000; font-size: 12px; line-height: 20px; text-align: center; }
+.ac-box b[hidden] { display: none; }
+@media (hover: hover) { .ac-strip button:hover { background: color-mix(in srgb, var(--ac-c, var(--gold)) 15%, transparent); } }
+@media (hover: none) { .ac-strip button:hover { background: inherit; } }
+
+/* A challenge run names who it is against, on the game's own play screen. */
+.ac-banner { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 auto 10px; padding: 6px 12px; width: fit-content; max-width: 100%; border-radius: 999px; background: color-mix(in srgb, var(--ac-c, var(--gold)) 14%, transparent); color: #fff; font: 600 13px/1.2 var(--font-body, system-ui); }
+.ac-banner span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.ac-banner[hidden] { display: none; }
+
+/* ---- inbox rows -------------------------------------------------------- */
+.ac-row { cursor: default; }
+.ac-row.ac-focus { background: var(--sx-fill2); }
+.ac-who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ac-who b { font-size: 16px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ac-who small { font-size: 13px; color: var(--sx-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ac-acts { display: flex; gap: 6px; flex: none; align-items: center; }
+.sx-row .ac-act { flex: none; min-height: 32px !important; height: 32px; padding: 0 14px !important; font-size: 14px !important; width: auto; }
+.ac-no { border: 0; background: none; color: var(--sx-dim); font: 500 14px/1 var(--font-body, system-ui); padding: 8px 6px; cursor: pointer; }
+.ac-tag { flex: none; font-size: 13px; font-weight: 600; color: var(--sx-dim); white-space: nowrap; }
+.ac-tag.ac-won { color: #30d158; }
+.ac-tag.ac-lost { color: #ff453a; }
+.ac-tag.ac-draw { color: var(--gold, #FFB340); }
+.ac-tag.ac-off { color: var(--sx-faint); font-weight: 500; }
+
+/* ---- result card ------------------------------------------------------- */
+.ac-vs { margin: 14px auto 0; max-width: 360px; padding: 14px 16px 12px; border-radius: 18px; background: rgba(118,118,128,.14); border: 1px solid color-mix(in srgb, var(--ac-c, var(--gold)) 30%, transparent); text-align: center; animation: acIn .3s ease backwards; }
+.ac-vs-h { font: 700 17px/1.25 var(--font-body, system-ui); color: #fff; }
+.ac-won .ac-vs-h { color: #30d158; }
+.ac-lost .ac-vs-h { color: #ff453a; }
+.ac-draw .ac-vs-h { color: var(--gold, #FFB340); }
+.ac-vs-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: end; gap: 10px; margin-top: 10px; }
+.ac-vs-side { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.ac-vs-side small { font-size: 12px; color: rgba(235,235,245,.6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ac-vs-side b { font: 700 24px/1 var(--font-body, system-ui); font-variant-numeric: tabular-nums; color: #fff; }
+.ac-me b { color: var(--ac-c, var(--gold)); }
+.ac-vs-v { font-size: 12px; color: rgba(235,235,245,.4); padding-bottom: 4px; }
+.ac-vs-f { margin-top: 8px; font-size: 12px; color: rgba(235,235,245,.5); }
+.ac-vs-all { margin-top: 10px; border: 0; background: none; color: var(--ac-c, var(--gold)); font: 600 14px/1 var(--font-body, system-ui); padding: 8px 12px; cursor: pointer; }
+@keyframes acIn { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ac-vs { animation: none; } }
+html[data-motion="none"] .ac-vs { animation: none; }
+
+/* ---- boards: friends only, the no-friends state ---------------------- */
+.gb-empty .sx-empty { padding: 8px 8px 4px; }

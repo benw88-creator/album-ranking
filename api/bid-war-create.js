@@ -1,46 +1,35 @@
-// /api/bid-war-create — starts a Bid War, valuing each record by its total
-// Spotify streams: the sum of every track on the album.
+// /api/bid-war-create — starts a Bid War: five records from The Crate, each with
+// a sealed figure the players cannot see until the war settles.
 //
-// Why the value is computed here and not in Postgres or the browser:
-//
+// Why the figure is fetched here and not in Postgres or the browser:
 //   * Postgres cannot make the HTTP calls this needs.
-//   * The browser must not. A player who fetches the stream counts themselves
-//     knows what every record is worth before bidding, which is the one thing
-//     the whole design hides.
+//   * The browser must not: the figure is what the game hides.
 //
-// Where the numbers come from:
-//
-//   Spotify does not expose stream counts in the Web API -- not per track, not
-//   per album, and this app no longer receives even `popularity`. kworb.net
-//   publishes per-track Spotify totals per artist, which is the same data
-//   people quote when they say an album "did a billion". We fetch the artist's
-//   track table, match it against the album's real tracklist from Spotify, and
-//   sum. Cross-checked against 21 Savage's "american dream": 15/15 tracks
-//   matched, 2.47B total.
-//
-//   An earlier version used Last.fm album playcount. That was wrong by roughly
-//   a thousand times: scrobbles are not streams, and album-level scrobbles
-//   undercount further because plays scatter across singles and reissues.
+// Modes (bid_war_create_from checks them too):
+//   guess    1.0.2 and later. Players guess how many times each record's English
+//            Wikipedia article was read over the twelve complete months named on
+//            the board (Wikimedia pageviews, user agent, CC0). The figure is the
+//            raw count from readersYear(): no VINALL Value uplift, no floor. A
+//            record with no article, or less than a full year of history, is
+//            never dealt, so no number is ever made up. Closest guess takes the
+//            record (bid_war_submit).
+//   streams  the old sealed-bid chip game on VINALL Value, kept only so installed
+//            builds that still send it keep working. Score mode ('market',
+//            Discogs) was removed in 1.0.2.
 //
 // Env vars (Vercel → Settings → Environment Variables):
 //   SUPABASE_SERVICE_ROLE_KEY                  — service role, server-side only
 //   SUPABASE_URL                               — optional, defaults below
 
-// The valuation lives in _streams.js and is shared with /api/album-streams,
-// so the number that decides a war is the same number you can query and
-// check. They cannot drift apart.
-import { spotifyToken, valueAlbum, SOURCE } from './_streams.js';
-import { valueMarket, discogsToken } from './_discogs.js';
+import { valueAlbum, articleFor, readersYear, SOURCE } from './_streams.js';
 import { cors } from './_cors.js';
+import { snipeDaily } from './_snipe.js';
 
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://cqfxyebejpkyhswolrwi.supabase.co';
 const STALE_DAYS = 14;
-// Market prices move with what is actually for sale that week, where a stream
-// total only goes up and a fortnight of drift is nothing. Different data,
-// different shelf life.
-const MARKET_STALE_DAYS = 3;
 const NEEDED = 5;
-const MODES = ['streams', 'market'];
+const MODES = ['guess', 'streams'];
+const BATCH = 6;   // candidates looked up at once: a cold deal is ~2 round trips, not 10
 
 function svcHeaders(key, extra) {
   return Object.assign({
@@ -49,10 +38,90 @@ function svcHeaders(key, extra) {
     'Content-Type': 'application/json',
   }, extra || {});
 }
+
+/* guess: the first five records whose article has a full year of readers, all on
+   the same twelve months (a war's board names one period). */
+async function dealGuess(pool, rejected) {
+  const chosen = [];
+  let period = null;
+  const t0 = Date.now();   // ponytail: 25 s budget so a niche crate gets the honest "could not find five" answer, not a function timeout
+  for (let i = 0; i < pool.length && chosen.length < NEEDED && Date.now() - t0 < 25000; i += BATCH) {
+    const batch = pool.slice(i, i + BATCH);
+    const looked = await Promise.all(batch.map(async (p) => {
+      try {
+        const title = await articleFor(p.name, p.artist);
+        if (!title) return { p, why: 'no-article' };
+        const y = await readersYear(title);
+        if (!y || !(y.views > 0)) return { p, why: 'no-full-year' };
+        return { p, title, y };
+      } catch (e) { return { p, why: 'lookup-failed' }; }
+    }));
+    for (const l of looked) {
+      if (chosen.length >= NEEDED) break;
+      if (!l.y) { rejected.push({ album: l.p.name, reason: l.why }); continue; }
+      if (!period) period = l.y.from + '/' + l.y.to;
+      if (l.y.from + '/' + l.y.to !== period) { rejected.push({ album: l.p.name, reason: 'other-period' }); continue; }
+      chosen.push({
+        album_id: l.p.album_id, name: l.p.name, artist: l.p.artist, art: l.p.art || '',
+        article: l.title, from: l.y.from, to: l.y.to, value: l.y.views,
+      });
+    }
+  }
+  return chosen;
+}
+
+/* streams (installed builds only): VINALL Value, cached in album_plays. */
+async function dealStreams(pool, rejected, SERVICE) {
+  const idList = pool.map(function (p) { return '"' + p.album_id + '"'; }).join(',');
+  const cached = {};
+  try {
+    const cacheRes = await fetch(SUPABASE_URL
+      + '/rest/v1/album_plays?select=album_id,plays,fetched_at,source&album_id=in.(' + idList + ')',
+      { headers: svcHeaders(SERVICE) });
+    const cacheRows = await cacheRes.json();
+    if (Array.isArray(cacheRows)) {
+      const cutoff = Date.now() - STALE_DAYS * 86400000;
+      cacheRows.forEach(function (r) {
+        if (r.plays && r.source === SOURCE && new Date(r.fetched_at).getTime() > cutoff) cached[r.album_id] = r.plays;
+      });
+    }
+  } catch (e) { /* a cold cache is slow, not broken */ }
+
+  const chosen = [];
+  const toCache = [];
+  for (let i = 0; i < pool.length && chosen.length < NEEDED; i++) {
+    const p = pool[i];
+    let value = cached[p.album_id];
+    if (!value) {
+      const v = await valueAlbum(p.album_id, null, {}, { name: p.name, artist: p.artist });
+      if (v.ok) {
+        value = v.total;
+        toCache.push({ album_id: p.album_id, name: p.name, artist: p.artist, plays: value, source: SOURCE, fetched_at: new Date().toISOString() });
+      } else {
+        rejected.push({ album: p.name, reason: v.reason });
+      }
+    }
+    if (value) chosen.push({ album_id: p.album_id, name: p.name, artist: p.artist, art: p.art || '', value: value });
+  }
+  if (toCache.length) {
+    // Best effort: a failed cache write must not fail the war.
+    try {
+      await fetch(SUPABASE_URL + '/rest/v1/album_plays', {
+        method: 'POST',
+        headers: svcHeaders(SERVICE, { Prefer: 'resolution=merge-duplicates,return=minimal' }),
+        body: JSON.stringify(toCache),
+      });
+    } catch (e) {}
+  }
+  return chosen;
+}
+
 export default async function handler(req, res) {
   // Answers the preflight and stops. Must be first: the method checks below
-  // would 405 an OPTIONS, and three of these routes have one.
+  // would 405 an OPTIONS.
   if (cors(req, res)) return;
+  // Search Snipe daily (1.0.2): GET ?path=daily&d=YYYY-MM-DD, public, no account needed.
+  if (req.method === 'GET' && req.query && req.query.path === 'daily') return snipeDaily(req, res);
   if (req.method !== 'POST') { res.status(405).json({ error: 'POST only' }); return; }
 
   const SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -79,125 +148,26 @@ export default async function handler(req, res) {
   if (!opponentId) { res.status(400).json({ error: 'No opponent given' }); return; }
   if (opponentId === userId) { res.status(400).json({ error: 'You cannot challenge yourself' }); return; }
 
-  const mode = (body && body.mode) || 'streams';
-  if (MODES.indexOf(mode) === -1) { res.status(400).json({ error: 'Unknown mode' }); return; }
-
-  const dgToken = mode === 'market' ? discogsToken() : null;
-  if (mode === 'market' && !dgToken) {
-    res.status(500).json({ error: 'Market wars are not configured: missing DISCOGS_TOKEN' });
-    return;
-  }
+  const mode = (body && body.mode) || 'guess';
+  if (MODES.indexOf(mode) === -1) { res.status(400).json({ error: 'That mode has gone. Update VINALL to play.' }); return; }
 
   try {
-    // Spotify is still needed in both modes: the pool comes from The Crate and
-    // market mode looks records up by their real name and artist.
-    const token = await spotifyToken();
-    if (!token) { res.status(502).json({ error: 'Could not reach Spotify to read tracklists' }); return; }
-
     const poolRes = await fetch(SUPABASE_URL + '/rest/v1/rpc/bid_war_pool', {
       method: 'POST', headers: svcHeaders(SERVICE), body: JSON.stringify({ p_limit: 24 }),
     });
     const pool = await poolRes.json();
     if (!Array.isArray(pool) || !pool.length) {
-      res.status(400).json({ error: 'No records in The Crate yet — rate some albums first' });
+      res.status(400).json({ error: 'No rated records yet — rate some albums first' });
       return;
     }
 
-    const ids = pool.map(function (p) { return p.album_id; });
-    const idList = ids.map(function (i) { return '"' + i + '"'; }).join(',');
-
-    // Each mode caches into its own table with its own shelf life.
-    const cached = {};
-    const cacheTable = mode === 'market' ? 'album_market' : 'album_plays';
-    const cacheCols = mode === 'market'
-      ? 'album_id,score,price_minor,currency,fetched_at,source'
-      : 'album_id,plays,fetched_at,source';
-    try {
-      const cacheRes = await fetch(SUPABASE_URL
-        + '/rest/v1/' + cacheTable + '?select=' + cacheCols + '&album_id=in.(' + idList + ')',
-        { headers: svcHeaders(SERVICE) });
-      const cacheRows = await cacheRes.json();
-      if (Array.isArray(cacheRows)) {
-        const days = mode === 'market' ? MARKET_STALE_DAYS : STALE_DAYS;
-        const cutoff = Date.now() - days * 86400000;
-        cacheRows.forEach(function (r) {
-          const fresh = new Date(r.fetched_at).getTime() > cutoff;
-          if (mode === 'market') {
-            if (r.score && r.source === 'discogs' && fresh) {
-              cached[r.album_id] = r.score;
-            }
-          } else {
-            // ignore anything cached by the old Last.fm valuation
-            if (r.plays && r.source === SOURCE && fresh) cached[r.album_id] = r.plays;
-          }
-        });
-      }
-    } catch (e) { /* a cold cache is slow, not broken */ }
-
-    const chosen = [];
-    const toCache = [];
-    const artistCache = {};
     const rejected = [];
-    for (let i = 0; i < pool.length && chosen.length < NEEDED; i++) {
-      const p = pool[i];
-      let value = cached[p.album_id];
-      if (!value) {
-        if (mode === 'market') {
-          const v = await valueMarket(p.name, p.artist, dgToken);
-          if (v.ok) {
-            value = v.score;
-            toCache.push({
-              album_id: p.album_id, name: p.name, artist: p.artist,
-              release_id: v.release_id, price_minor: v.price_minor, currency: v.currency, score: v.score,
-              have: v.have, want: v.want, rating_avg: v.rating_avg, rating_count: v.rating_count,
-              source: 'discogs', fetched_at: new Date().toISOString(),
-            });
-          } else {
-            rejected.push({ album: p.name, reason: v.reason });
-          }
-        } else {
-          const v = await valueAlbum(p.album_id, token, artistCache, { name: p.name, artist: p.artist });
-          if (v.ok) {
-            value = v.total;
-            toCache.push({
-              album_id: p.album_id, name: p.name, artist: p.artist,
-              plays: value, source: SOURCE, fetched_at: new Date().toISOString(),
-            });
-          } else {
-            // Rejected albums are worth logging: a run of these is how a
-            // broken kworb layout announces itself instead of quietly
-            // producing nonsense totals.
-            rejected.push({ album: p.name, reason: v.reason, matched: v.matched, of: v.tracks });
-          }
-        }
-      }
-      if (value) {
-        const rec = {
-          album_id: p.album_id, name: p.name, artist: p.artist,
-          art: p.art || '', value: value,
-        };
-        // No currency any more: market mode is a score out of 100, not a
-        // price, so there is nothing to denominate.
-        chosen.push(rec);
-      }
-    }
-
-    if (toCache.length) {
-      // Best effort: a failed cache write must not fail the war.
-      try {
-        await fetch(SUPABASE_URL + '/rest/v1/' + cacheTable, {
-          method: 'POST',
-          headers: svcHeaders(SERVICE, { Prefer: 'resolution=merge-duplicates,return=minimal' }),
-          body: JSON.stringify(toCache),
-        });
-      } catch (e) {}
-    }
-
+    const chosen = mode === 'guess' ? await dealGuess(pool, rejected) : await dealStreams(pool, rejected, SERVICE);
     if (chosen.length < NEEDED) {
       res.status(400).json({
-        error: mode === 'market'
-          ? 'Could not price enough records on Discogs — try again in a moment'
-          : 'Could not get stream counts for enough records — try again in a moment',
+        error: mode === 'guess'
+          ? 'Could not find five records with a full year on Wikipedia — try again in a moment'
+          : 'Could not value enough records — try again in a moment',
         rejected: rejected.slice(0, 8),
       });
       return;
@@ -215,6 +185,6 @@ export default async function handler(req, res) {
     res.setHeader('Cache-Control', 'no-store');
     res.status(200).json(war);
   } catch (e) {
-    res.status(500).json({ error: 'Bid war creation failed: ' + String((e && e.message) || e) });
+    res.status(500).json({ error: 'Could not start that Search Snipe: ' + String((e && e.message) || e) });
   }
 }

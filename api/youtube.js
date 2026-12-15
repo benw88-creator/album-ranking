@@ -19,6 +19,7 @@
 // falls back to the Deezer preview, so nothing breaks while it is unset.
 
 import { cors } from './_cors.js';
+import { limited, clientIp } from './_limit.js';
 
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://cqfxyebejpkyhswolrwi.supabase.co';
 const SUPABASE_ANON = process.env.SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNxZnh5ZWJlanBreWhzd29scndpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODEyMDI0MTYsImV4cCI6MjA5Njc3ODQxNn0.x9zL_qKAt465D-5Vw6bu8IIn-RxgUdfVbUoe1i4rsZs';
@@ -50,6 +51,9 @@ export default async function handler(req, res) {
   try {
     const u = await fetch(SUPABASE_URL + '/auth/v1/user', { headers: { apikey: SUPABASE_ANON, Authorization: 'Bearer ' + jwt } });
     if (!u.ok) { res.status(401).json({ error: 'Session expired — log in again' }); return; }
+    // One account (or one IP) cannot spend the shared ~100-search daily quota.
+    const me = ((await u.json().catch(() => null)) || {}).id || 'anon';
+    if (limited(res, 'ytu:' + me, 15, 3600000) || limited(res, 'yti:' + clientIp(req), 30, 3600000)) return;
   } catch (e) { res.status(502).json({ error: 'Could not verify your session' }); return; }
 
   try {

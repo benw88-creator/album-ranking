@@ -149,7 +149,8 @@
     if (err) { bad(/expired|invalid|denied|otp/i.test(err) ? null : String(err).replace(/\+/g, ' '), String(err).replace(/\+/g, ' ')); return; }
     try {
       if (q.get('token_hash')) {
-        var r = await sb.auth.verifyOtp({ type: q.get('type') || 'recovery', token_hash: q.get('token_hash') });
+        // Only a reset link: a magic link or sign-up link from someone else's inbox never signs you in here.
+        var r = await sb.auth.verifyOtp({ type: 'recovery', token_hash: q.get('token_hash') });
         if (r.error) { bad(null, r.error.message); return; }
       } else if (q.get('code')) {
         var c = await sb.auth.exchangeCodeForSession(q.get('code'));
@@ -163,6 +164,10 @@
            than trusting the library to — detectSessionInUrl is off, because
            "give it a moment" is the version that reported "link: fragment"
            with no session (2026-10). setSession is deterministic. */
+        // Security 2026-12-15: never swap a signed-in device onto the account in someone's link.
+        var cur = (await sb.auth.getSession()).data.session, sub = null;
+        try { sub = JSON.parse(atob(h.get('access_token').split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub; } catch (e) {}
+        if (cur && cur.user && cur.user.id !== sub) { bad('This link is for a different account. Sign out first, then open it again.', 'foreign session'); return; }
         var st = await sb.auth.setSession({ access_token: h.get('access_token'), refresh_token: h.get('refresh_token') || '' });
         if (st.error) { bad(null, st.error.message); return; }
       } else {

@@ -54,9 +54,10 @@ test('nav: five tabs, plus and controller icons, pill lands under the active tab
 });
 
 test('badges: Arcade counts unplayed dailies that are unlocked; none at zero', async ({ page }) => {
-  await start(page, { seeded: true });   // 12 rated: Earworm (3) and Cover Fire (5) are open
+  await start(page, { seeded: true });   // 12 rated: Earworm, Cover Fire, Crossword (Daily Drop, Music Millionaire removed 1.0.2; Search Snipe's daily is behind its 25-rating gate)
   await page.evaluate(() => NavBadges.refresh());
   await expect(page.locator('#modes [data-mode="games"] .nav-badge')).toHaveText('3');
+  expect(await page.evaluate(() => ArcadeToday())).toBe(3);   // the Home tile and Arcade pill read this same count
   await expect(page.locator('#modes [data-mode="home"] .nav-badge')).toBeHidden();
   // Mark today's Earworm and Cover Fire done the way the games store them.
   await page.evaluate(() => {
@@ -94,7 +95,7 @@ test('Arcade is the original: marquee, Featured / Party / Daily / Quick play', a
   expect(labels.map(s => s.trim())).toEqual(['Featured', 'Daily', 'Quick play']);
   await expect(page.locator('#games-grid .arc-row, #games-grid .arc-tile')).toHaveCount(0);
   await expect(page.locator('#charades-card')).toHaveCount(0); // temporarily retired (CHARADES_RETIRED)
-  for (const id of ['war-card', 'drop-card', 'ew-card', 'blitz-card', 'tracklist-card', 'year-card', 'hl-card'])
+  for (const id of ['war-card', 'ew-card', 'blitz-card', 'tracklist-card', 'year-card', 'hl-card'])
     await expect(page.locator('#' + id)).toHaveCount(1);
   await shot(page, 'arcade');
 });
@@ -191,10 +192,10 @@ test('Profile: Account / Ratings / Records / About You / Shop, and the More menu
   await expect(page.locator('#view-rewards [data-seg-go="passport"]')).toHaveCount(1);
 });
 
-test('Grooves description', async ({ page }) => {
+test('Grooves are gone from People (1.0.2)', async ({ page }) => {
   await start(page);
   await page.evaluate(() => goToView('people'));
-  await expect(page.locator('#view-people .grooves-link small')).toHaveText('Join or create a groove');
+  await expect(page.locator('#view-people .grooves-link')).toHaveCount(0);
 });
 
 test('Discover: no control overlaps the sleeve, on a small and a large phone', async ({ page }) => {

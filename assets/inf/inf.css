@@ -1,0 +1,332 @@
+/* VINALL ∞ (1.0.2, Lab only): the identity, the one-screen paywall, the upgrade,
+   the entry points. Injected by assets/inf/inf.js (its ?v= lives there).
+   Material: warm black, a field of hairline grooves you notice only when you
+   look, one soft light. Colour: white type, the mark in a muted champagne gold.
+   Nothing glows for the sake of it; the only motion at rest is a short light
+   travelling the mark's stroke. */
+html.inf-lock, html.inf-lock body { overflow: hidden !important; }
+
+.inf-pw {
+  --inf-gold: #E3B86E; --inf-gold-hi: #F4E4BE; --inf-gold-lo: #C38F45;
+  --inf-ink: rgba(242, 236, 226, .64); --inf-ink2: rgba(242, 236, 226, .42); --inf-hair: rgba(255, 244, 225, .09);
+  --inf-ease: cubic-bezier(.2, .8, .2, 1); --inf-in: cubic-bezier(.6, 0, .2, 1);
+  --inf-st: var(--u2-safe-t, env(safe-area-inset-top, 0px)); --inf-sb: var(--u2-safe-b, env(safe-area-inset-bottom, 0px));
+  position: fixed; inset: 0; z-index: 10050; display: none;
+  background: #080706; color: #fff; overflow: hidden;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
+  opacity: 0; transition: opacity .36s var(--inf-ease);
+}
+.inf-pw.is-open { display: block; }
+.inf-pw.is-in { opacity: 1; }
+.inf-pw.is-out { opacity: 0; transition: opacity .32s ease; }
+.inf-pw *, .inf-pw *::before, .inf-pw *::after { box-sizing: border-box; }
+:where(.inf-pw) button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; -webkit-user-select: none; user-select: none; }
+
+/* ---------- the identity ---------- */
+.inf-mark { display: block; overflow: visible; }
+.inf-lk { display: block; overflow: visible; color: #fff; }
+.inf-mark-p { stroke-linecap: butt; stroke-linejoin: round; }
+/* the travelling light: a short bright segment running the stroke, one lap every 5.6 s */
+.inf-mark-t { stroke-linecap: butt; stroke-dasharray: 7 93; stroke-dashoffset: 100; opacity: .9; animation: inf-trace 5.6s linear infinite; }
+@keyframes inf-trace { to { stroke-dashoffset: 0; } }
+
+/* ---------- material ---------- */
+.inf-bg { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.inf-bg i { position: absolute; display: block; }
+/* hairline grooves centred on the hero, fading out long before the edges */
+.inf-bg-g { left: 50%; top: calc(var(--inf-st) + 64px); width: 220vmax; height: 220vmax; transform: translate(-50%, -50%);
+  background: repeating-radial-gradient(circle, rgba(255, 238, 205, .055) 0 .6px, transparent .6px 3.4px);
+  -webkit-mask: radial-gradient(circle, #000 0, rgba(0,0,0,.6) 12vmax, transparent 34vmax); mask: radial-gradient(circle, #000 0, rgba(0,0,0,.6) 12vmax, transparent 34vmax); }
+.inf-bg-l { inset: -10% -20% auto; height: 70%;
+  background: radial-gradient(50% 46% at 50% 22%, rgba(227, 184, 110, .15), rgba(227, 184, 110, .04) 55%, transparent 75%);
+  animation: inf-breathe 11s ease-in-out infinite alternate; transition: opacity .6s ease; }
+@keyframes inf-breathe { from { transform: translateY(-2%) scale(1); opacity: .85; } to { transform: translateY(2%) scale(1.06); opacity: 1; } }
+
+.inf-x { position: absolute; z-index: 6; top: calc(var(--inf-st) + 12px); right: 14px; width: 36px; height: 36px; border-radius: 50%;
+  display: grid; place-items: center; color: rgba(255,255,255,.82); background: rgba(255,255,255,.09) !important; }
+.inf-x::after { content: ""; position: absolute; inset: -6px; } /* 48px target */
+.inf-x:active { transform: scale(.92); }
+.inf-pw:focus, .inf-pw :focus:not(:focus-visible) { outline: none; }
+.inf-pw :focus-visible { outline: 2px solid rgba(255,255,255,.7); outline-offset: 3px; }
+
+/* ---------- one screen ---------- */
+.inf-scroll { position: absolute; z-index: 2; inset: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain; scrollbar-width: none; }
+.inf-scroll::-webkit-scrollbar { display: none; }
+.inf-page { min-height: 100%; max-width: 460px; margin: 0 auto; display: flex; flex-direction: column;
+  padding: calc(var(--inf-st) + clamp(44px, 7vh, 64px)) 20px calc(var(--inf-sb) + clamp(10px, 2vh, 18px)); }
+.inf-body { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center; gap: clamp(14px, 3.2vh, 36px); }
+
+.inf-hero { text-align: center; }
+.inf-stage { display: flex; justify-content: center; }
+.inf-hero .inf-lk { width: min(72vw, 270px); }
+.inf-h { margin: clamp(16px, 3.2vh, 28px) 0 0; font-size: clamp(27px, 8vw, 34px); line-height: 1.04; font-weight: 700; letter-spacing: -.035em; color: #fff; text-wrap: balance; }
+.inf-sub { margin: 10px auto 0; max-width: 320px; font-size: 15px; line-height: 1.38; color: var(--inf-ink); letter-spacing: -.008em; text-wrap: pretty; }
+
+/* ---------- the paywall: final design (owner reference 2026-12-11, 851x1847) ----------
+   A fixed 393x852 frame (the reference's own geometry: 851/393 = 2.1654 px a
+   point), every block at the coordinate measured off the reference, scaled to
+   the screen by fit() (--k, --fy). Absolute positions: nothing reflows, so the
+   plan switch and the light cannot shift anything. Text tops are set from the
+   measured baselines: top = baseline - 0.8555 x size (SF Pro, line-height 1). */
+.inf-probe { position: absolute; visibility: hidden; pointer-events: none; padding-top: var(--inf-st); height: 0; }
+.inf-pw:not(.is-member) { background: #060403; }
+.inf-pw:not(.is-member) > .inf-bg, .inf-pw:not(.is-member) > .inf-x { display: none; }
+.inf-pw:not(.is-member) .inf-scroll { overflow: hidden; }
+.inf-pw:not(.is-member) .inf-page { padding: 0; max-width: none; height: 100%; position: relative; }
+.inf-pw:not(.is-member) .inf-foot:empty { display: none; }
+.inf-fr { position: absolute; left: 50%; top: var(--fy, 0px); width: 393px; height: 852px; margin-left: -196.5px;
+  transform: scale(var(--k, 1)); transform-origin: 50% 0; }
+.inf-fr > * { position: absolute; }
+.inf-fr :is(b, small, span, p, button, a) { line-height: 1; }
+
+/* the ribbon: the reference's own pixels (y 96..612 of 1847, the wordmark,
+   close button and headline painted out; inf.js). Over it, the light: a soft
+   spot on an offset-path that runs the loop (in from the lower left, over the
+   arc, through the crossing, round the right lobe, back down the upper-right
+   strand and through the crossing again), seen only through the ribbon's own
+   luminance matte, so it lights the brushed metal and never the dark. */
+.inf-rb, .inf-rb-hl, .inf-rb-bl { left: 0; top: 44.28px; width: 393px; height: 238.2px; pointer-events: none; z-index: 1; }
+.inf-fr { --rb-path: path('M-32.3 240.1C-31.6 230.3 -9.2 204.1 0 190.3C9.2 176.4 15.4 167.3 23.1 157C30.8 146.7 38.5 136.9 46.2 128.4C53.9 119.8 61.6 112.2 69.3 105.8C77 99.3 84.7 94 92.4 89.6C100.1 85.2 107.8 81.8 115.5 79.4C123.1 77 130.8 74.8 138.5 75.3C146.2 75.7 153.9 79.4 161.6 82.2C169.3 85 177 88.8 184.7 92.4C192.4 95.9 200.1 99.7 207.8 103.4C215.5 107.2 223.2 111.3 230.9 115C238.6 118.7 246.3 122.7 254 125.6C261.7 128.5 269.4 130.9 277.1 132.5C284.8 134.2 292.5 134.5 300.2 135.3C307.9 136.2 315.6 137.5 323.3 137.6C331 137.7 338.7 137 346.4 135.8C354.1 134.5 361.8 132.9 369.4 130.2C377.1 127.5 383.7 124.8 392.5 119.6C401.4 114.5 414.1 105.4 422.6 99.3C431 93.2 443.3 88.5 443.3 83.1C443.3 77.7 431 70.7 422.6 67C414.1 63.3 401.4 63.5 392.5 61C383.7 58.4 377.1 54.3 369.4 51.7C361.8 49.2 354.1 46.9 346.4 45.7C338.7 44.6 331 44.3 323.3 44.8C315.6 45.3 307.9 46.8 300.2 48.5C292.5 50.2 284.8 51.9 277.1 55C269.4 58 261.7 62.8 254 67C246.3 71.1 238.2 75.4 230.9 79.9C223.6 84.4 217.8 88.2 210.1 93.7C202.4 99.3 193.6 106.1 184.7 113.1C175.9 120.2 168.6 126.6 157 136.2C145.5 145.9 132.4 157.4 115.5 170.9C98.5 184.3 75.4 204 55.4 217.1C35.4 230.1 10 245.5 -4.6 249.4C-19.2 253.2 -33.1 250 -32.3 240.1Z'); }
+.inf-rb { display: block; }
+.inf-pw.is-boxed .inf-rb, .inf-pw.is-boxed .inf-rb-hl { -webkit-mask-image: linear-gradient(90deg, transparent, #000 44px, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(90deg, transparent, #000 44px, #000 calc(100% - 44px), transparent); }
+.inf-rb-hl { overflow: hidden; mix-blend-mode: plus-lighter; opacity: .9;
+  -webkit-mask: url(/assets/inf/ribbon-matte.webp?v=rb1to1a) 0 0 / 100% 100% no-repeat; mask: url(/assets/inf/ribbon-matte.webp?v=rb1to1a) 0 0 / 100% 100% no-repeat; }
+.inf-pw.is-boxed .inf-rb-hl { -webkit-mask: url(/assets/inf/ribbon-matte.webp?v=rb1to1a) 0 0 / 100% 100% no-repeat; mask: url(/assets/inf/ribbon-matte.webp?v=rb1to1a) 0 0 / 100% 100% no-repeat; }
+.inf-rb-spot, .inf-rb-bl i { position: absolute; left: 0; top: 0; width: 190px; height: 190px; margin: 0; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255,240,212,.95), rgba(255,226,175,.7) 22%, rgba(255,208,140,.34) 50%, rgba(255,196,120,.1) 76%, transparent);
+  offset-path: var(--rb-path);
+  offset-rotate: 0deg; offset-distance: 0%; animation: inf-rb-run 13s linear infinite; }
+/* the same light, wider and faint, in the haze around the band (no matte) */
+.inf-rb-bl { overflow: hidden; mix-blend-mode: plus-lighter; opacity: .13;
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 22%, #000 78%, transparent); mask-image: linear-gradient(180deg, transparent, #000 22%, #000 78%, transparent); }
+.inf-rb-bl i { width: 300px; height: 300px; margin: 0; background: radial-gradient(closest-side, rgba(255,206,140,.9), rgba(255,190,115,.33) 45%, transparent);
+  offset-path: var(--rb-path); offset-rotate: 0deg; offset-distance: 0%; animation: inf-rb-run 13s linear infinite; }
+.inf-pw.is-boxed .inf-rb-bl { -webkit-mask-image: linear-gradient(90deg, transparent, #000 44px, #000 calc(100% - 44px), transparent), linear-gradient(180deg, transparent, #000 22%, #000 78%, transparent); -webkit-mask-composite: source-in; mask-image: linear-gradient(90deg, transparent, #000 44px, #000 calc(100% - 44px), transparent), linear-gradient(180deg, transparent, #000 22%, #000 78%, transparent); mask-composite: intersect; }
+/* the specular: a bright streak lying along the band (offset-rotate: auto),
+   travelling the loop; the matte keeps it on the metal. One paint-driven
+   animation, no opacity/will-change layer: iOS WebKit can drop a composited
+   child inside a masked parent. */
+.inf-rb-hl { opacity: 1; }
+.inf-rb-spot { width: 210px; height: 62px; margin: 0; /* offset-path centres it on the path; a margin would shift it off the band */
+  background: radial-gradient(closest-side, #fffffa, rgba(255,246,220,.95) 18%, rgba(255,226,175,.6) 40%, rgba(255,206,140,.2) 68%, transparent);
+  offset-rotate: auto; animation: inf-rb-run 13s linear infinite; }
+.inf-rb-bl { opacity: .12; }
+/* the path leaves the frame (left tail 0-6.6%, right lobe tip 44.7-56.9%,
+   96-100%): the light crosses those in a blink and spends the lap on the metal */
+@keyframes inf-rb-run { 0% { offset-distance: 0%; } .83% { offset-distance: 6.6%; } 48.77% { offset-distance: 44.7%; } 50.3% { offset-distance: 56.9%; } 99.5% { offset-distance: 96%; } 100% { offset-distance: 100%; } }
+@media (prefers-reduced-motion: reduce) { .inf-rb-hl, .inf-rb-bl { display: none; } }
+.inf-pw.is-rm .inf-rb-hl, .inf-pw.is-rm .inf-rb-bl { display: none; }
+
+/* close: a translucent warm disc the ribbon shows through */
+.inf-x.inf-x-fr { left: 343.1px; top: 53.5px; right: auto; width: 29.6px; height: 29.6px; z-index: 3; border-radius: 50%; display: grid; place-items: center;
+  color: rgba(255,255,255,.96); background: rgba(255,246,197,.094) !important; }
+.inf-x.inf-x-fr svg { width: 13px; height: 13px; }
+
+.inf-fr .inf-hero { left: 0; right: 0; top: 0; height: 282px; text-align: center; z-index: 2; pointer-events: none; }
+.inf-wm { position: absolute; left: 134.8px; top: 73.8px; width: 123.8px; height: 8.3px; color: #fff; display: block; overflow: visible; }
+.inf-fr .inf-h { position: absolute; left: 0; right: 0; top: 187.44px; margin: 0; font-size: 37.3px; line-height: 33.2px; font-weight: 800; font-style: italic;
+  letter-spacing: 0; color: #fff; text-wrap: nowrap; }
+
+/* the table: frame y 268.2 .. 561.9; header 57.2, eight rows of 29.12 */
+.inf-fr .inf-cmp { left: 0; width: 393px; top: 268.2px; height: 293.7px; z-index: 2; }
+.inf-panel { position: absolute; left: 301px; top: 0; width: 76.2px; height: 293.7px; border-radius: 10px; border-style: solid; border-color: transparent; border-width: 1px .6px .85px;
+  background: linear-gradient(180deg, rgba(160,100,38,.5) 0, rgba(160,100,38,.2) 2.6px, rgba(160,100,38,0) 6.5px, rgba(160,100,38,0) calc(100% - 5px), rgba(160,100,38,.28) 100%) padding-box,
+    linear-gradient(90deg, rgba(175,95,28,.1) 0, rgba(175,95,28,.03) 2.5px, rgba(175,95,28,0) 5px, rgba(175,95,28,0) calc(100% - 5px), rgba(175,95,28,.03) calc(100% - 2.5px), rgba(175,95,28,.08) 100%) padding-box,
+    linear-gradient(90deg, #1a1204, #151003 45%, #140e03) padding-box,
+    linear-gradient(180deg, #F6E6C4 0, #E8CFA4 3%, #C2A386 12%, #B89C84 88%, #EBD4B4 97%, #FFEAD2 100%) border-box;
+  box-shadow: 0 -2px 6px rgba(230,150,60,.17), 0 2px 6px rgba(230,150,60,.13), 0 0 3px rgba(230,140,50,.08); }
+.inf-fr .inf-cmp-hd { position: relative; height: 57.2px; }
+.inf-fr .inf-col { position: absolute; top: 0; height: 57.2px; display: block; text-align: center; white-space: nowrap; }
+.inf-fr .inf-col > * { position: absolute; left: 0; right: 0; display: block; margin: 0 auto; }
+.inf-fr .inf-col-b { left: 246.2px; width: 60px; }
+.inf-fr .inf-col-b b { top: 21.75px; font-size: 12.1px; font-weight: 600; letter-spacing: -.047em; color: #fff; }
+.inf-fr .inf-col-b small { top: 36.78px; font-size: 11.25px; font-weight: 400; letter-spacing: -.05em; color: rgba(255,255,255,.8); }
+.inf-fr .inf-col-i { left: 300.9px; width: 76.9px; }
+.inf-om { top: 8.6px; width: 27.2px; height: 12px; overflow: visible; }
+.inf-om .inf-om-s { stroke: rgba(0,0,0,.5); stroke-width: 8.6; }
+.inf-om .inf-om-p { stroke-width: 6.4; }
+.inf-fr .inf-col-i b { top: 24.49px; font-size: 12.64px; font-weight: 600; letter-spacing: -.04em; color: #fff; }
+.inf-fr .inf-col-i small { top: 40.21px; font-size: 11.56px; font-weight: 600; letter-spacing: -.03em; color: #fff; font-variant-numeric: tabular-nums; }
+.inf-fr .inf-row { position: relative; height: 29.12px; --ty: 8.56px; }
+/* the reference's rows are not evenly spaced: each row's own height and baseline */
+/* and each label's own tracking, fitted to the reference against SF Pro's measured advances */
+.inf-fr .inf-row:nth-child(3) { height: 29.52px; --ty: 8.56px; --ls: -.037em; } .inf-fr .inf-row:nth-child(4) { height: 29.43px; --ty: 8.56px; --ls: -.036em; }
+.inf-fr .inf-row:nth-child(5) { height: 29.34px; --ty: 8.66px; --ls: -.029em; } .inf-fr .inf-row:nth-child(6) { height: 29.34px; --ty: 8.84px; --ls: -.026em; }
+.inf-fr .inf-row:nth-child(7) { height: 29.15px; --ty: 8.56px; --ls: -.036em; } .inf-fr .inf-row:nth-child(8) { height: 28.51px; --ty: 8.47px; --ls: -.039em; }
+.inf-fr .inf-row:nth-child(9) { height: 28.97px; --ty: 8.1px; --ls: -.035em; } .inf-fr .inf-row:nth-child(10) { height: 29.15px; --ty: 7.73px; --ls: -.034em; }
+.inf-fr .inf-row > * { position: absolute; }
+.inf-fr .inf-row::before, .inf-fr .inf-row:last-child::after { content: ""; position: absolute; left: 51.7px; width: 325px; top: 0; height: .5px;
+  background: linear-gradient(90deg, rgba(255,255,255,0) 0, rgba(255,255,255,.075) 18%, rgba(255,255,255,.075) 66%, rgba(255,255,255,.03) 76%, rgba(255,255,255,.022) 100%); }
+.inf-fr .inf-row:last-child::after { top: auto; bottom: -.25px; }
+.inf-ic { left: 21.7px; top: calc(50% - 10.6px); width: 30px; height: 22.6px; border-radius: 7px; background: #110f0a; display: grid; place-items: center; color: #fff; }
+.inf-ic svg { width: 18.25px; height: 18.25px; display: block; }
+.inf-fr .inf-row-n { left: 64.4px; top: var(--ty); font-size: 12.9px; font-weight: 400; letter-spacing: var(--ls, -.034em); color: #fff; white-space: nowrap; }
+.inf-fr .inf-c { top: 0; width: 24px; height: 100%; display: grid; place-items: center; color: rgba(255,255,255,.66); }
+.inf-fr .inf-c:not(.inf-c-i) { left: 263.8px; }
+.inf-fr .inf-c-i { left: 328.1px; color: #FFFBEE; }
+.inf-fr .inf-yes { width: 17px; height: 17px; display: block; stroke-width: 1.65; }
+.inf-fr .inf-c-i .inf-yes { stroke-width: 1.8; }
+.inf-fr .inf-no { display: block; width: 10.2px; height: 1.5px; border-radius: 1px; background: rgba(255,255,255,.42); }
+
+/* plans */
+.inf-plans { left: 0; top: 0; width: 393px; height: 852px; z-index: 2; pointer-events: none; }
+.inf-fr .inf-plan { position: absolute; pointer-events: auto; display: block; border-radius: 18.5px; text-align: center; transition: background .3s ease, box-shadow .3s ease; }
+.inf-fr .inf-plan > * { position: absolute; left: 0; right: 0; display: block; transform: translateX(1.8px); }
+.inf-fr .inf-plan b { font-weight: 600; color: #fff; font-variant-numeric: tabular-nums; }
+.inf-fr .inf-plan small { font-size: 10.4px; font-weight: 400; color: rgba(255,255,255,.92); }
+.inf-fr [data-inf-plan="month"] { left: 44.2px; top: 584.7px; width: 148.2px; height: 45.2px; }
+.inf-fr [data-inf-plan="month"] b { top: 15.85px; font-size: 13.5px; letter-spacing: 0; }
+.inf-fr [data-inf-plan="year"] { left: 203px; top: 582.8px; width: 146.5px; height: 48.8px; }
+.inf-fr [data-inf-plan="year"] b { top: 9.57px; font-size: 12.9px; letter-spacing: -.019em; }
+.inf-fr [data-inf-plan="year"] small { top: 28.7px; }
+.inf-fr .inf-plan { background: #0d0c08; box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); }
+.inf-fr .inf-plan.is-sel { background: linear-gradient(180deg, rgba(150,95,30,.32) 0, rgba(150,95,30,0) 7px, rgba(150,95,30,0) calc(100% - 9px), rgba(170,110,35,.45) 100%), #1d1507;
+  box-shadow: inset 0 0 0 1px #F2DFB0, inset 0 -1px 0 1px rgba(255,232,180,.35), 0 0 14px rgba(235,165,75,.22), 0 0 5px rgba(240,175,85,.26), 0 0 2px rgba(255,215,150,.25); }
+.inf-fr .inf-plan:active { transform: scale(.98); }
+.inf-fr .inf-plan > .inf-plan-ck { position: absolute; left: auto; right: -4.85px; top: -6.55px; width: 21.3px; height: 21.3px; border-radius: 50%; display: grid; place-items: center;
+  color: #0e0a04; background: linear-gradient(165deg, #F8E6BD 0%, #EFD29C 45%, #E7BE7A 100%); box-shadow: 0 0 0 1.3px #060403;
+  opacity: 0; transform: scale(.6); transition: opacity .25s ease, transform .35s cubic-bezier(.2,.8,.2,1); }
+.inf-plan-ck svg { width: 13px; height: 13px; display: block; }
+.inf-plan.is-sel .inf-plan-ck { opacity: 1; transform: none; }
+.inf-plan:not([data-inf-plan="year"]) .inf-plan-ck { display: none; }
+
+/* offer, action, links */
+.inf-fr .inf-offer { left: 0; right: 0; top: 649.15px; margin: 0; text-align: center; font-size: 14.9px; color: rgba(255,255,255,.86); letter-spacing: -.025em; font-variant-numeric: tabular-nums; }
+.inf-fr .inf-offer b { color: #fff; font-weight: 700; }
+.inf-fr > .inf-cta { left: 22.9px; width: 347.2px; top: 678.3px; height: 48.2px; min-height: 0; border-radius: 24.1px !important; color: #0d0a05 !important; font-size: 17.1px !important; font-weight: 700 !important; letter-spacing: -.01em;
+  background: radial-gradient(22% 70% at 3% 18%, rgba(250,248,236,.85), rgba(250,248,236,0)),
+    radial-gradient(48% 62% at 84% 14%, rgba(255,250,232,.62), rgba(255,250,232,0)),
+    radial-gradient(30% 50% at 40% 92%, rgba(255,222,150,.35), rgba(255,222,150,0)),
+    linear-gradient(180deg, #FCE0A6 0%, #FAD69C 22%, #F8CD8E 45%, #F3C179 66%, #F3BF72 86%, #F8C87F 100%) !important;
+  box-shadow: inset 0 0 0 .5px rgba(255,248,226,.6), inset 0 1px .5px rgba(255,255,255,.5), 0 0 26px rgba(240,175,90,.11), 0 0 9px rgba(240,180,95,.08), 0 -1px 6px rgba(250,205,130,.12); z-index: 2; }
+.inf-fr > .inf-cta .inf-cta-t { position: absolute; left: 0; right: 0; top: 14.67px; }
+.inf-basic { left: 0; right: 0; top: 742.14px; height: 14.1px; font-size: 14.1px !important; font-weight: 500; letter-spacing: -.02em; color: #fff !important; z-index: 2; }
+.inf-basic::after { content: ""; position: absolute; left: 25%; right: 25%; top: -15px; bottom: -15px; } /* 44px target */
+.inf-fr .inf-links { left: 0; right: 0; top: 787.6px; height: 11.1px; margin: 0; flex-wrap: nowrap; gap: 0 13.5px; z-index: 2; }
+.inf-fr .inf-links > button, .inf-fr .inf-links > a { position: relative; min-height: 0; padding: 0; font-size: 11.1px; letter-spacing: .01em; color: rgba(255,255,255,.88); }
+.inf-fr .inf-links > button::after, .inf-fr .inf-links > a::after { content: ""; position: absolute; left: -6px; right: -6px; top: -16.5px; bottom: -16.5px; } /* 44px target */
+.inf-fr .inf-links > span { width: 2.1px; height: 2.1px; border-radius: 50%; background: rgba(255,255,255,.55); }
+
+/* offer, action, terms (member view) */
+.inf-foot { flex: none; display: flex; flex-direction: column; align-items: center; padding-top: clamp(14px, 2.6vh, 24px); }
+.inf-cta { position: relative; width: 100%; min-height: 54px; border-radius: 27px !important; color: #0b0906 !important; font-size: 17px !important; font-weight: 600 !important; letter-spacing: -.015em;
+  background: linear-gradient(180deg, #fffdf8, #efe6d6) !important; box-shadow: 0 10px 30px -12px rgba(227,184,110,.45), inset 0 -1px 0 rgba(0,0,0,.08);
+  transition: transform .18s var(--inf-ease), opacity .3s; }
+.inf-cta:active { transform: scale(.975); }
+.inf-fine { margin: 10px 4px 0; font-size: 11.5px; line-height: 1.4; color: var(--inf-ink2); text-align: center; text-wrap: pretty; }
+.inf-sim { color: rgba(244, 228, 190, .62); }
+.inf-links { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 0 2px; margin-top: 6px; }
+.inf-links > button, .inf-links > a { min-height: 34px; padding: 0 8px; display: inline-flex; align-items: center; font-size: 12.5px; color: rgba(255,255,255,.62); text-decoration: none; }
+.inf-links > span { width: 2px; height: 2px; border-radius: 1px; background: rgba(255,255,255,.28); }
+.inf-links > [data-inf-basic] { color: rgba(255,255,255,.86); }
+
+/* short phones (iPhone SE class): tighter rhythm, same content */
+@media (max-height: 700px) {
+  .inf-hero .inf-lk { width: min(64vw, 232px); }
+  .inf-sub { font-size: 14px; margin-top: 6px; }
+  .inf-h { margin-top: 12px; }
+  .inf-pw.is-member .inf-cta { min-height: 50px; }
+  .inf-fine { font-size: 10.5px; margin-top: 8px; }
+  .inf-links > button, .inf-links > a { min-height: 30px; font-size: 12px; }
+}
+/* too much to fit (accessibility text, landscape): it scrolls, nothing is clipped */
+.inf-pw.is-tall .inf-body { justify-content: flex-start; }
+
+/* member view */
+.inf-own { display: flex; flex-direction: column; }
+.inf-kick { margin: 0 0 6px; font-size: 12px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--inf-ink2); }
+.inf-own-r { padding: 11px 0; border-top: .5px solid var(--inf-hair); font-size: 15px; color: rgba(255,255,255,.86); }
+
+/* entrance: content arrives once, quietly */
+.inf-pw.is-in:not(.is-go) .inf-hero, .inf-pw.is-in:not(.is-go) .inf-cmp-hd, .inf-pw.is-in:not(.is-go) .inf-row, .inf-pw.is-in:not(.is-go) .inf-own-r {
+  animation: inf-up .6s var(--inf-ease) backwards; animation-delay: calc(80ms + var(--i, 0) * 35ms); }
+.inf-pw.is-in:not(.is-go) .inf-foot { animation: inf-up .6s var(--inf-ease) .22s backwards; }
+@keyframes inf-up { from { opacity: 0; transform: translateY(10px); } }
+
+/* ---------- the upgrade ---------- */
+.inf-pw.is-go .inf-cta { transform: scale(.965); }
+.inf-pw.is-fold :is(.inf-hero, .inf-cmp-hd, .inf-row, .inf-foot > *, .inf-plans, .inf-offer, .inf-basic, .inf-links, .inf-fr > .inf-cta, .inf-panel, .inf-rb, .inf-rb-hl, .inf-rb-bl, .inf-x-fr) {
+  opacity: 0; transform: translateY(var(--dy, 0)) scale(.94); filter: blur(6px);
+  transition: opacity .42s ease var(--dl, 0ms), transform .6s var(--inf-in) var(--dl, 0ms), filter .5s ease var(--dl, 0ms); }
+.inf-pw.is-fold .inf-cmp::before { opacity: 0; transition: opacity .4s ease .1s; }
+.inf-pw.is-fold .inf-bg-g { opacity: .5; transition: opacity .8s ease; }
+.inf-pw.is-lit .inf-bg-l { opacity: 1; animation-duration: 6s; }
+.inf-pw.is-fold .inf-scroll { pointer-events: none; }
+
+.inf-reveal { position: absolute; z-index: 4; inset: 0; pointer-events: none; display: none; }
+.inf-pw.is-go .inf-reveal { display: block; }
+.inf-rv-in { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); max-width: 420px; margin: 0 auto; padding: 0 28px;
+  display: flex; flex-direction: column; align-items: center; text-align: center; }
+.inf-rv-stage { position: relative; width: min(78vw, 300px); transform: translateY(var(--rv-y, 0)); transition: transform .9s var(--inf-ease); }
+.inf-pw:not(.is-revealed) .inf-rv-stage { --rv-y: 18vh; }
+/* the lockup starts as the mark alone, centred and large; the letters wait */
+.inf-rv-lk { width: 100%; transform-origin: 92.45% 50%; transform: translateX(-42.45%) scale(2.3); transition: transform .8s var(--inf-ease); }
+.inf-rv-lk .inf-lk-w polygon { opacity: 0; transform: translateX(-10px); filter: blur(3px); transition: opacity .5s ease, transform .7s var(--inf-ease), filter .5s ease; }
+.inf-rv-lk .inf-mark-p { stroke-dasharray: 100; stroke-dashoffset: 100; }
+.inf-rv-lk .inf-mark-t { opacity: 0; animation: none; stroke: #E3B86E; stroke-dasharray: none; transition: opacity .5s ease; }
+/* while the stroke draws, the whole mark is already there as a faint ghost: it reads as
+   the ∞ being inked in, never as a loading arc */
+.inf-pw.is-draw:not(.is-lit) .inf-rv-lk .inf-mark-t { opacity: .14; }
+.inf-pw.is-draw .inf-rv-lk .inf-mark-p { stroke-dashoffset: 0; transition: stroke-dashoffset 1.02s cubic-bezier(.55, 0, .75, .35); }
+.inf-pw.is-lit .inf-rv-lk { filter: drop-shadow(0 0 14px rgba(227,184,110,.28)); }
+.inf-pw.is-lit .inf-rv-lk .inf-mark-t { opacity: .9; stroke: #FFF6E2; stroke-dasharray: 7 93; animation: inf-trace 5.6s linear .9s infinite; }
+.inf-pw.is-word .inf-rv-lk { transform: none; }
+.inf-pw.is-word .inf-rv-lk .inf-lk-w polygon { opacity: 1; transform: none; filter: none; transition-delay: calc(.34s + var(--i) * 55ms); }
+.inf-rv-ring { position: absolute; left: 50%; top: 50%; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(244,228,190,.55); opacity: 0; transform: scale(.5); pointer-events: none; }
+.inf-pw.is-lit .inf-rv-ring { animation: inf-ring 1.1s cubic-bezier(.15,.6,.3,1) forwards; }
+@keyframes inf-ring { 0% { opacity: .7; transform: scale(.55); } 100% { opacity: 0; transform: scale(3.1); } }
+
+.inf-rv-h, .inf-rv-p, .inf-rv-list li, .inf-rv-go, .inf-rv-lab { opacity: 0; transform: translateY(10px); transition: opacity .55s ease, transform .7s var(--inf-ease); }
+.inf-rv-h { margin: 34px 0 8px; font-size: clamp(28px, 8.4vw, 34px); font-weight: 700; letter-spacing: -.035em; line-height: 1.05; }
+.inf-rv-p { margin: 0 0 14px; font-size: 15px; line-height: 1.4; color: var(--inf-ink); max-width: 300px; }
+.inf-rv-list { list-style: none; margin: 0 0 26px; padding: 0; width: 100%; }
+.inf-rv-list li { padding: 10px 0; border-top: .5px solid var(--inf-hair); font-size: 15px; color: rgba(255,255,255,.88); }
+.inf-rv-list li:last-child { border-bottom: .5px solid var(--inf-hair); }
+.inf-rv-lab { margin: 12px 0 0; font-size: 11.5px; color: rgba(244,228,190,.55); }
+.inf-pw.is-revealed .inf-rv-h { opacity: 1; transform: none; }
+.inf-pw.is-revealed .inf-rv-p { opacity: 1; transform: none; transition-delay: .08s; }
+.inf-pw.is-revealed .inf-rv-list li { opacity: 1; transform: none; transition-delay: calc(.18s + var(--i) * 70ms); }
+.inf-pw.is-ready .inf-reveal { pointer-events: auto; }
+.inf-pw.is-ready .inf-rv-go, .inf-pw.is-ready .inf-rv-lab { opacity: 1; transform: none; }
+.inf-pw.is-ready .inf-rv-lab { transition-delay: .1s; }
+
+/* reduced motion: no travelling light, no breathing, no choreography */
+.inf-pw.is-rm *, .inf-pw.is-rm *::before { animation: none !important; transition: none !important; }
+.inf-pw.is-rm .inf-mark-t { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .inf-pw *, .inf-pw *::before { animation: none !important; transition-duration: .01s !important; transition-delay: 0s !important; }
+  .inf-mark-t { opacity: 0 !important; }
+}
+
+/* ---------- entries ---------- */
+#inf-profile { padding: 0 16px; margin: 14px auto 6px; max-width: 640px; }
+#inf-profile:empty { display: none; }
+.inf-card { position: relative; width: 100%; display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 14px; align-items: center; text-align: left;
+  padding: 16px 14px 15px 18px; border-radius: 22px; color: #fff; cursor: pointer; font: inherit; border: 0; overflow: hidden;
+  background: radial-gradient(90% 160% at 100% 0%, rgba(227,184,110,.13), transparent 60%), #0e0d0b;
+  box-shadow: inset 0 0 0 .5px rgba(227,184,110,.3); transition: transform .2s cubic-bezier(.2,.8,.2,1); -webkit-tap-highlight-color: transparent; }
+.inf-card::before { content: ""; position: absolute; right: -40px; top: -60px; width: 220px; height: 220px; pointer-events: none;
+  background: repeating-radial-gradient(circle, rgba(255,238,205,.06) 0 .6px, transparent .6px 3.4px);
+  -webkit-mask: radial-gradient(circle, #000, transparent 70%); mask: radial-gradient(circle, #000, transparent 70%); }
+.inf-card:active { transform: scale(.985); }
+.inf-card-copy { position: relative; display: flex; flex-direction: column; gap: 9px; min-width: 0; }
+.inf-card-lk { width: 150px; }
+.inf-card-h { font-size: 14px; line-height: 1.3; color: rgba(242,236,226,.7); letter-spacing: -.01em; }
+.inf-card.is-member .inf-card-h { color: var(--inf-gold-hi, #F4E4BE); }
+.inf-card-go { position: relative; font-size: 13.5px; font-weight: 600; color: #0b0906; background: linear-gradient(180deg, #fffdf8, #efe6d6); padding: 9px 14px; border-radius: 99px; white-space: nowrap; }
+.inf-card-chev { position: relative; color: rgba(255,255,255,.4); width: 16px; height: 16px; }
+.inf-card-chev svg { width: 16px; height: 16px; display: block; }
+.inf-set-btn { font: inherit; font-size: 13px; font-weight: 600; padding: 7px 13px; border-radius: 99px; border: 0; cursor: pointer; white-space: nowrap;
+  color: #0b0906; background: linear-gradient(180deg, #fffdf8, #efe6d6); }
+.inf-set-btn.is-quiet { color: #fff; background: rgba(255,255,255,.1); }
+.inf-set-sub { font-size: 12px; opacity: .6; margin-top: 2px; }
+
+/* members: the mark sits on the You tab, small and still */
+.inf-navmark { display: none; position: absolute; top: 4px; left: 50%; margin-left: 8px; width: 17px; height: 9px; pointer-events: none; z-index: 2; }
+.inf-navmark .inf-mark { width: 17px; height: 9px; }
+html.is-unlimited .inf-navmark { display: block; animation: inf-pop .6s cubic-bezier(.2,.8,.2,1) backwards; }
+@keyframes inf-pop { from { opacity: 0; transform: scale(.5); } }
+@media (prefers-reduced-motion: reduce) { html.is-unlimited .inf-navmark { animation: none; } }

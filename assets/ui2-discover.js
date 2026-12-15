@@ -18,7 +18,7 @@
   /* The Crate drawer: an edge hairline (tap or swipe left), a close circle and a People chip inside it. */
   function drawer() {
     var v = $('view-crate'); if (!v) return;
-    var h = document.createElement('button'); h.type = 'button'; h.className = 'u2-hair'; h.setAttribute('aria-label', 'Open The Crate');
+    var h = document.createElement('button'); h.type = 'button'; h.className = 'u2-hair'; h.setAttribute('aria-label', 'Open Community');
     h.addEventListener('click', function () { if (window.goToView) goToView('crate'); });
     document.body.appendChild(h);
     var x0 = null, y0 = 0;
@@ -33,10 +33,10 @@
     var top = document.createElement('div'); top.className = 'u2-dtop';
     top.innerHTML = '<span class="u2-sp"></span><button type="button" class="u2-chip">People</button>';
     v.insertBefore(top, v.firstChild);
-    backCircle(top, 'Close The Crate', function () { if (window.navBack) navBack('foryou'); else if (window.goToView) goToView('foryou'); });
+    backCircle(top, 'Close Community', function () { if (window.navBack) navBack('foryou'); else if (window.goToView) goToView('foryou'); });
     top.querySelector('.u2-chip').addEventListener('click', function () { if (window.goToView) goToView('people'); });
     var tt = v.querySelector('.crate-sidebar-title:not(#crate-shortlist-block *)'); var sb = v.querySelectorAll('.crate-sidebar-title'); sb.forEach(function (n) { if (/Highest/.test(n.textContent)) n.textContent = 'Highest rated this week'; });
-    var h2 = v.querySelector('.section-head h2'); if (h2) h2.textContent = 'The Crate';
+    var h2 = v.querySelector('.section-head h2'); if (h2) h2.textContent = 'Community';
     new MutationObserver(function () { document.body.classList.toggle('u2-drawer', !!v.style.display && v.style.display !== 'none'); })
       .observe(v, { attributes: true, attributeFilter: ['style'] });
   }

@@ -60,9 +60,8 @@ globalThis.fetch = async (url, opts = {}) => {
     db.owned[k] = body.p_price; db.discs -= body.p_price;
     return J({ ok: true, album_id: body.p_album_id, price: body.p_price, discs: db.discs });
   }
-  if (u.hostname === 'itunes.apple.com') {
-    return J(u.searchParams.get('id') === '777' ? { resultCount: 1, results: [{ collectionName: 'Purple Rain', artistName: 'Prince' }] } : { resultCount: 0, results: [] });
-  }
+  // Apple's Search API is answered on-device only: a server call is a bug.
+  if (u.hostname === 'itunes.apple.com') throw new Error('server asked Apple: ' + u);
   if (u.hostname === 'en.wikipedia.org') {
     if (wikiDown) return new Response('', { status: 503 });
     const q = u.searchParams.get('gsrsearch');
@@ -80,6 +79,15 @@ globalThis.fetch = async (url, opts = {}) => {
   }
   throw new Error('unexpected request ' + url);
 };
+
+await check('the till is retired: a buy is refused (410) before anything is read or priced', async () => {
+  const calls = rpcCalls, before = db.discs;
+  const r = res();
+  await buy({ method: 'POST', headers: { authorization: 'Bearer good' }, body: { album_id: '101', expect: 1e9 } }, r);
+  assert.equal(r.code, 410); assert.equal(r.body.retired, true);
+  assert.equal(rpcCalls, calls); assert.equal(db.discs, before);
+});
+process.env.COLLECTION_BUY_OPEN = '1';   // the checks below exercise the archived till
 
 const priceReq = async (albums) => { const r = res(); await prices({ method: 'POST', headers: { authorization: 'Bearer good' }, body: { albums } }, r); return r; };
 const buyReq = async (b) => { const r = res(); await buy({ method: 'POST', headers: { authorization: 'Bearer good' }, body: b }, r); return r; };
@@ -182,9 +190,11 @@ await check('a second purchase of an owned record is refused and costs nothing',
   assert.equal(db.discs, before);
 });
 
-await check('an Apple id nobody posted is named by Apple; a legacy id by the caller; no name is a real answer', async () => {
-  const a = await priceReq([{ id: 'am777' }]);
+await check('an Apple id nobody posted is named by the caller (Apple is never asked from Vercel); a legacy id too; no name is a real answer', async () => {
+  const a = await priceReq([{ id: 'am777', name: 'Purple Rain', artist: 'Prince' }]);
   assert.ok(a.body.prices['am777'].price > 0);
+  const an = await priceReq([{ id: 'am778' }]);
+  assert.equal(an.body.prices['am778'].transient, false, 'an unnamed Apple id is not looked up server-side');
   const r = await priceReq([{ id: 'legacyLegacyLegacy0001', name: 'Purple Rain', artist: 'Prince' }]);
   assert.ok(r.body.prices['legacyLegacyLegacy0001'].price > 0);
   const none = await priceReq([{ id: 'legacyLegacyLegacy0002' }]);

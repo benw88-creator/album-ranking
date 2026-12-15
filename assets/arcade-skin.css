@@ -1,0 +1,121 @@
+/* ================================================================
+   ARCADE SKIN (1.0.2): one personality per new game, inside the VINALL
+   Arcade language (true black, system type, one accent per game, white
+   primary buttons). Loaded after every game's own sheet; selectors carry the
+   modal id so they win on specificity, not on order. Behaviour, scoring and
+   ids are the games' own: this file only changes how they look and move.
+
+   Imposter           intriguing: a case board. Four numbered files on a dark
+                      plum ground with a faint surveillance grain; the odd one
+                      is stamped when it is found.
+   Song Rush          fast: electric. A countdown you can feel, a timer that
+                      burns down in colour, every song a chip that lands.
+   Music Crossword    elegant: newsprint. Ivory squares, ink letters in the
+                      editorial serif, a pale gold word highlight.
+   Time Machine       tactile: a rail of years with real ticks, records you
+                      pick up and set down.
+   ================================================================ */
+
+/* ---------------- shared ---------------- */
+:is(#imx-modal, #sr-modal, #cw-modal, #timemachine) { --ak-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }
+#imx-modal .imx-x { background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.14); }
+#imx-modal .imx-x::after { content: ""; position: absolute; inset: -4px; }
+
+/* ---------------- Imposter ---------------- */
+#imx-modal.imx .imx-panel {
+  background:
+    repeating-linear-gradient(0deg, rgba(255,255,255,.018) 0 1px, transparent 1px 3px),
+    radial-gradient(70% 40% at 85% -4%, rgba(255, 55, 95, .2), transparent 70%),
+    radial-gradient(80% 50% at 0% 105%, rgba(120, 60, 200, .14), transparent 70%),
+    #07040a;
+}
+#imx-modal.imx .imx-kicker, #imx-modal.imx .imx-kind { font-family: var(--ak-mono); letter-spacing: .14em; }
+#imx-modal.imx .imx-demo { counter-reset: ak-file; gap: 8px; }
+#imx-modal.imx .imx-demo i { position: relative; height: clamp(76px, 11vh, 96px); border-radius: 16px; background: linear-gradient(180deg, #1a1220, #120c16); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
+#imx-modal.imx .imx-demo i::before { counter-increment: ak-file; content: "0" counter(ak-file); position: absolute; left: 10px; top: 9px; font: 600 11px/1 var(--ak-mono); color: rgba(255,255,255,.35); letter-spacing: .06em; }
+#imx-modal.imx .imx-demo i.odd { background: linear-gradient(180deg, #2a0d17, #1a0910); box-shadow: inset 0 0 0 1.5px var(--imx); }
+#imx-modal.imx .imx-demo i.odd::before { color: var(--imx); }
+#imx-modal.imx .imx-intro .imx-rules { margin-top: auto; padding-top: 24px; }
+@media (max-height: 700px) { #imx-modal.imx .imx-demo i { height: 64px; } #imx-modal.imx .imx-intro .imx-rules { padding-top: 12px; } }
+#imx-modal.imx .imx-rules b { font-family: var(--ak-mono); font-size: 18px; font-weight: 600; }
+/* the case files */
+#imx-modal.imx .imx-grid { counter-reset: ak-case; }
+#imx-modal.imx .imx-tile { min-height: clamp(132px, 23vh, 214px); border-radius: 20px; background: linear-gradient(170deg, #1c1322 0%, #110b15 70%); box-shadow: inset 0 0 0 1px rgba(255,255,255,.09), 0 18px 30px -20px rgba(0,0,0,.9); }
+#imx-modal.imx .imx-tile::before { counter-increment: ak-case; content: "FILE 0" counter(ak-case); position: absolute; left: 14px; top: 14px; font: 600 10.5px/1 var(--ak-mono); letter-spacing: .12em; color: rgba(255,255,255,.34); }
+#imx-modal.imx .imx-play.shown .imx-tile.is-in { background: linear-gradient(170deg, rgba(62,224,143,.14), rgba(62,224,143,.04)); box-shadow: inset 0 0 0 1px rgba(62,224,143,.38); }
+#imx-modal.imx .imx-play.shown .imx-tile.is-in::before { color: rgba(62,224,143,.8); content: "CONNECTED"; }
+#imx-modal.imx .imx-play.shown .imx-tile.is-odd { background: linear-gradient(170deg, #ff375f, #c4163a); }
+#imx-modal.imx .imx-play.shown .imx-tile.is-odd::before { content: "IMPOSTER"; color: #fff; }
+/* the stamp: drawn once, slightly off-square, like it was pressed by hand */
+#imx-modal.imx .imx-play.shown .imx-tile.is-odd::after { position: absolute; right: 12px; top: 10px; padding: 4px 7px; border-radius: 4px; content: "FOUND"; font: 700 10px/1 var(--ak-mono); letter-spacing: .16em; color: #fff;
+  box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.85); transform: rotate(-6deg); animation: ak-stamp .45s cubic-bezier(.2,.9,.3,1.3) .15s backwards; }
+#imx-modal.imx .imx-play.miss .imx-tile.is-odd::after { content: "MISSED"; }
+@keyframes ak-stamp { from { opacity: 0; transform: rotate(-14deg) scale(1.8); } }
+#imx-modal.imx .imx-clock { height: 4px; background: rgba(255,255,255,.07); }
+#imx-modal.imx .imx-clock i { background: linear-gradient(90deg, rgba(255,255,255,.5), #fff); }
+#imx-modal.imx .imx-clock.low i { background: var(--imx); }
+#imx-modal.imx .imx-streak.hot b { text-shadow: 0 0 22px rgba(255,55,95,.55); }
+#imx-modal.imx .imx-link-line b { font-size: 21px; }
+
+/* ---------------- Song Rush ---------------- */
+/* the minute burns: a red heat rises from the bottom of the screen as time runs out.
+   One composited layer moved by transform, never a repaint per frame. */
+#sr-modal[data-stage="play"] .modal-panel { isolation: isolate; }
+#sr-modal[data-stage="play"] .modal-panel::after { content: ""; position: absolute; z-index: -1; left: 0; right: 0; bottom: 0; height: 100%; pointer-events: none;
+  background: linear-gradient(0deg, rgba(255,45,85,.34), rgba(255,45,85,.1) 35%, transparent 70%);
+  transform: translateY(calc((1 - var(--sr-burn, 0)) * 85%)); will-change: transform; }
+#sr-modal .sr-ring b, #sr-modal .sr-score { font-variant-numeric: tabular-nums; }
+#sr-modal .sr-ring-f { filter: drop-shadow(0 0 6px rgba(255,255,255,.35)); }
+#sr-modal .sr-hud.sr-low .sr-ring-f { filter: drop-shadow(0 0 8px rgba(255,45,85,.6)); }
+#sr-modal .sr-chip.sr-deep { background: rgba(255,45,85,.16); }
+
+/* ---------------- Music Crossword ---------------- */
+#cw-modal { --cw-hi: #E9C46A; --cw-word: #F6EBCB; --cw-paper: #F5F1E8; --ak-serif: 'Newsreader', 'New York', ui-serif, Georgia, serif; }
+#cw-modal .modal-panel { background: radial-gradient(110% 30% at 50% 0%, rgba(233,196,106,.12), transparent 74%), #050504; }
+#cw-modal .cw-title h2 { font: 600 20px/1.05 var(--ak-serif); letter-spacing: -.01em; }
+#cw-modal .cw-title span { font-family: var(--ak-mono); font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; }
+#cw-modal .cw-cell { border-radius: 3px; font: 600 calc(var(--cw-size) * .6)/1 var(--ak-serif); box-shadow: inset 0 -1px 0 rgba(0,0,0,.08); }
+#cw-modal .cw-cell small { font: 500 calc(var(--cw-size) * .22)/1 var(--ak-mono); color: rgba(11,11,12,.55); }
+#cw-modal .cw-cell.cw-word { background: var(--cw-word); }
+#cw-modal .cw-cell.cw-cur { background: var(--cw-hi); box-shadow: inset 0 0 0 1.5px var(--cw-ink); }
+#cw-modal .cw-clue { background: #14130f; border-color: rgba(233,196,106,.16); }
+#cw-modal .cw-clue-text span { font: 500 16.5px/1.28 var(--ak-serif); }
+#cw-modal .cw-clue-text b { font-family: var(--ak-mono); font-weight: 600; }
+#cw-modal .cw-time { font-family: var(--ak-mono); font-weight: 600; }
+
+/* ---------------- Time Machine ---------------- */
+#timemachine .ak-stage { --tm-warm: #FFB340;
+  background: radial-gradient(80% 32% at 50% -4%, rgba(255,179,64,.14), transparent 72%), linear-gradient(180deg, #0b0806, #050403 60%); }
+#timemachine .tm-brand { font-family: var(--ak-mono); letter-spacing: .2em; }
+/* the intro rail: ticks for every year between the four dates */
+#timemachine .tm-hero { height: 72px; margin-bottom: 18px; }
+#timemachine .tm-hero-line { height: 10px; margin-top: -5px; background:
+  repeating-linear-gradient(90deg, rgba(255,179,64,.28) 0 1px, transparent 1px 7px) center / 100% 6px no-repeat,
+  linear-gradient(90deg, transparent, rgba(255,179,64,.35) 10%, rgba(255,179,64,.35) 90%, transparent) center / 100% 1px no-repeat; }
+#timemachine .tm-hero b { font-family: var(--ak-mono); font-weight: 600; background: #1a140c; box-shadow: inset 0 0 0 1px rgba(255,179,64,.3); }
+/* one strip of figures, like the Calendar's */
+#timemachine .tm-hud { gap: 0; padding: 10px 0; border-radius: 18px; background: rgba(255,255,255,.045); }
+#timemachine .tm-hud span { background: none; border-radius: 0; padding: 0 14px; }
+#timemachine .tm-hud span + span { box-shadow: inset 1px 0 0 rgba(255,255,255,.08); }
+#timemachine .tm-hud b { font-family: var(--ak-mono); font-weight: 600; font-size: 20px; }
+/* the record in your hand: a sleeve with its disc showing, lifted off the table */
+#timemachine .tm-card:not(.tm-ghost-card) { background: linear-gradient(180deg, #2a2520, #1d1915); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.14), 0 16px 30px -14px rgba(0,0,0,.9); transform: rotate(-.6deg); }
+#timemachine .tm-card .tm-sl { overflow: visible; z-index: 1; box-shadow: 0 6px 14px rgba(0,0,0,.55), 0 0 0 .5px rgba(255,255,255,.16); }
+#timemachine .tm-card .tm-sl img { border-radius: inherit; }
+#timemachine .tm-card .tm-sl::after { content: ""; position: absolute; z-index: -1; top: 4%; left: 30%; width: 92%; height: 92%; border-radius: 50%;
+  background: radial-gradient(circle, #d9a35b 0 9%, #111 10% 30%, #1b1b1b 31% 33%, #0d0d0d 34%); box-shadow: 0 0 0 .5px rgba(255,255,255,.1); }
+#timemachine .tm-card .tm-cardtx { padding-left: 24px; }
+#timemachine .tm-card.tm-lifted { transform: rotate(-2deg) scale(1.03); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.2), 0 28px 44px -16px rgba(0,0,0,.95); }
+/* the rail of the timeline: a ruled line, years set in mono */
+#timemachine .tm-line::before { width: 2px; margin-left: -.5px; background: linear-gradient(180deg, transparent, rgba(255,179,64,.4) 6%, rgba(255,179,64,.4) 94%, transparent); }
+#timemachine .tm-yr { font-family: var(--ak-mono); font-weight: 600; font-size: 16px; }
+#timemachine .tm-cap { font-family: var(--ak-mono); letter-spacing: .16em; }
+#timemachine .tm-slot button i { background: #0b0806; box-shadow: inset 0 0 0 1.5px rgba(255,179,64,.45); }
+
+@media (prefers-reduced-motion: reduce) {
+  #imx-modal.imx .imx-tile::after { animation: none !important; }
+}
+html[data-motion="none"] #imx-modal.imx .imx-tile::after { animation: none !important; }
+@media (max-height: 700px) {
+  #imx-modal.imx .imx-tile { min-height: 108px; }
+}

@@ -40,7 +40,7 @@ export function normTitle(s) {
     .replace(/[^a-z0-9]/gi, '')
     .toLowerCase();
 }
-const UA = 'VINALL/1.0 (+https://vinall.xyz; vinall.support@gmail.com)';
+const UA = 'VINALL/1.0 (+https://vinall.xyz)';
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://cqfxyebejpkyhswolrwi.supabase.co';
 const SUPABASE_ANON = process.env.SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNxZnh5ZWJlanBreWhzd29scndpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODEyMDI0MTYsImV4cCI6MjA5Njc3ODQxNn0.x9zL_qKAt465D-5Vw6bu8IIn-RxgUdfVbUoe1i4rsZs';
 
@@ -73,7 +73,7 @@ function loose(s) {
 }
 
 /* Which record an id is: the public crate_feed (one row per person per
-   record), then Apple for an `am` id, and only then the caller's own name.
+   record), then the caller's own name (Apple is never asked from here).
    The caller's name used to come FIRST, which let anybody value a famous id
    as nonsense (and cache that for everyone) or an obscure id as Thriller. A
    valuation that rests on the caller's word is marked `trusted: false`: it is
@@ -84,13 +84,11 @@ async function recordFor(albumId, hint) {
       + encodeURIComponent(albumId) + '&limit=1&apikey=' + SUPABASE_ANON, 1);
     const row = Array.isArray(rows) && rows[0];
     if (row && row.album_name) return { name: row.album_name, artist: row.album_artist || '' };
-  } catch (e) { /* fall through to Apple */ }
-  const am = /^am(\d+)$/.exec(String(albumId));
-  if (am) {
-    const j = await getJsonT('https://itunes.apple.com/lookup?country=gb&id=' + am[1], 2);
-    const c = j && j.results && j.results[0];
-    if (c && c.collectionName) return { name: c.collectionName.replace(/ - (Single|EP)$/i, ''), artist: c.artistName || '' };
-  }
+  } catch (e) { /* fall through to the caller's name */ }
+  /* No Apple lookup here (2026-12-15): Apple's Search API is answered on-device
+     only (~20/min per IP; Vercel's shared IPs would exhaust it). An am<digits>
+     record nobody has rated publicly is named by the caller, i.e. untrusted:
+     priced, never cached, never good enough for a pick. */
   if (hint && hint.name) return { name: String(hint.name).slice(0, 200), artist: String(hint.artist || '').slice(0, 200), untrusted: true };
   return null;
 }
@@ -122,6 +120,27 @@ export async function readersOf(title) {
   const j = await getJsonT('https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/en.wikipedia/all-access/user/'
     + encodeURIComponent(title.replace(/ /g, '_')) + '/monthly/' + f(start) + '/' + f(end));
   return ((j && j.items) || []).reduce((s, i) => s + (i.views || 0), 0);
+}
+
+/* Bid Wars' guessing game: the article's readers over EXACTLY the twelve
+   complete months before this one (readersOf above also counts the current,
+   partial month). Returns { views, from: 'YYYY-MM', to: 'YYYY-MM' } or null.
+   Early in a month Wikimedia may not have published last month yet, so the
+   window steps back one month rather than label a short year as a full one. */
+export async function readersYear(title, now) {
+  const d = now || new Date();
+  const ym = (t) => t.toISOString().slice(0, 7);
+  const f = (t) => t.toISOString().slice(0, 10).replace(/-/g, '');
+  for (let back = 0; back < 2; back++) {
+    const end = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - back, 1));   // first day after the window
+    const start = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() - 12, 1));
+    const last = new Date(end.getTime() - 86400000);
+    const j = await getJsonT('https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/en.wikipedia/all-access/user/'
+      + encodeURIComponent(title.replace(/ /g, '_')) + '/monthly/' + f(start) + '/' + f(last));
+    const items = ((j && j.items) || []).filter((i) => String(i.timestamp) < f(end));
+    if (items.length === 12) return { views: items.reduce((s, i) => s + (i.views || 0), 0), from: ym(start), to: ym(last) };
+  }
+  return null;
 }
 
 // People here who posted a rating of it (crate_feed: one row per person per record).

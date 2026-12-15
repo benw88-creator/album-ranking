@@ -166,9 +166,22 @@
       W = w; if (!TW) TW = 64;   // .gs-thumb min-width; sync() and a drag re-measure it
       paint(+input.value);
     }).observe(track);
-    requestAnimationFrame(sync);
+    firstSync(measure, function () { paint(+input.value); });
     input._gs = { sync: sync, el: wrap };
     return input._gs;
+  }
+  /* A feed top-up enhances a dozen sliders at once. Each used to measure in
+     its own frame callback right after the previous one painted, a forced
+     layout per card in one frame, mid-swipe. One frame now: every read, then
+     every write. */
+  var syncQ = [];
+  function firstSync(read, write) {
+    if (!syncQ.length) requestAnimationFrame(function () {
+      var q = syncQ; syncQ = [];
+      q.forEach(function (s) { s[0](); });
+      q.forEach(function (s) { s[1](); });
+    });
+    syncQ.push([read, write]);
   }
   window.GlowSlider = { enhance: enhance };
 

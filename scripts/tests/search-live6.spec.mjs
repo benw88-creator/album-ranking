@@ -29,11 +29,11 @@ async function boot(page, init) {
       } };
     if (init) for (const k in init) localStorage.setItem(k, init[k]);
   }, init || null);
-  await page.route(/^https:\/\/(www\.)?vinall\.xyz\//, async (route) => {
+  await page.route(/^https:\/\/((www\.)?vinall\.xyz|vinall-lab\.vercel\.app)\//, async (route) => {
     const u = new URL(route.request().url());
     if (u.pathname !== '/api/catalogue') return route.fulfill({ status: 503, json: {} });
-    // REAL_API=1: the deployed route (Vercel edge cache, its own Deezer quota), as the phone sees it.
-    if (process.env.REAL_API) {
+    // REAL_API=1: the deployed Lab route (Vercel edge cache, its own Deezer quota), as the phone sees it.
+    if (process.env.REAL_API && u.hostname === 'vinall-lab.vercel.app') {
       const r = await route.fetch({ headers: { origin: 'capacitor://localhost' } });
       return route.fulfill({ status: r.status(), body: await r.body(), headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' } });
     }
@@ -174,4 +174,59 @@ test('debug: sequence', async ({ page }) => {
     const r = await typeQuery(page, k, q, /zzz/); console.log('Q', JSON.stringify(await page.evaluate(() => Rights._q())).slice(0, 600));
     console.log('suggestions var:', await page.evaluate(() => suggestions.length), 'open:', await page.evaluate(() => suggestionsEl.className), (await page.evaluate(() => suggestionsEl.innerText)).slice(0, 200));
   }
+});
+
+// A COLD SONG BARCODE LOOKUP (1.0.2 QA, 2026-12-14). Apple's `lookup?upc=..&entity=song&limit=200` returns every
+// track of every candidate album (355 KB for "blinding lig") and took 5.6 s on a cold Apple edge (measured).
+// Here it is held 5 s on purpose; the first song rows must not wait for it. APPLE_JS=<file> serves another apple.js (A/B).
+test('a cold song barcode lookup (held 5 s) does not hold the first song rows', async ({ page }) => {
+  test.setTimeout(300000);
+  if (process.env.APPLE_JS) { const fs = await import('node:fs'); const body = fs.readFileSync(process.env.APPLE_JS, 'utf8');
+    await page.route(/\/assets\/apple\.js/, (r) => r.fulfill({ body, contentType: 'application/javascript' })); }
+  await boot(page);
+  let held = 0;
+  await page.route(/^https:\/\/itunes\.apple\.com\/lookup\?.*upc=.*entity=song|^https:\/\/itunes\.apple\.com\/lookup\?.*entity=song.*upc=/, async (r) => { held++; await new Promise((ok) => setTimeout(ok, 5000)); r.continue().catch(() => {}); });
+  await page.evaluate(() => goToView('rate'));
+  const out = [];
+  for (const [q, re] of [['espresso', /^Espresso — Sabrina/i], ['bohemian rh', /^Bohemian Rhapsody.* — Queen/i], ['as it w', /^As It Was — Harry Styles/i], ['levitat', /^Levitating.* — Dua Lipa/i], ['good 4 u oliv', /^good 4 u — Olivia Rodrigo/i]])
+    out.push(await typeQuery(page, 'track', q, re));
+  console.log('held lookups', held, 'SLOWUPC ' + JSON.stringify(out.map(({ rows, ...r }) => r)));
+  // Fast, and right first time: the expected record is #1 in the first list painted, not after a reshuffle.
+  // The fallback call is spent only while eight places of Apple's minute are free, so late queries in a busy
+  // minute may still wait for the lookup: the median is held, and every first list must be right.
+  const firsts = out.map((r) => r.first ?? 99999).sort((a, b) => a - b);
+  expect(firsts[Math.floor(firsts.length / 2)]).toBeLessThan(4000);
+  for (const r of out) { expect(r.top).not.toBeNull(); expect(r.top - r.first).toBeLessThan(250); }
+});
+
+// SUSTAINED (1.0.2 final): 40 different typed queries over ~5 minutes, as a person browsing would,
+// on one IP. Prints per query the first row and #1 times; the summary is the median, the worst,
+// and how many queries showed no row within 12 s (an empty list that lasts).
+const Q2 = [
+  ['album', 'ok computer', /^OK Computer.* — Radiohead/i], ['track', 'karma pol', /^Karma Police — Radiohead/i],
+  ['album', 'brat', /^BRAT — Charli xcx/i], ['track', 'mr brights', /^Mr\. Brightside — The Killers/i],
+  ['album', 'abbey road', /^Abbey Road.* — The Beatles/i], ['track', 'hey ya', /^Hey Ya!.* — Outkast/i],
+  ['album', 'whatever people say', /^Whatever People Say I Am.* — Arctic Monkeys/i], ['track', 'dancing que', /^Dancing Queen — ABBA/i],
+  ['album', 'channel orange', /^channel ORANGE — Frank Ocean/i], ['track', 'last nite', /^Last Nite — The Strokes/i],
+  ['album', 'back to black', /^Back to Black.* — Amy Winehouse/i], ['track', 'feel good inc', /^Feel Good Inc\.? — Gorillaz/i],
+  ['album', 'to pimp a butt', /^To Pimp a Butterfly — Kendrick Lamar/i], ['track', 'hounds of love', /— Kate Bush/i],
+  ['album', 'random access mem', /^Random Access Memories — Daft Punk/i], ['track', 'one more time', /^One More Time — Daft Punk/i],
+  ['album', 'sour', /^SOUR — Olivia Rodrigo/i], ['track', 'good 4 u', /^good 4 u — Olivia Rodrigo/i],
+  ['album', 'short n sweet', /^Short n' Sweet.* — Sabrina Carpenter/i], ['track', 'bad guy', /^bad guy — Billie Eilish/i],
+];
+test('sustained: 40 typed queries over ~5 minutes', async ({ page }) => {
+  test.skip(!process.env.SUSTAINED, 'set SUSTAINED=1');
+  test.setTimeout(900000);
+  await boot(page);
+  await page.evaluate(() => goToView('rate'));
+  await expect(page.locator('#search-input')).toBeEnabled();
+  const out = [], t0 = Date.now();
+  for (const [i, [kind, q, re]] of [...Q, ...Q2].entries()) {
+    out.push(await typeQuery(page, kind, q, re));
+    const due = (i + 1) * 7000; if (Date.now() - t0 < due) await page.waitForTimeout(due - (Date.now() - t0));
+  }
+  const firsts = out.map(r => r.first == null ? 12000 : r.first).sort((a, b) => a - b);
+  const med = firsts[Math.floor(firsts.length / 2)], p90 = firsts[Math.floor(firsts.length * 0.9)];
+  console.log(`SUSTAINED n=${out.length} over ${Math.round((Date.now() - t0) / 1000)}s: first-row median ${med} ms, p90 ${p90} ms, worst ${firsts.at(-1)} ms, no row in 12 s: ${out.filter(r => r.first == null).length}, #1 ${out.filter(r => r.pos === 1).length}/${out.length}, apple calls ${out.reduce((a, r) => a + r.sent, 0)}`);
+  console.log('SUSTAINED ' + JSON.stringify(out.map(({ rows, ...r }) => r)));
 });

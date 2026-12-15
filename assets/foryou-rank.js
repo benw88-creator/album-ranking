@@ -173,7 +173,7 @@
     { key: 'collection', weight: 1.4, note: 'you own it and have never rated it',
       score: function (c, ctx) { return ctx.owned[c.id] ? 1 : 0; } },
 
-    { key: 'community', weight: 1.2, note: 'how the Crate is scoring it',
+    { key: 'community', weight: 1.2, note: 'how the community is scoring it',
       score: function (c) { return c.communityScore == null ? 0 : Math.max(0, c.communityScore - 55) / 45; } },
 
     { key: 'fresh', weight: 0.7, note: 'recent',

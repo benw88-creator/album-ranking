@@ -29,7 +29,7 @@
      A view not listed is its own place (only the five nav modes are). The
      album page has no place of its own: it keeps lit whatever you came from. */
   var NAV_GROUP = {
-    home: 'home', replay: 'home',
+    home: 'home',
     foryou: 'foryou', crate: 'foryou', choice: 'foryou', people: 'foryou', grooves: 'foryou',
     rate: 'rate',
     games: 'games', wars: 'games',
@@ -54,13 +54,12 @@
       { mode: 'choice', label: 'Moments' },
       { mode: 'people', label: 'People' }
     ],
-    /* Account / Ratings / Records / About You / Shop, in that order. Music
+    /* Account / Ratings / About You / Shop, in that order (Records is no longer a segment: 2026-12-11). Music
        Passport and Achievements are pages INSIDE About You (and Passport is
        offered from the Shop too), not destinations of their own. */
     profile: [
       { mode: 'profile', label: 'Account' },
       { mode: 'albums', label: 'Ratings', on: ['albums', 'songs', 'liked'] },
-      { mode: 'collection', label: 'Records' },
       { mode: 'about', label: 'About You' },
       { mode: 'rewards', label: 'Shop' }
     ],
@@ -79,13 +78,11 @@
   /* Pushed pages: a back bar, no segmented bar. `parent` is where back goes
      when there is no history to go back through (a deep link, a reload). */
   var PUSHED = {
-    replay: { title: 'Replay', parent: 'home' },
     achievements: { title: 'Achievements', parent: 'about' },
     passport: { title: 'Music Passport', parent: 'about' },
     pro: { title: 'VINALL Pro', parent: 'about' },
     yourmusic: { title: 'Your music', parent: 'profile' },
-    wars: { title: 'Bid Wars', parent: 'games' },
-    grooves: { title: 'Grooves', parent: 'people' }
+    wars: { title: 'Search Snipe', parent: 'games' }
   };
 
   /* UI2: About You is a pushed page (back circle + large title), not a tab of the Profile bar. */
@@ -94,9 +91,8 @@
   if (document.documentElement.classList.contains('u2')) { PUSHED.rewards = { title: 'Shop', parent: 'profile' }; BAR_FOR.rewards = []; PUSHED.people = { title: 'People', parent: 'foryou' }; BAR_FOR.people = []; }
   /* UI2 You: Favourites is a page inside You (Top 3, top songs, lists, favourite artist). */
   if (document.documentElement.classList.contains('u2')) PUSHED.favourites = { title: 'Favourites', parent: 'profile' };
-  /* UI2 (1.01): Passport and Replay are You dashboard tiles: Back falls back to You and the tab bar keeps You lit
-     (Replay was grouped with Home, so opening it from You lit Home). */
-  if (document.documentElement.classList.contains('u2')) { PUSHED.passport.parent = 'profile'; PUSHED.replay.parent = 'profile'; NAV_GROUP.replay = 'profile'; }
+  /* 1.0.2: Music Passport lives inside About You again (the You tile became App Icon),
+     so Back from Passport returns to About You. (Replay is off: archive/replay/.) */
   /* UI2 Ratings › Lists (1.01): your lists and Listened, moved off Favourites. */
   if (document.documentElement.classList.contains('u2')) {
     BARS.ratings.push({ mode: 'lists', label: 'Lists' });
@@ -227,9 +223,7 @@
      loads, so the list is put back after its header each time that happens. */
   var PF_ROWS = [
     ['albums', 'Ratings', '#ff9f0a', 'star'],
-    ['collection', 'Records', '#0a84ff', 'disc'],
     ['about', 'About You', '#bf5af2', 'person'],
-    ['replay', 'Replay', '#ff375f', 'sparkle'],
     ['passport', 'Music Passport', '#30b0c7', 'globe'],
     ['rewards', 'Shop', '#30d158', 'coin'],
     ['achievements', 'Achievements', '#b8832e', 'star']
@@ -263,7 +257,7 @@
     var nav = document.createElement('nav');
     nav.className = 'pf-nav'; nav.setAttribute('aria-label', 'Your profile');
     /* UI2: three grouped cards (Your VINALL | insights | shop). The old UI keeps one list. */
-    var U2 = document.documentElement.classList.contains('u2'), GAP = { 2: 1, 5: 1 };
+    var U2 = document.documentElement.classList.contains('u2'), GAP = { 1: 1, 3: 1 };
     nav.innerHTML = (U2 ? '<div class="pf-gh">Your VINALL</div><div class="pf-grp">' : '') + PF_ROWS.map(function (r, i) {
       return (U2 && GAP[i] ? '</div><div class="pf-grp">' : '') + '<button type="button" class="pf-row" data-pf="' + r[0] + '"><span class="pf-tile" style="background:' + r[2] + '">' + pfIcon(r[3]) + '</span>' +
         '<span class="pf-tx">' + r[1] + '</span>' + (r[0] === 'albums' && n ? '<span class="pf-n">' + n + '</span>' : '') + PF_CHEV + '</button>';
@@ -284,7 +278,6 @@
      it is right-aligned to the button and never wider than the viewport. */
   var MENU_ROWS = [
     ['yourmusic', 'Your music', 'Rate what you brought in'],
-    ['replay', 'Replay', 'Your year in music'],
     ['achievements', 'Achievements', 'Milestones and discographies'],
     ['passport', 'Music Passport', 'Where your music comes from'],
     ['pro', 'VINALL Pro', 'Music DNA, stats and perks'],
@@ -303,7 +296,7 @@
       // Pro is only offered where it can be sold: the app (or the Lab), never the website.
       /* UI2: the You dashboard has a tile for each page, so the menu keeps only what has no tile. */
       var U2 = document.documentElement.classList.contains('u2');
-      var rows = U2 ? [['people', 'People & Grooves', 'Find people with your taste'], ['@activity', 'Recent activity', ''], ['@admin', 'Moderation', 'Reports queue and stats'], ['pro', 'VINALL Pro', 'Music DNA, stats and perks'], ['@logout', 'Log out', '']] : MENU_ROWS;
+      var rows = U2 ? [['people', 'People', 'Find people with your taste'], ['@activity', 'Recent activity', ''], ['@admin', 'Moderation', 'Reports queue and stats'], ['pro', 'VINALL Pro', 'Music DNA, stats and perks'], ['@logout', 'Log out', '']] : MENU_ROWS;
       m.innerHTML = rows.filter(function (r) { return r[0] !== 'pro' || (window.Pro && Pro.surface()); }).map(function (r) {
         return '<button type="button" role="menuitem" class="pt-mi" data-more="' + r[0] + '"><b>' + r[1] + '</b>' + (r[2] ? '<small>' + r[2] + '</small>' : '') + '</button>';
       }).join('');
@@ -364,34 +357,16 @@
     var sec = $('view-about');
     if (!sec || sec.querySelector('.about-links')) return;
     var w = document.createElement('div');
-    // UI2 (1.01): Passport is a You dashboard tile, so About You links Achievements only.
-    var rows = [['achievements', 'Achievements', 'Milestones and finished discographies']];
-    if (!document.documentElement.classList.contains('u2')) rows.unshift(['passport', 'Music Passport', 'Every country your music comes from']);
+    // 1.0.2: Music Passport is part of About You (its You tile became App Icon).
+    var rows = [['passport', 'Music Passport', 'Every country your music comes from'], ['achievements', 'Achievements', 'Milestones and finished discographies']];
     w.innerHTML = linkRows('about-links', rows);
-    sec.appendChild(w.firstChild);
+    sec.insertBefore(w.firstChild, sec.querySelector('.ab-foot'));   // the privacy line stays last
   }
-  function shopChrome() {
-    var sec = $('view-rewards');
-    if (!sec || sec.querySelector('.shop-links')) return;
-    var w = document.createElement('div');
-    w.innerHTML = linkRows('shop-links', [['passport', 'Music Passport', 'See where your stamps come from']]);
-    sec.appendChild(w.firstChild);
-  }
-
-  function peopleChrome() {
-    var sec = $('view-people');
-    if (!sec || sec.querySelector('.grooves-link')) return;
-    var b = document.createElement('button');
-    b.type = 'button'; b.className = 'rx-row grooves-link';
-    b.innerHTML = '<span class="rx-text"><b>Grooves</b><small>Join or create a groove</small></span>' + ICON.chev;
-    b.addEventListener('click', function () { go('grooves'); });
-    var head = sec.querySelector('.section-head');
-    if (head) head.after(b); else sec.appendChild(b);
-  }
+  // 1.0.2 device fix (owner): no Music Passport row at the foot of the Shop; Passport stays in About You.
 
   /* Home, the Apple pass (the canvas's "Home"): the date over a large "Home",
      with Missions, notifications and you as round buttons on the right; then
-     Today, the Replay card, a "Jump back in" row of your latest records, and
+     Today, a "Jump back in" row of your latest records, and
      the Spotify import. The bell and Missions are the REAL controls, moved
      into the row once (their listeners go with them); only the text is
      rewritten on each visit. */
@@ -411,7 +386,7 @@
     me.type = 'button'; me.className = 'hg-me'; me.setAttribute('aria-label', 'Your profile');
     me.addEventListener('click', function () { go('profile'); });
     acts.appendChild(me);
-    // Order: Today, Replay, Jump back in, then the Spotify import.
+    // Order: Today, Jump back in, then the Spotify import.
     var today = $('today-block'), rp = $('rp-home-card'), sp = $('sp-home');
     var jump = document.createElement('section');
     jump.id = 'hg-jump'; jump.className = 'hg-jump'; jump.hidden = true;
@@ -487,8 +462,11 @@
   }
   var Sheet = {
     meta: null,
-    open: function (meta) {
+    /* opts (all optional): after(v, note) runs once a save has landed; quiet skips the toast (the album page
+       plays its own reveal instead); here = already on this record's album page, so the title is not a link. */
+    open: function (meta, opts) {
       if (!meta || !meta.id) return;
+      opts = opts || {};
       Sheet.meta = meta;
       /* SONG MODE: the same sheet on VINALL's song scale, 1-10 (0 would delete,
          as on the album page's sliders, so it is not on the range). No note
@@ -501,6 +479,11 @@
       var alb = song ? (meta.album || {}) : null;
       var panel = $('rs-panel');
       var listed = !song && window.shortlistHas && shortlistHas(meta.id);
+      /* Unreleased records (assets/customsong.js, assets/ualbum.js) have no audio
+         and no store page: no Preview, no badge, and their own gradient sleeve.
+         A standalone unreleased song has no album page to open. */
+      var custom = !!(meta.custom || (alb && alb.custom) || /^ua-/.test(String(song ? alb.id : meta.id)));
+      if (custom && !meta.art && window.CustomSong) meta.art = CustomSong.art(song && alb.id && alb.id !== 'cs_unreleased' ? alb.id : meta.id);
       /* The Apple pass (the canvas's "Rate sheet"): Cancel and Save as round
          buttons either side of the title, the record centred, one big score
          in its colour with where it has come from under it, ± steppers on the
@@ -511,7 +494,6 @@
         minus: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 12h12"/></svg>',
         plus: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 6v12M6 12h12"/></svg>',
         pen: '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L9 18z"/></svg>',
-        disc: '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2"/></svg>',
         later: '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M7 4h10v16l-5-3.5L7 20z"/></svg>',
         chev: '<svg class="rs-chev" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>'
       };
@@ -521,11 +503,19 @@
           '<span class="rs-h">' + (song ? 'Rate song' : 'Rate') + '</span>' +
           '<button type="button" class="rs-ok" aria-label="Save">' + ICO.ok + '</button>' +
         '</div>' +
-        '<div class="rs-rec"><img class="rs-art" src="' + e(th(meta.art, 500)) + '" alt="" onerror="this.style.visibility=\'hidden\'">' +
-          '<h3 id="rs-title">' + e(meta.name) + '</h3><p>' + e(meta.artist) + (song ? (alb.name ? ' &middot; ' + e(alb.name) : '') : (meta.year ? ' &middot; ' + e(meta.year) : '')) + '</p></div>' +
+        (function () {
+          /* The sleeve is the hero; title and artist sit under it, and the whole record is the way to its album page. */
+          var canOpen = !opts.here && (!song || (alb.id && alb.id !== 'cs_unreleased'));
+          var tag = canOpen ? 'button type="button" id="rs-open" aria-label="Open album: ' + e(song ? (alb.name || '') : meta.name) + '"' : 'div';
+          return '<' + tag + ' class="rs-rec' + (canOpen ? ' rs-link' : '') + '"><span class="rs-art-w"><img class="rs-art" src="' + e(th(meta.art, 600)) + '" alt="" onerror="this.style.visibility=\'hidden\'"></span>' +
+            (meta.why ? '<span class="rs-why">' + e(meta.why) + '</span>' : '') +
+            '<h3 id="rs-title">' + e(meta.name) + '</h3><p>' + e(meta.artist) + (song ? (alb.name ? ' &middot; ' + e(alb.name) : '') : (meta.year ? ' &middot; ' + e(meta.year) : '')) +
+            (canOpen ? ICO.chev : '') + '</p></' + (canOpen ? 'button' : 'div') + '>';
+        })() +
         /* Preview: the record's opening clip, through the same engine as the album page's rows. Under Apple's
            rights the clip may only promote the record beside the unaltered Apple Music badge, so the badge sits
            next to it; on the web (Deezer) the pill stands alone. */
+        (custom ? (!song && !prev && !listed ? '<div class="rs-pv rs-pv-none"><button type="button" class="rs-later" id="rs-later" aria-label="Save for later">' + ICO.later + '</button></div>' : '') :
         '<div class="rs-pv">' +
           '<button type="button" class="rs-play" id="rs-play" aria-pressed="false">' +
             '<span class="rs-play-disc" aria-hidden="true"><svg class="rs-pi" viewBox="0 0 24 24" width="13" height="13"><path d="M8 5.2v13.6c0 .8.9 1.3 1.6.8l10.4-6.8c.6-.4.6-1.2 0-1.6L9.6 4.4C8.9 3.9 8 4.4 8 5.2z" fill="currentColor"/></svg>' +
@@ -534,21 +524,20 @@
           (window.Rights && Rights.ON
             ? '<a class="am-badge rs-am" target="_blank" rel="noopener" href="https://music.apple.com/gb/search?term=' + encodeURIComponent(((meta.artist || '') + ' ' + (meta.name || '')).trim()) + '" aria-label="Listen on Apple Music"><img src="/assets/apple-music-badge.svg" alt="Listen on Apple Music" height="34" style="height:34px;width:auto;display:block"></a>'
             : '') +
-        '</div>' +
-        '<div class="rs-score"><span id="rs-n">' + start + '</span><small>/' + MAX + '</small></div>' +
-        '<div class="rs-hist" id="rs-hist"></div>' +
+          (!song && !prev && !listed ? '<button type="button" class="rs-later" id="rs-later" aria-label="Save for later">' + ICO.later + '</button>' : '') +
+        '</div>') +
+        '<div class="rs-sc"><div class="rs-score"><span id="rs-n">' + start + '</span><small>/' + MAX + '</small></div>' +
+        '<div class="rs-hist" id="rs-hist"></div></div>' +
         '<div class="rs-slide">' +
           '<button type="button" class="rs-step" data-d="-1" aria-label="One point lower">' + ICO.minus + '</button>' +
           '<input type="range" min="' + MIN + '" max="' + MAX + '" step="1" value="' + start + '" id="rs-range" class="rs-range" aria-label="Score out of ' + MAX + '">' +
           '<button type="button" class="rs-step" data-d="1" aria-label="One point higher">' + ICO.plus + '</button>' +
         '</div>' +
-        '<div class="rs-grp">' +
-          (song ? '' : '<label class="rs-row"><span class="rs-tile" style="background:#ff9f0a">' + ICO.pen + '</span><span class="rs-rl">Note</span>' +
-            '<input type="text" id="rs-note" maxlength="500" value="' + e((prev && prev.note) || '') + '" aria-label="Note"></label>') +
-          (song && !alb.id ? '' : '<button type="button" class="rs-row" id="rs-open"><span class="rs-tile" style="background:#0a84ff">' + ICO.disc + '</span><span class="rs-rl">Open album</span>' + ICO.chev + '</button>') +
-          (!song && !prev && !listed ? '<button type="button" class="rs-row" id="rs-later"><span class="rs-tile" style="background:#5e5ce6">' + ICO.later + '</span><span class="rs-rl">Save for later</span>' + ICO.chev + '</button>' : '') +
-        '</div>' +
-        '<button type="button" class="btn-primary rs-save" id="rs-save"></button>';
+        (song ? '' : '<div class="rs-grp"><label class="rs-row"><span class="rs-tile">' + ICO.pen + '</span><span class="rs-rl">Note</span>' +
+            '<input type="text" id="rs-note" maxlength="500" enterkeyhint="done" value="' + e((prev && prev.note) || '') + '" aria-label="Note"></label></div>') +
+        '<button type="button" class="btn-primary rs-save" id="rs-save"></button>' +
+        /* A public unreleased song (assets/customsong.js) has no page of its own: it is reported from here. */
+        (song && /^us-/.test(String(meta.id)) && window.openReport ? '<button type="button" class="rs-report" id="rs-report">Report this song</button>' : '');
       var range = $('rs-range'), note = $('rs-note');
       function month(t) {
         var d = new Date(t), now = new Date();
@@ -577,6 +566,8 @@
       }
       range.addEventListener('input', paint);
       paint();
+      /* Return on the note puts the keyboard away; it never submits the sheet half-read */
+      if (note) note.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); note.blur(); } });
       panel.querySelectorAll('.rs-step').forEach(function (b) {
         b.addEventListener('click', function () {
           var v = Math.max(MIN, Math.min(MAX, +range.value + (+b.dataset.d)));
@@ -592,14 +583,15 @@
         if (song) {
           try {
             window.saveSong({ id: meta.id, name: meta.name, artists: meta.artists || [{ name: meta.artist }] }, v,
-              { id: alb.id || '', name: alb.name || '', art: alb.art || meta.art || '', artist: alb.artist || meta.artist || '' });
+              { id: alb.id || '', name: alb.name || '', art: alb.art || meta.art || '', artist: alb.artist || meta.artist || '', custom: custom || undefined });
           } catch (x) { if (window.reportIssue) reportIssue('rs-save-song', x); return; }
         } else {
           var m = note ? Object.assign({}, Sheet.meta, { note: note.value.trim() }) : Sheet.meta;
           try { window.saveAlbum(m, v); } catch (x) { if (window.reportIssue) reportIssue('rs-save', x); return; }
         }
         if (window.buzz) buzz('good');
-        if (window.toast) toast(prev ? 'Updated to ' + v + (song ? '/10' : '') : 'Rated ' + v + (song ? '/10' : '') + ' — ' + Sheet.meta.name);
+        if (opts.after) try { opts.after(v, note ? note.value.trim() : ''); } catch (x) { if (window.reportIssue) reportIssue('rs-after', x); }
+        if (!opts.quiet && window.toast) toast(prev ? 'Updated to ' + v + (song ? '/10' : '') : 'Rated ' + v + (song ? '/10' : '') + ' — ' + Sheet.meta.name);
         Sheet.close();
         if (window.RateTab) RateTab.render();
         if (window.repaintSearchResults) repaintSearchResults();
@@ -610,6 +602,11 @@
         if (!window.openAlbum) return;
         if (song) openAlbum({ id: alb.id, name: alb.name, artist: alb.artist || m.artist, artistId: m.artistId || '', art: alb.art || m.art });
         else openAlbum(m);
+      });
+      var rep = $('rs-report');
+      if (rep) rep.addEventListener('click', function () {
+        var m = Sheet.meta; Sheet.close();
+        openReport('unreleased_single', m.id, null, '“' + m.name + '” by ' + m.artist);
       });
       var later = $('rs-later');
       if (later) later.addEventListener('click', function () {
@@ -949,9 +946,10 @@
      never a number held here. Zero hides the badge.
        Home     missions finished and not yet claimed (daily_missions_status,
                 reported by the Missions module after every render)
-       Arcade   today's daily games still to play: Daily Drop (both
-                puzzles), Earworm, Cover Fire's Today's Ten — each only once its
-                unlock gate is passed
+       Arcade   today's daily games still to play: Earworm, Cover Fire's
+                Today's Ten, Music Crossword, Search Snipe's daily — each only once
+                its unlock gate is passed. window.ArcadeToday is this count, so the
+                Home tile and the Arcade pill say the same number (1.0.2)
        Profile  achievements reached and not claimed: album milestones, plus
                 discographies whose tracklist is already known locally (no
                 request is made to count one) */
@@ -979,32 +977,23 @@
     }
     function arcade() {
       var n = 0;
-      try { if (window.DropDaily && !DropDaily.done()) n++; } catch (e) {}
       try { if (open('ew-card') && window.EarwormDaily && !EarwormDaily.done()) n++; } catch (e) {}
       try { if (open('blitz-card') && window.Blitz && Blitz.dailyDone && !Blitz.dailyDone()) n++; } catch (e) {}
+      try { if (open('cw-card') && window.CrosswordDaily && !CrosswordDaily.done()) n++; } catch (e) {}
+      try { if (open('war-card') && window.SnipeDaily && !SnipeDaily.done()) n++; } catch (e) {}
       return n;
     }
+    window.ArcadeToday = arcade;
     function profile() {
       if (!signedIn() || !window.Wallet || !Wallet.claimedMilestone || !window.__achClaimsLoaded) return 0;
       var n = 0;
       try {
         var all = window.loadAlbums ? loadAlbums() : {}, count = Object.keys(all).length;
         [1, 5, 10, 25, 50, 100, 250, 500].forEach(function (m) { if (count >= m && !Wallet.claimedMilestone('albums:' + m)) n++; });
-        var groups = {};
-        Object.keys(all).forEach(function (k) {
-          var a = all[k]; if (!a || !a.artistId) return;
-          var key = (window._artistKey ? _artistKey(a.artist) : '') || a.artistId;
-          var g = groups[key] = groups[key] || { id: a.artistId, rated: {} };
-          if (/^d+$/.test(String(a.artistId)) && !/^d+$/.test(String(g.id))) g.id = a.artistId;
-          if (window.baseAlbumTitle) g.rated[baseAlbumTitle(a.name)] = 1;
-        });
-        Object.keys(groups).forEach(function (k) {
-          var g = groups[k];
-          var list = window.studioListFor ? studioListFor(g.id) : null;
-          if (!list || !list.length) return;
-          var bases = list.map(function (x) { return baseAlbumTitle(x.name); }).filter(Boolean);
-          if (bases.length && bases.every(function (b) { return g.rated[b]; }) && !Wallet.claimedMilestone('comp:' + g.id)) n++;
-        });
+        // Completionists: the Achievements page's own grouping (compClaimableCount
+        // in index.html), so the badge and the cards cannot disagree. This used
+        // to be a second copy whose digit test had lost its backslash, so it picked another id.
+        if (window.compClaimableCount) n += compClaimableCount();
       } catch (e) {}
       return n;
     }
@@ -1064,9 +1053,7 @@
       if (PUSHED[mode]) Shell._pushedFrom = Shell._prev; else Shell._pushedFrom = null;
       Shell._prev = mode;
       if (mode === 'profile') profileChrome();
-      if (mode === 'people') peopleChrome();
       if (mode === 'about') aboutChrome();
-      if (mode === 'rewards') shopChrome();
       if (mode !== 'profile') Menu.close(false);
       if (mode === 'home') paintGreeting();
       if (mode === 'rate') setTimeout(function () {
@@ -1095,60 +1082,43 @@
   if (window.Cloud && Cloud.ready) Cloud.ready.then(function () { paintGreeting(); if (window.currentMode === 'profile') profileChrome(); });
 })();
 
-/* The island minimises while you read (assets/nav.css, "THE ISLAND").
-   Down 28px past the first screen tucks it; up 12px, the top, the bottom of
-   the page, a tap on it, or a change of place brings it back. Never on For
-   You (its feed measures the bar), with the player bar up, or with a sheet
-   open. One passive scroll listener, read once per frame. */
+/* 1.0.2 device fix: the tab bar no longer minimises on scroll (is-min). It
+   shrank, dropped and re-blurred mid-scroll on every page but the Arcade and
+   read as a glitching bar on the iPhone; it now stays put everywhere. */
+
+/* 1.0.2 device fix 3 (owner: artwork flashes when you change page): a page re-render builds new <img>s,
+   and `decoding="async"` / `loading="lazy"` / fade-in classes made even a sleeve shown a second ago
+   paint blank for a frame or fade back in. An image already loaded once this session is drawn
+   synchronously and at full opacity ('ld') the moment it is inserted. Memory only; capped. */
 (function () {
-  var nav = document.getElementById('modes');
-  if (!nav || !window.matchMedia) return;
-  /* nav 1.01: stable compacting. The old loop flickered and oscillated on an
-     iPhone because (1) rubber-band overscroll at either end reads as a change of
-     direction, (2) the toolbar/keyboard changing innerHeight moves "the bottom"
-     under a still finger, (3) a restored or programmatic scroll was read as the
-     person scrolling, and (4) nothing stopped a fresh toggle while the last one
-     was still animating. Now y is clamped to the real range, a resize or a
-     programmatic scroll re-bases without toggling, and a state holds for at
-     least 320 ms (one transition) before it may flip back. */
-  var phone = window.matchMedia('(max-width: 699px)');
-  var lastY = window.scrollY, anchor = lastY, lastDir = 0, ticking = false, lastH = innerHeight, flippedAt = 0, quietUntil = 0;
-  var DOWN = 36, UP = 20, TOP = 96, HOLD = 320;
-  function set(min, force) {
-    if (nav.classList.contains('is-min') === min) return;
-    var now = performance.now();
-    if (!force && now - flippedAt < HOLD) return;
-    flippedAt = now;
-    nav.classList.toggle('is-min', min);
+  'use strict';
+  if (!window.MutationObserver || !window.Set) return;
+  var seen = new Set();
+  function key(s) { try { return new URL(s, location.href).href; } catch (e) { return ''; } }
+  document.addEventListener('load', function (e) {
+    var t = e.target;
+    if (!t || t.tagName !== 'IMG' || !t.naturalWidth) return;
+    var k = key(t.currentSrc || t.src);
+    if (k && !/^data:/.test(k)) { if (seen.size > 4000) seen.clear(); seen.add(k); }
+  }, true);
+  function fix(img) {
+    var s = img.getAttribute('src');
+    if (!s || !seen.has(key(s))) return;
+    if (img.getAttribute('decoding') !== 'sync') img.setAttribute('decoding', 'sync');
+    if (img.getAttribute('loading') === 'lazy') img.removeAttribute('loading');
+    img.classList.add('ld');
   }
-  function blocked() {
-    var b = document.body;
-    return !phone.matches || b.dataset.section === 'foryou' || b.classList.contains('kb-up') ||
-      !!document.querySelector('#player-bar.up, .modal.open, .activity.open, .u2-sov, #u2-as');
-  }
-  function rebase() { anchor = lastY = Math.max(0, window.scrollY); lastDir = 0; }
-  function onFrame() {
-    ticking = false;
-    var max = Math.max(0, document.documentElement.scrollHeight - innerHeight);
-    var y = Math.min(Math.max(window.scrollY, 0), max);
-    if (innerHeight !== lastH) { lastH = innerHeight; rebase(); return; }
-    if (performance.now() < quietUntil) { rebase(); return; }
-    if (blocked() || y < TOP || max - y < 8) { set(false, true); anchor = lastY = y; return; }
-    var dir = y > lastY ? 1 : y < lastY ? -1 : 0;
-    if (dir && dir !== lastDir) { anchor = lastY; lastDir = dir; } // turned: measure from here
-    if (dir > 0 && y - anchor > DOWN) set(true);
-    if (dir < 0 && anchor - y > UP) set(false);
-    lastY = y;
-  }
-  window.addEventListener('scroll', function () { if (!ticking) { ticking = true; requestAnimationFrame(onFrame); } }, { passive: true });
-  nav.addEventListener('pointerdown', function () { set(false, true); }, true);
-  // A scroll the person did not make (a restore, scrollTo on open) re-bases only.
-  window.addEventListener('vinall:programmatic-scroll', function () { quietUntil = performance.now() + 250; });
-  // A new place starts with the full bar.
-  new MutationObserver(function () {
-    set(false, true);
-    quietUntil = performance.now() + 250;
-    requestAnimationFrame(rebase);
-  })
-    .observe(document.body, { attributes: true, attributeFilter: ['data-place', 'data-section'] });
+  new MutationObserver(function (list) {
+    if (!seen.size) return;
+    for (var i = 0; i < list.length; i++) {
+      var r = list[i];
+      if (r.type === 'attributes') { if (r.target.tagName === 'IMG') fix(r.target); continue; }
+      for (var j = 0; j < r.addedNodes.length; j++) {
+        var n = r.addedNodes[j];
+        if (n.nodeType !== 1) continue;
+        if (n.tagName === 'IMG') fix(n);
+        else if (n.firstElementChild) { var im = n.getElementsByTagName('img'); for (var k = 0; k < im.length; k++) fix(im[k]); }
+      }
+    }
+  }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] });
 })();

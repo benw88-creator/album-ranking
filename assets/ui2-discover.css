@@ -20,8 +20,53 @@ html.u2 .fy-seg button { padding: 0 12px; height: 34px; font: 600 13.5px/1 var(-
 html.u2 .fy-seg button.active { background: #fff; color: #000; }
 html.u2 .fy-refresh-btn, html.u2 .fy-push-btn { height: 40px; background: rgba(28,32,44,.78); border: 1px solid rgba(255,255,255,.1); }
 html.u2 .fy-refresh-btn { width: 40px; margin-left: auto; }
-html.u2 .fy-push-btn { border-radius: 20px; padding: 0 12px; font: 600 13px/1 var(--font-body); white-space: nowrap; max-width: 92px; overflow: hidden; text-overflow: ellipsis; margin-left: 0; }
-html.u2 .fy-push-arrow { display: none; }
+html.u2 .fy-push-btn { border-radius: 20px; padding: 0 12px; font: 600 13px/1 var(--font-body); white-space: nowrap; margin-left: 0; }
+/* PUSH (1.0.2). The one action in this bar that sends something out, so it is
+   the one filled control: the theme's accent (--gold: gold on Obsidian, the
+   hero accent on the other five) with near-black type, a lit top edge and a
+   soft accent glow, and a press that sinks. The label is only ever "Push":
+   the day's count ("Push · 3") was cut to "Pu…" by the old 92px cap, and it
+   now lives in the button's aria-label and the push sheet. Beats shell.css's
+   `#view-foryou .fy-push-btn` (which flattened it to a 34% black ghost) by
+   specificity, not order. */
+html.u2 #view-foryou .fy-push-btn {
+  height: 40px; padding: 0 10px; gap: 5px; border: 0; border-radius: 20px;
+  max-width: none; overflow: visible; white-space: nowrap; flex: 0 0 auto;
+  font: 650 14px/1 var(--font-body); letter-spacing: .01em; color: #15110a;
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.32), rgba(255,255,255,0) 55%),
+    linear-gradient(180deg, color-mix(in srgb, var(--gold) 90%, #fff), color-mix(in srgb, var(--gold) 84%, #000));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.55), inset 0 -1px 0 rgba(0,0,0,.2),
+    0 1px 2px rgba(0,0,0,.5), 0 6px 18px color-mix(in srgb, var(--gold) 32%, transparent);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform .12s var(--ease), box-shadow .12s var(--ease), filter .12s var(--ease);
+}
+/* The bar leaves Push 54px at 375pt (back, Your mix | Suggestions, refresh are
+   fixed), so the arrow joins the word only where it fits: 390pt and wider. */
+html.u2 #view-foryou .fy-push-btn .fy-push-arrow { display: none; }
+@media (min-width: 390px) {
+  html.u2 #view-foryou .fy-push-btn { padding: 0 11px 0 9px; }
+  html.u2 #view-foryou .fy-push-btn .fy-push-arrow {
+    display: block; flex: 0 0 auto; filter: none; margin-top: -1px;
+    border-bottom: 8px solid currentColor; border-left: 5px solid transparent; border-right: 5px solid transparent;
+  }
+}
+html.u2 #view-foryou .fy-push-btn:active:not(:disabled) {
+  transform: translateY(1px) scale(.96); filter: brightness(.93);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.3), inset 0 2px 6px rgba(0,0,0,.22),
+    0 1px 1px rgba(0,0,0,.45), 0 2px 8px color-mix(in srgb, var(--gold) 20%, transparent);
+}
+@media (hover: hover) { html.u2 #view-foryou .fy-push-btn:hover:not(:disabled):not(:active) { filter: brightness(1.06); } }
+/* None left today: still the same pill, drawn as spent rather than broken. */
+html.u2 #view-foryou .fy-push-btn:disabled {
+  opacity: 1; cursor: default; color: color-mix(in srgb, var(--gold) 58%, transparent);
+  background: color-mix(in srgb, var(--gold) 9%, rgba(28,32,44,.78));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 22%, transparent);
+}
+@media (prefers-reduced-motion: reduce) { html.u2:not([data-motion="full"]) #view-foryou .fy-push-btn { transition: none; } html.u2:not([data-motion="full"]) #view-foryou .fy-push-btn:active:not(:disabled) { transform: none; } }
+html.u2[data-motion="none"] #view-foryou .fy-push-btn { transition: none; }
+html.u2[data-motion="none"] #view-foryou .fy-push-btn:active:not(:disabled) { transform: none; }
 
 /* the card: reason pill, big squircle sleeve with action circles on it, title, score card */
 /* The card lives between two MEASURED edges (fitFeed in index.html): --fy-ceil
@@ -87,8 +132,6 @@ html.u2 .fy-rate .gs-fy .gs-thumb::before { display: none; }
 html.u2 .fy-why, html.u2 .fy-mrow, html.u2 .fy-rate, html.u2 .fy-am { position: relative; z-index: 2; }
 html.u2 .fy-card.fy-unset:has(.gs-drag) .fy-rl output { display: inline !important; }
 html.u2 .fy-rate .gs-fy, html.u2 .fy-rate .gs-fy * { outline: none !important; }
-html.u2 .fy-push-btn { max-width: 104px; overflow: hidden; }
-html.u2 .fy-push-btn #fy-push-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ---- comments sheet ----------------------------------------------------- */
 html.u2 .sc-panel { background: #121216; border-radius: 40px 40px 0 0; border: 1px solid rgba(255,255,255,.07); border-bottom: 0; }
@@ -191,7 +234,7 @@ html.u2 .cc-cats { display: flex; gap: 10px; overflow-x: auto; margin: 0 calc(va
 html.u2 .cc-cats::-webkit-scrollbar { display: none; }
 html.u2 .cc-chip { flex: none; height: 52px; padding: 0 22px; border-radius: 26px; border: 1px solid rgba(255,255,255,.1); background: #121216; color: #fff; font: 600 19px/1 var(--font-display); gap: 10px; display: inline-flex; align-items: center; }
 html.u2 .cc-chip svg { display: none; }
-html.u2 .cc-chip[data-cat]:not([data-cat="all"])::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--cc); }
+html.u2 .cc-chip[data-cat]:not([data-cat="all"])::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--cc); display: block; }
 html.u2 .cc-chip.is-on { background: var(--cc, #fff); color: #000; border-color: transparent; }
 html.u2 .cc-chip[data-cat="all"].is-on { background: #fff; }
 html.u2 .cc-chip.is-on::before { background: #000; }
@@ -267,14 +310,19 @@ html.u2 .u2-as-cancel { width: 100%; height: 60px; margin-top: 14px; border-radi
 @keyframes u2Up { from { transform: translateY(40px); opacity: 0; } }
 
 /* ---- For You: loading skeleton and "heard it all" ------------------------ */
-html.u2 .fy-feed > .fy-loading { position: relative; display: block; min-height: 100%; padding: 0; font-size: 0; color: transparent; overflow: hidden; }
-html.u2 .fy-loading::before { content: ""; position: absolute; left: 50%; top: 150px; width: min(calc(100% - 52px), calc(100dvh - 566px)); aspect-ratio: 1; transform: translateX(-50%); border-radius: 44px;
-  background: radial-gradient(circle at 50% 50%, transparent 0 17%, rgba(255,255,255,.2) 17.5% 19.5%, transparent 20%), linear-gradient(110deg, #161618 30%, #232325 50%, #161618 70%) 0 0 / 220% 100%;
-  animation: u2Sh 1.4s linear infinite; }
-html.u2 .fy-loading::after { content: "Finding your next record\2026"; position: absolute; left: 20px; right: 20px; bottom: 112px; height: 150px; border-radius: 40px; border: 1px solid rgba(255,255,255,.06); background: #0e0e11;
-  display: flex; align-items: flex-end; padding: 0 20px 16px; font: 500 16px/1 var(--font-body); color: rgba(255,255,255,.28); }
-@keyframes u2Sh { to { background-position: -220% 0, 0 0; } }
-html:not([data-motion="full"]) .fy-loading::before { animation: none; }
+/* The skeleton is the card itself (skelHtml in index.html): the same rows, so
+   the same layout and the same measured sleeve. Only the fills are its own:
+   one slow sheen across the sleeve, quiet bars where words will be. */
+.fy-skel { pointer-events: none; }
+.fy-skel .fy-art { background: linear-gradient(110deg, #141416 30%, #202023 50%, #141416 70%) 0 0 / 220% 100%; animation: u2Sh 1.6s linear infinite; }
+.fy-skel .fy-sk { display: inline-block; vertical-align: middle; height: .72em; max-width: 100%; border-radius: 6px; background: rgba(255,255,255,.08); }
+.fy-skel .fy-sk-badge { display: block; width: 92px; height: 30px; border-radius: 8px; }
+.fy-skel .fy-why, .fy-skel .fy-save, .fy-skel output { color: transparent; }
+.fy-skel .fy-acts > span { pointer-events: none; }
+.fy-skel .fy-rate .gs-fy .gs-track { margin-top: 14px; }
+@keyframes u2Sh { to { background-position: -220% 0; } }
+@media (prefers-reduced-motion: reduce) { html:not([data-motion="full"]) .fy-skel .fy-art { animation: none; } }
+html[data-motion="none"] .fy-skel .fy-art { animation: none; }
 html.u2 .fy-end { display: flex; flex-direction: column; align-items: stretch; justify-content: center; text-align: center; padding: 78px 20px 108px; gap: 0; }
 html.u2 .fy-end .fy-why { display: none; }
 html.u2 .fy-end-body { padding: 0; }
@@ -292,8 +340,6 @@ html.u2 .fy-end-body p { font-size: 19px; line-height: 1.4; color: var(--u2-t2);
 html.u2 .fy-end-body .btn-primary, html.u2 .fy-end-body .u2-sec { display: block; width: 100%; height: 56px; border-radius: 28px; font: 600 19px/1 var(--font-body); margin-top: 12px; }
 html.u2 .fy-end-body .btn-primary { background: linear-gradient(180deg, #2c5b8e, #1b3a63); color: #fff; border: 1px solid #3d6a99; box-shadow: 0 10px 30px rgba(40,90,160,.3); }
 html.u2 .fy-end-body .u2-sec { background: #1c1c1f; color: #fff; border: 1px solid rgba(255,255,255,.08); }
-html.u2 .fy-loading::after { width: auto; margin: 0; transform: none; animation: none; text-align: left; right: 20px; left: 20px; box-sizing: border-box; letter-spacing: 0; text-transform: none; }
-html.u2 .fy-loading::after { width: calc(100% - 40px); height: 150px; }
 html.u2 .cc-card, html.u2 .cc-card.cc-lead { grid-template-areas: "art head play" "wave wave wave" "when when when" "foot foot foot"; }
 /* A playing YouTube pick adds the player as a full-width row under the record
    (index.html .cc-card.has-yt). That base template has two columns and lost to
@@ -340,5 +386,5 @@ html.u2 .cc-foot [data-cc-agree], html.u2 .cc-agree { height: 38px; padding: 0 1
   html.u2 body[data-section="foryou"] .fy-tabs { padding-left: 10px; padding-right: 10px; gap: 6px; }
   html.u2 .fy-tabs > [data-u2-back] { display: none; }
   html.u2 .fy-seg button { padding: 0 9px; font-size: 12.5px; }
-  html.u2 .fy-push-btn { padding: 0 10px; }
+  html.u2 #view-foryou .fy-push-btn { padding: 0 12px; }
 }

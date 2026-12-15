@@ -261,7 +261,8 @@
       if (d._n >= 10) { var ds = strip(d), Hd = 0, nd = Object.keys(ds).length; Object.keys(ds).forEach(function (k) { Hd -= ds[k] * Math.log(ds[k]); }); if (nd > 1) { parts.push(Hd / Math.log(Math.min(nd, 7))); ev2.push(nd + ' decades'); } }
       dims.diversity = { score: r5(clamp(mean(parts)) * 100), evidence: ev2.join(', ') };
     }
-    // Commitment: depth on artists and records, not volume.
+    // Commitment: depth on artists and records, not volume. Albums only (songs are not counted), and the
+    // evidence says so: "Artists you return to" counts albums and songs, so "records" here contradicted it.
     if (A.length >= MIN_DEPTH) {
       var byArt = {};
       A.forEach(function (x) { var k = fold(firstArtist(x.artist)); byArt[k] = (byArt[k] || 0) + 1; });
@@ -271,7 +272,7 @@
       var takenApart = Object.keys(perAlb).filter(function (k) { return perAlb[k] >= 5; }).length;
       var rerated = A.filter(function (x) { return x.history && x.history.length > 1; }).length;
       var cm = 0.7 * deepShare + 0.15 * clamp(takenApart / Math.max(4, A.length * 0.15)) + 0.15 * clamp((rerated / A.length) / 0.3);
-      dims.commitment = { score: r5(clamp(cm) * 100), evidence: Math.round(deepShare * 100) + '% of your albums are by artists you have rated 3 or more records from' + (takenApart ? '; ' + takenApart + ' albums rated track by track' : '') };
+      dims.commitment = { score: r5(clamp(cm) * 100), evidence: Math.round(deepShare * 100) + '% of your albums come from artists with 3 or more albums rated' + (takenApart ? '; ' + takenApart + ' albums rated track by track' : '') };
     }
     // Curiosity: recent ratings outside what you had established before them.
     if (A.length >= 25) {
@@ -305,7 +306,7 @@
 
     // The identity: the rule the data clears by the widest margin, said in its own evidence.
     var RULES = [
-      { id: 'digger', name: 'Crate Digger', need: { obscurity: 65, exploration: 55 }, line: 'Most of what you rate, few others have.' },
+      { id: 'digger', name: 'Record Digger', need: { obscurity: 65, exploration: 55 }, line: 'Most of what you rate, few others have.' },
       { id: 'completist', name: 'Completist', need: { commitment: 65 }, line: 'You go all the way through an artist.' },
       { id: 'wanderer', name: 'Wanderer', need: { diversity: 65, curiosity: 50 }, line: 'You keep leaving familiar ground.' },
       { id: 'scout', name: 'Scout', need: { exploration: 65 }, line: 'You are always meeting someone new.' },
@@ -396,8 +397,8 @@
     if (yrs >= 12 && dl.length >= 2) {
       var dMost = dl.slice().sort(function (p, q) { return q.n - p.n; })[0], dBest = dl.filter(function (x) { return x.n >= 4; }).sort(function (p, q) { return q.avg - p.avg; })[0];
       var line = dBest && dBest.d !== dMost.d && dBest.avg - dMost.avg >= 4
-        ? 'Most of your crate is from the ' + dMost.d + 's, but the ' + dBest.d + 's get your best marks.'
-        : Math.round(dMost.n / yrs * 100) + '% of your crate is from the ' + dMost.d + 's.';
+        ? 'Most of your ratings are from the ' + dMost.d + 's, but the ' + dBest.d + 's get your best marks.'
+        : Math.round(dMost.n / yrs * 100) + '% of your ratings are from the ' + dMost.d + 's.';
       out.push({ id: 'eras', kicker: 'Your eras', headline: line, detail: 'From ' + yrs + ' albums with a release year.', visual: { type: 'eras', data: dl.map(function (x) { return { k: x.d + 's', n: x.n, avg: Math.round(x.avg) }; }) } });
     }
 
@@ -405,8 +406,8 @@
     var counts = Object.keys(byA).map(function (k) { return byA[k].list.length; }).sort(function (p, q) { return q - p; });
     var top5 = counts.slice(0, 5).reduce(function (t, x) { return t + x; }, 0) / A.length;
     if (A.length >= 20) {
-      if (top5 >= 0.3) out.push({ id: 'focus', kicker: 'Focus', headline: 'Five artists make up ' + Math.round(top5 * 100) + '% of your crate.', detail: Object.keys(byA).length + ' artists in all.' });
-      else if (counts[0] <= 3) out.push({ id: 'focus', kicker: 'Spread', headline: 'No artist has more than ' + counts[0] + ' records in your crate.', detail: Object.keys(byA).length + ' artists across ' + A.length + ' albums.' });
+      if (top5 >= 0.3) out.push({ id: 'focus', kicker: 'Focus', headline: 'Five artists make up ' + Math.round(top5 * 100) + '% of your ratings.', detail: Object.keys(byA).length + ' artists in all.' });
+      else if (counts[0] <= 3) out.push({ id: 'focus', kicker: 'Spread', headline: 'No artist has more than ' + counts[0] + ' records in your ratings.', detail: Object.keys(byA).length + ' artists across ' + A.length + ' albums.' });
     }
 
     // 7. Best recent discovery.

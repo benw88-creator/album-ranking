@@ -21,7 +21,7 @@
 }
 
 /* ---- ground: the default theme is plain black; the record brings colour ---- */
-html:not([data-theme]) body, html[data-theme="classic"] body { background-image: none; }
+html:not([data-theme]) body, html[data-theme="classic"] body { --ground: none; }
 
 /* ---- buttons: capsules, one solid tint, grey fills for the rest ---------- */
 .btn-primary { background: var(--btn-bg); border-radius: 999px; box-shadow: none; }
@@ -497,8 +497,6 @@ html .fy-rate:has(.gs-fy) .fy-rl output { display: inline; }
 #games-grid.arcade .game-card:not(#arc-no-feature).locked .gc-lock { grid-area: go; margin: 0; }
 /* a locked row shows the lock pill in the Play slot; the hidden Play pill must not show through it */
 #games-grid.arcade .game-card.locked .gc-go { visibility: hidden; }
-/* a locked row shows the lock pill in the Play slot; the hidden Play pill must not show through it */
-#games-grid.arcade .game-card.locked .gc-go { visibility: hidden; }
 #games-grid.arcade .game-card .gc-go::before { line-height: 1; }
 #games-grid.arcade .game-card:not(#arc-no-feature) .gc-go { display: flex; align-items: center; justify-content: center; }
 /* Charades's icon exists only for the list row; its own card art is elsewhere. */
@@ -604,4 +602,12 @@ html .fy-rate:has(.gs-fy) .fy-rl output { display: inline; }
 @media (max-width: 699px) {
   #view-album-detail #suggest-album-btn { position: absolute; }
   #view-album-detail #suggest-album-btn::before { position: absolute; inset: 0; margin: auto; }
+}
+
+/* 1.0.2 device fix 2 (owner: "the tab bar still shakes vertically when scrolling"): the bar is fixed to
+   the layout viewport, and iOS rubber-bands that whole viewport at the top and bottom of every page, so
+   the bar rode each overscroll bounce up and down with the content. No page here uses pull-to-refresh;
+   the root no longer bounces, inner scrollers keep their own (contain) behaviour. */
+@media (max-width: 699px) {
+  html, body { overscroll-behavior-y: none; }
 }

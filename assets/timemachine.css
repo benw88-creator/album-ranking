@@ -1,0 +1,132 @@
+/* ================================================================
+   TIME MACHINE (1.0.2). The timeline is a ledger: the year in large
+   tabular figures, the sleeve, the record. Gold is the only colour, and it
+   means "the year". A placement lands with a short overshoot on a wrapper
+   (never on the sleeve itself) and the rows around it slide (FLIP).
+   ================================================================ */
+#timemachine .ak-stage { --ak-acc: #FFB340; }
+
+/* top bar */
+#timemachine .tm-top { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; min-height: 44px; flex: none; }
+#timemachine .tm-x { width: 36px; height: 36px; border-radius: 50%; border: 0; background: var(--ak-fill); color: var(--ak-dim); display: grid; place-items: center; cursor: pointer; }
+#timemachine .tm-brand { text-align: center; font: 600 13px/1 var(--font-body, inherit); letter-spacing: .08em; text-transform: uppercase; color: var(--ak-dim); }
+#timemachine .tm-topr { display: flex; justify-content: flex-end; }
+#timemachine .tm-pill { font: 600 11px/1 var(--font-body, inherit); padding: 6px 9px; border-radius: 10px; background: rgba(255,179,64,.14); color: var(--ak-acc); white-space: nowrap; }
+
+/* intro */
+#timemachine .tm-intro { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 22px; min-height: 0; overflow-y: auto; padding: 8px 4px 4px; }
+#timemachine .tm-hero { position: relative; display: flex; justify-content: space-between; align-items: center; height: 56px; margin: 0 6px 6px; }
+#timemachine .tm-hero-line { position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: linear-gradient(90deg, transparent, var(--ak-line) 12%, var(--ak-line) 88%, transparent); }
+#timemachine .tm-hero b { position: relative; padding: 6px 9px; border-radius: 9px; background: #1c1c1e; font: 700 17px/1 var(--font-display, inherit); font-variant-numeric: tabular-nums; letter-spacing: -.02em; color: var(--ak-acc);
+  box-shadow: 0 0 0 .5px rgba(255,255,255,.12); animation: tmHero 620ms var(--ak-spring) backwards; animation-delay: calc(var(--i) * 90ms + 80ms); }
+@keyframes tmHero { from { opacity: 0; transform: translateY(10px) scale(.92); } }
+#timemachine .tm-h1 { margin: 0; font: 700 34px/1.04 var(--font-display, inherit); letter-spacing: -.045em; }
+#timemachine .tm-modes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin-top: 4px; }
+#timemachine .tm-mode { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 6px; min-height: 108px; padding: 14px; border-radius: 22px; border: 0; text-align: left; cursor: pointer;
+  background: #1c1c1e; box-shadow: inset 0 0 0 .5px rgba(255,255,255,.1); transition: transform .16s ease; }
+#timemachine .tm-mode:first-child { background: var(--ak-acc); color: #1a1000; }
+#timemachine .tm-mode:active { transform: scale(.97); }
+#timemachine .tm-mode-k { font: 600 12px/1 var(--font-body, inherit); letter-spacing: .06em; text-transform: uppercase; opacity: .7; }
+#timemachine .tm-mode b { font: 700 19px/1.12 var(--font-display, inherit); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+
+/* play */
+#timemachine .tm-hud { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; flex: none; margin: 6px 0 10px; }
+#timemachine .tm-hud span { display: flex; flex-direction: column; gap: 3px; padding: 8px 12px; border-radius: 14px; background: #1c1c1e; }
+#timemachine .tm-hud small { font-size: 11px; color: var(--ak-dim); letter-spacing: .02em; }
+#timemachine .tm-hud b { font: 700 20px/1 var(--font-display, inherit); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+#timemachine .tm-hud #tm-score { color: var(--ak-acc); }
+
+#timemachine .tm-deck { flex: none; min-height: 104px; margin-bottom: 10px; }
+/* a run that has just ended has no card to hold: the timeline takes the room (the FLIP measured the rows first, so they slide up) */
+#timemachine .tm-deck:empty { min-height: 0; margin-bottom: 0; }
+#timemachine .tm-deck.tm-deal .tm-card { animation: tmDeal 380ms var(--ak-spring) backwards; }
+@keyframes tmDeal { from { opacity: 0; transform: translateY(-14px) scale(.96); } }
+#timemachine .tm-card { display: flex; align-items: center; gap: 14px; padding: 10px; border-radius: 20px; background: #2c2c2e; cursor: grab; touch-action: none;
+  box-shadow: 0 14px 30px -14px rgba(0,0,0,.9), inset 0 0 0 .5px rgba(255,255,255,.14); transition: opacity .18s ease, transform .18s ease; }
+#timemachine .tm-card.tm-lifted { opacity: .25; transform: scale(.98); }
+#timemachine .tm-ghost-card { position: fixed; z-index: 3; margin: 0; pointer-events: none; cursor: grabbing; will-change: transform; transform-origin: 30% 50%;
+  box-shadow: 0 28px 50px -18px rgba(0,0,0,.95), 0 0 0 1.5px var(--ak-acc); background: #3a3a3c; }
+#timemachine .tm-sl { position: relative; flex: none; width: 84px; height: 84px; border-radius: 8px; overflow: hidden; background: #3a3a3c; box-shadow: 0 0 0 .5px rgba(255,255,255,.12); }
+#timemachine .tm-sl.sm { width: 46px; height: 46px; border-radius: 6px; }
+#timemachine .tm-sl img { display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .25s ease; pointer-events: none; -webkit-user-drag: none; }
+#timemachine .tm-sl img.ld { opacity: 1; }
+#timemachine .tm-cardtx { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+#timemachine .tm-cardtx b { font: 700 19px/1.15 var(--font-display, inherit); letter-spacing: -.025em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+#timemachine .tm-cardtx small { font-size: 15px; color: var(--ak-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#timemachine .tm-cardtx em { margin-top: 4px; font-style: normal; font-size: 12px; color: var(--ak-faint); }
+
+#timemachine .tm-scroll { position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none; border-radius: 20px; background: #0d0d0e;
+  -webkit-mask-image: linear-gradient(transparent, #000 18px, #000 calc(100% - 18px), transparent); mask-image: linear-gradient(transparent, #000 18px, #000 calc(100% - 18px), transparent); }
+#timemachine .tm-scroll::-webkit-scrollbar { display: none; }
+#timemachine .tm-line { position: relative; list-style: none; margin: 0; padding: 14px 12px 28px; }
+#timemachine .tm-line::before { content: ""; position: absolute; left: 74px; top: 28px; bottom: 34px; width: 1px; background: var(--ak-line); }
+#timemachine .tm-cap { position: relative; margin: 0 0 2px 76px; padding-left: 0; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ak-faint); }
+#timemachine .tm-cap:last-child { margin: 2px 0 0 76px; }
+
+/* row geometry (POLISH 1.0.2): 12 line padding | year 64 (16 of it clear) | 12 | sleeve at 88. The rule runs at 74, midway
+   between the year (ends 60) and the sleeve, and every gap's dot is centred on it; captions and slot labels start at the sleeve. */
+#timemachine .tm-row { position: relative; display: grid; grid-template-columns: 64px 46px minmax(0, 1fr) auto; align-items: center; column-gap: 12px; min-height: 58px; padding: 4px 0; }
+#timemachine .tm-yr { margin-right: 16px; font: 700 17px/1 var(--font-display, inherit); font-variant-numeric: tabular-nums; letter-spacing: -.02em; color: var(--ak-acc); text-align: right; }
+#timemachine .tm-row .tm-sl.sm { margin-left: 0; }
+#timemachine .tm-rowtx { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+#timemachine .tm-rowtx b { font: 600 15px/1.2 var(--font-body, inherit); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#timemachine .tm-rowtx small { font-size: 13px; color: var(--ak-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#timemachine .tm-date, #timemachine .tm-plus, #timemachine .tm-tie { grid-column: 3; font-size: 11.5px; line-height: 1.3; }
+#timemachine .tm-date { color: var(--ak-dim); }
+#timemachine .tm-plus { grid-column: 4; grid-row: 1; align-self: center; padding-right: 4px; font: 700 13px/1 var(--font-display, inherit); font-variant-numeric: tabular-nums; color: var(--ak-acc); animation: tmPlus 1.2s var(--ak-ease) forwards; }
+@keyframes tmPlus { 0% { opacity: 0; transform: translateY(6px); } 18% { opacity: 1; transform: none; } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-6px); } }
+#timemachine .tm-tie { color: var(--ak-acc); }
+#timemachine .tm-row.tm-new::before { content: ""; position: absolute; inset: 0 -8px; border-radius: 14px; background: rgba(255,179,64,.12); box-shadow: inset 0 0 0 1px rgba(255,179,64,.45); animation: tmGlow 1.6s ease-out forwards; pointer-events: none; }
+@keyframes tmGlow { 0%, 45% { opacity: 1; } 100% { opacity: 0; } }
+#timemachine .tm-row.tm-new .tm-yr { animation: tmYear 520ms var(--ak-spring) backwards 120ms; }
+@keyframes tmYear { from { opacity: 0; transform: translateY(8px); } }
+#timemachine .tm-row.tm-wrong::before { content: ""; position: absolute; inset: 0 -8px; border-radius: 14px; background: rgba(255,69,58,.14); box-shadow: inset 0 0 0 1px rgba(255,69,58,.6); pointer-events: none; }
+#timemachine .tm-row.tm-wrong .tm-yr { color: #FF453A; }
+
+/* the gaps: thin until you need them */
+#timemachine .tm-slot { position: relative; height: 22px; transition: height .2s var(--ak-ease); }
+#timemachine .tm-slot button { position: absolute; inset: -6px 0; width: 100%; border: 0; padding: 0; background: none; cursor: pointer; z-index: 1; }
+#timemachine .tm-slot button i { position: absolute; left: 55.5px; top: 50%; width: 13px; height: 13px; margin-top: -6.5px; border-radius: 50%; background: #000; box-shadow: inset 0 0 0 1.5px var(--ak-line); transition: transform .18s var(--ak-ease), background .18s; }
+#timemachine .tm-slot button i::after { content: ""; position: absolute; left: 22px; right: auto; top: 50%; width: 0; height: 1px; background: var(--ak-acc); }
+#timemachine .tm-slot.tm-over, #timemachine .tm-slot.tm-armed { height: 58px; }
+#timemachine .tm-slot.tm-over::after, #timemachine .tm-slot.tm-armed::after { content: "Place here"; position: absolute; left: 76px; right: 0; top: 6px; bottom: 6px; display: flex; align-items: center; padding-left: 14px; border-radius: 14px;
+  border: 1.5px dashed rgba(255,179,64,.7); background: rgba(255,179,64,.06); color: var(--ak-acc); font: 600 13px/1 var(--font-body, inherit); }
+#timemachine .tm-slot.tm-armed::after { content: "Tap again to place"; border-style: solid; }
+#timemachine .tm-slot.tm-over button i, #timemachine .tm-slot.tm-armed button i { background: var(--ak-acc); box-shadow: none; transform: scale(1.15); z-index: 2; }
+#timemachine .tm-slot.tm-chose::after { content: "You put it here"; position: absolute; left: 76px; right: 0; top: 2px; bottom: 2px; display: flex; align-items: center; padding-left: 14px; border-radius: 10px; color: #FF453A; font: 600 12px/1 var(--font-body, inherit); background: rgba(255,69,58,.08); }
+#timemachine .tm-slot.tm-chose { height: 34px; }
+#timemachine .tm-slot.tm-chose button i { background: #FF453A; box-shadow: none; }
+
+/* end of a run: a card over the bottom of the line */
+#timemachine .tm-end { position: absolute; left: 12px; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); z-index: 4; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 20px 18px 14px; border-radius: 28px;
+  background: rgba(28,28,30,.94); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); box-shadow: 0 30px 60px -20px #000, inset 0 0 0 .5px rgba(255,255,255,.14); text-align: center;
+  animation: tmEnd 420ms var(--ak-spring) backwards; transition: transform .32s var(--ak-ease); }
+@keyframes tmEnd { from { opacity: 0; transform: translateY(30px); } }
+#timemachine .tm-end.tm-peek { transform: translateY(calc(100% - 52px)); }
+#timemachine .tm-end-score { font: 700 54px/1 var(--font-display, inherit); letter-spacing: -.05em; font-variant-numeric: tabular-nums; color: var(--ak-acc); }
+#timemachine .tm-end-sub { margin: 0; font-size: 15px; color: var(--ak-dim); }
+#timemachine .tm-end-sub em { font-style: normal; color: var(--ak-acc); font-weight: 600; }
+#timemachine .tm-end-why { margin: 2px 0 0; font-size: 13.5px; line-height: 1.35; color: var(--ak-dim); }
+#timemachine .tm-end-why b { color: #fff; font-weight: 600; }
+#timemachine .tm-end-row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 8px; width: 100%; margin-top: 10px; }
+#timemachine .tm-go, #timemachine .tm-ghost { min-height: 50px; border-radius: 16px; border: 0; font: 600 16px/1 var(--font-body, inherit); cursor: pointer; transition: transform .14s ease; }
+#timemachine .tm-go { background: var(--ak-acc); color: #1a1000; }
+#timemachine .tm-ghost { background: var(--ak-fill2); color: #fff; }
+#timemachine .tm-go:active, #timemachine .tm-ghost:active { transform: scale(.97); }
+#timemachine .tm-link { margin-top: 2px; min-height: 36px; border: 0; background: none; color: var(--ak-dim); font-size: 13.5px; cursor: pointer; }
+#timemachine .tm-empty, #timemachine .tm-wait { flex: 1; display: grid; place-content: center; gap: 12px; text-align: center; }
+#timemachine .tm-empty h2 { margin: 0; font: 700 22px/1.2 var(--font-display, inherit); }
+#timemachine .tm-empty p { margin: 0; color: var(--ak-dim); }
+#timemachine .tm-wait i { width: 26px; height: 26px; border-radius: 50%; border: 2.5px solid var(--ak-fill2); border-top-color: var(--ak-acc); animation: tmSpin .8s linear infinite; }
+@keyframes tmSpin { to { transform: rotate(360deg); } }
+
+@media (max-height: 700px) {
+  #timemachine .tm-sl { width: 64px; height: 64px; }
+  #timemachine .tm-deck { min-height: 84px; }
+  #timemachine .tm-h1 { font-size: 29px; }
+  #timemachine .tm-mode { min-height: 92px; }
+}
+@media (hover: hover) { #timemachine .tm-slot:not(.tm-over):not(.tm-armed):not(.tm-chose) button:hover i { box-shadow: inset 0 0 0 1.5px var(--ak-acc); } }
+
+/* Deezer attribution on the web (1.0.2 final): the wordmark under the line, unaltered. */
+#timemachine .tm-dz { flex: none; align-self: center; margin: 10px 0 0; font-size: 12px; color: var(--text-faint, #8e8e93); }

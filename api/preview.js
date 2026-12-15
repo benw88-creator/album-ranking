@@ -91,15 +91,36 @@ function nm(s) {
     .replace(/&/g, ' and ')
     .replace(/[^a-z0-9]+/g, ' ').trim();
 }
+/* A NAME WITH NO LATIN LETTERS FOLDS TO NOTHING ('夜に駆ける', 'BLACKPINK' in
+   Hangul), and an empty fold equals every other empty fold, starts every
+   string and is included in every string: one non-Latin title or artist
+   matched the first non-Latin song or album Deezer listed. Such names compare
+   by their own letters instead, and an empty want matches nothing. Symbols are kept: Ed Sheeran's ÷, + and = are three records (all three folded to '' and "÷" played "="). */
+function uf(s) {
+  return String(s || '').normalize('NFKC').toLowerCase()
+    .replace(/\([^)]*\)|\[[^\]]*\]/g, '').replace(/[\s\p{P}]+/gu, '');
+}
+const nmu = s => nm(s) || uf(s);
+const looseu = s => loose(s) || uf(s);
+/* An album title for the picker. A title that is only symbols or non-Latin
+   letters plus an edition note ("÷ (Deluxe)") folds to the note ("deluxe")
+   under loose(), and then never meets its own record ("÷"): such a title is
+   compared by what is outside the brackets. A Latin title is untouched, so
+   "Red" still prefers "Red" to "Red (Taylor's Version)". */
+function albumKey(x) {
+  const c = clean(x), bare = c.replace(/\s*[([][^)\]]*[)\]]\s*/g, ' ').trim();
+  return loose(bare) ? looseu(c) : (uf(bare) || looseu(c));
+}
 
 async function oneTrack(res, artist, title) {
   const j = await dz('/search/track?limit=25&q=' + encodeURIComponent(artist + ' ' + title));
-  const wt = nm(title), wa = nm(artist);
+  const wt = nmu(title), wa = nmu(artist);
   let best = null, bestScore = -1;
   for (const t of (j.data || [])) {
-    if (!t || !t.preview) continue;
-    if (nm(t.title) !== wt) continue;
-    const ta = nm(t.artist && t.artist.name);
+    if (!t || !t.preview || !wt || !wa) continue;
+    if (nmu(t.title) !== wt) continue;
+    const ta = nmu(t.artist && t.artist.name);
+    if (!ta) continue;
     if (ta !== wa && !ta.includes(wa) && !wa.includes(ta)) continue;
     const alb = (t.album && t.album.title) || '';
     if (BAD.test(t.title) || BAD.test((t.artist && t.artist.name) || '') || BAD.test(alb)) continue;
@@ -117,16 +138,18 @@ async function oneTrack(res, artist, title) {
     artist: (best.artist && best.artist.name) || null,
     cover: (best.album && (best.album.cover_xl || best.album.cover_big)) || null,
     link: best.link || null,
-    tracks: [{ title: best.title, preview: best.preview, ms: (best.duration || 0) * 1000 }]
+    tracks: [{ id: best.id ? String(best.id) : '', title: best.title, preview: best.preview, ms: (best.duration || 0) * 1000 }]
   } : { source: 'deezer', mode: 'track', album: null, tracks: [] });
 }
 
 import { cors } from './_cors.js';
+import { limited, clientIp } from './_limit.js';
 
 export default async function handler(req, res) {
   // Answers the preflight and stops. Must be first: the method checks below
   // would 405 an OPTIONS, and three of these routes have one.
   if (cors(req, res)) return;
+  if (limited(res, 'pre:' + clientIp(req), 300, 60000)) return;
   const artist = String((req.query && req.query.artist) || '').slice(0, 120);
   const album = String((req.query && req.query.album) || '').slice(0, 160);
   const track = String((req.query && req.query.track) || '').slice(0, 160);
@@ -144,10 +167,11 @@ export default async function handler(req, res) {
     // top: title must match and the artist has to look like the right one.
     // Without this a search for a common album name lands on a tribute act,
     // which is exactly the failure Apple's results are full of.
-    const wantAlb = loose(clean(album)), wantArt = loose(artist);
+    const wantAlb = albumKey(album), wantArt = looseu(artist);
     let best = null, bestScore = 0;
     for (const r of (found.data || [])) {
-      const t = loose(r.title), a = loose(r.artist && r.artist.name);
+      const t = albumKey(r.title), a = looseu(r.artist && r.artist.name);
+      if (!wantAlb || !wantArt || !t || !a) continue;
       let s = 0;
       if (t === wantAlb) s += 5; else if (t.startsWith(wantAlb) || wantAlb.startsWith(t)) s += 3; else continue;
       if (a === wantArt) s += 3; else if (a.includes(wantArt) || wantArt.includes(a)) s += 2; else continue;
@@ -164,7 +188,7 @@ export default async function handler(req, res) {
     const list = await dz('/album/' + best.id + '/tracks?limit=100');
     const tracks = (list.data || [])
       .filter(function (t) { return t && t.preview; })
-      .map(function (t) { return { title: t.title, preview: t.preview, ms: (t.duration || 0) * 1000, rank: t.rank || 0, n: t.track_position || 0 }; });
+      .map(function (t) { return { id: t.id ? String(t.id) : '', title: t.title, preview: t.preview, ms: (t.duration || 0) * 1000, rank: t.rank || 0, n: t.track_position || 0 }; });
 
     /* Four minutes, not a week, and no stale-while-revalidate. The comment at
        the top of this file said an album's preview list is "public, identical

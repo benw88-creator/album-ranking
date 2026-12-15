@@ -1,4 +1,14 @@
 {
+  "functions": {
+    "api/bid-war-create.js": { "includeFiles": "assets/tm-albums.json" }
+  },
+  "redirects": [
+    {
+      "source": "/replay.html",
+      "destination": "/",
+      "permanent": false
+    }
+  ],
   "rewrites": [
     {
       "source": "/favicon.ico",
@@ -19,9 +29,32 @@
     {
       "source": "/a/:id",
       "destination": "/api/share?t=a&k=:id"
+    },
+    {
+      "source": "/s/:id",
+      "destination": "/api/share?t=s&k=:id"
+    },
+    {
+      "source": "/i/:code",
+      "destination": "/api/share?t=i&k=:code"
     }
   ],
   "headers": [
+    {
+      "source": "/((?!yt\\.html).*)",
+      "headers": [
+        { "key": "Content-Security-Policy", "value": "frame-ancestors 'self'" },
+        { "key": "X-Frame-Options", "value": "SAMEORIGIN" }
+      ]
+    },
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+        { "key": "Permissions-Policy", "value": "geolocation=(), microphone=(), payment=(), usb=()" }
+      ]
+    },
     {
       "source": "/assets/(.*)",
       "has": [

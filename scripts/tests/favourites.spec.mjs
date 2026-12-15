@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 // Favourites 1.01: artist, Top 3, Top 5 now, Top 10 all time, edited in place;
 // Edit profile = photo, username, bio, privacy; lists + Listened under Ratings › Lists.
 // UI2 only (the page is UI2's); runs in both suite modes.
@@ -184,7 +185,7 @@ test('empty account: empty states, first picks save', async ({ page }) => {
   await expect(page.locator('#fav-artist-line')).toContainText('Test Artist');
   // You preview, empty and then with one record
   await page.evaluate(() => goToView('profile'));
-  await expect(page.locator('.yd-fav small')).toHaveText('Your artist, albums and songs');
+  await expect(page.locator('.yd-fav small')).toHaveText('See all');
 });
 
 test('Edit profile: photo, username, bio, privacy only; Done never writes favourites', async ({ page }) => {
@@ -215,24 +216,25 @@ test('Edit profile: photo, username, bio, privacy only; Done never writes favour
   await expect.poll(() => last(db, 'ratings_visibility')?.ratings_visibility).toBe('private');
 });
 
-test('You preview: one line, three flat sleeves, nothing overflows', async ({ page }) => {
+test('You preview: a shelf of flat sleeves, nothing overflows the page', async ({ page }) => {
   for (const vp of [{ width: 320, height: 568 }, { width: 390, height: 844 }]) {
     await page.setViewportSize(vp);
     await signIn(page, FULL);
     await start(page, { seeded: true });
     await settle(page);
     await page.evaluate(() => goToView('profile'));
-    const row = page.locator('#view-profile .yd-fav');
-    await expect(row.locator('small')).toHaveText('Your artist, albums and songs');
+    const row = page.locator('#view-profile .yd-favs');
+    await expect(row.locator('.yd-fav small')).toHaveText('See all');
     const r = await row.evaluate(el => {
-      const s = el.querySelector('small'), sl = [...el.querySelectorAll('.yd-sl')].map(n => n.getBoundingClientRect());
-      const lh = parseFloat(getComputedStyle(s).lineHeight);
-      return { clipped: s.scrollHeight > s.clientHeight + 1, lines: Math.round(s.getBoundingClientRect().height / lh), n: sl.length,
-        overlap: sl.some((a, i) => i && a.left < sl[i - 1].right - .5), rot: [...el.querySelectorAll('.yd-sl')].some(n => getComputedStyle(n).transform !== 'none'),
-        inside: el.getBoundingClientRect().right <= innerWidth };
+      const sl = [...el.querySelectorAll('.yd-sl:not(.yd-sl-add)')].map(n => n.getBoundingClientRect());
+      return { n: sl.length, overlap: sl.some((a, i) => i && a.left < sl[i - 1].right - .5),
+        rot: [...el.querySelectorAll('.yd-sl')].some(n => getComputedStyle(n).transform !== 'none'),
+        page: document.documentElement.scrollWidth <= innerWidth };
     });
-    expect(r).toEqual({ clipped: false, lines: r.lines, n: 3, overlap: false, rot: false, inside: true });
-    expect(r.lines).toBeLessThanOrEqual(2);
+    expect(r).toEqual({ n: r.n, overlap: false, rot: false, page: true });
+    expect(r.n).toBeGreaterThanOrEqual(3);
+    await row.locator('.yd-shelf').click();
+    await expect.poll(() => page.evaluate(() => window.currentMode)).toBe('favourites');
     await shot(page, 'you-' + vp.width);
   }
 });
@@ -262,7 +264,7 @@ test('Apple build: Deezer sleeves are never requested and resolve to Apple art; 
   const DZ = n => 'https://e-cdns-images.dzcdn.net/images/cover/' + n + '/250x250-000000-80-0-0.jpg';
   const dz = [];
   page.on('request', r => { if (/dzcdn|cdn-images\.deezer/.test(r.url())) dz.push(r.url()); });
-  await page.route('https://is1-ssl.mzstatic.com/**', r => r.fulfill({ path: new URL('../../assets/icons/icon-512.png', import.meta.url).pathname }));
+  await page.route('https://is1-ssl.mzstatic.com/**', r => r.fulfill({ path: fileURLToPath(new URL('../../assets/icons/icon-512.png', import.meta.url)) }));
   await page.route('https://itunes.apple.com/**', r => {
     const u = new URL(r.request().url()), term = (u.searchParams.get('term') || '').toLowerCase();
     return r.fulfill({ json: { resultCount: 1, results: [{ wrapperType: 'collection', collectionType: 'Album', collectionId: 5, collectionName: term.includes('record') ? 'Record 100' : 'Album 1',
@@ -281,4 +283,80 @@ test('Apple build: Deezer sleeves are never requested and resolve to Apple art; 
   expect(await page.evaluate(() => [...document.querySelectorAll('#fav-body img')].filter(i => getComputedStyle(i).transform !== 'none' || getComputedStyle(i.parentNode).transform !== 'none').length)).toBe(0);
   expect(dz).toEqual([]);
   await shot(page, 'apple');
+});
+
+// Calendar 1.0.2: Song of the Day into Top 5 / Top 10 at a chosen place, saved through
+// Favourites; Cloud.saveProfile reads the server's list first and the change lands in the
+// calendar's charts only once the write has succeeded.
+test('calendar: place the Song of the Day in Top 5 and Top 10; what drops out is shown first; history kept', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  const db = await signIn(page, FULL);
+  const X = { id: 'x1', name: 'Myth', artist: 'Beach House', art: '/assets/icons/icon-512.png' };
+  await page.addInitScript(X => {
+    const d = new Date(), k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    localStorage.setItem('crate_calendar_v1', JSON.stringify({ v: 1, d: { [k]: { s: X, at: 1 } }, w: {}, m: {} }));
+    localStorage.setItem('crate_cal_local_v1', JSON.stringify({ intro: 1, pd: k, pw: 'x' }));
+  }, X);
+  await start(page, { seeded: true });
+  await settle(page);
+  const today = await page.evaluate(() => Cal._t.dk(new Date()));
+  await page.evaluate(k => Cal.open('day', k), today);
+  await page.locator('.cal-pg:not(.gone) [data-cal="place"]').click();
+  await expect(page.locator('.cal-sheet.open .cal-pl-go')).toBeVisible();
+  await expect(page.locator('.cal-seg [aria-selected="true"]')).toHaveText('Top 5 right now');
+  await expect(page.locator('.cal-pl-pos .cal-chip')).toHaveText(['#1', '#2', '#3', '#4']);
+  await page.locator('.cal-pl-pos [data-p="1"]').click();
+  await expect(page.locator('.cal-pl-l .cal-rk-t b')).toHaveText(['Song 1', 'Myth', 'Song 2', 'Song 3']);
+  await expect(page.locator('.cal-pl-note')).toHaveText('Nothing drops out.');
+  await expect(page.locator('.cal-pl-go')).toHaveText('Place at #2');
+  await page.locator('.cal-pl-go').click();
+  await expect(page.locator('.cal-sheet.open')).toHaveCount(0, { timeout: 4000 });
+  await expect.poll(() => last(db, 'top_songs_now')?.top_songs_now.map(s => s.id)).toEqual(['s1', 'x1', 's2', 's3']);
+  await expect.poll(() => page.evaluate(k => (JSON.parse(localStorage.getItem('crate_calendar_v1')).r || {})[k + ':now']?.to.map(s => s.id), today)).toEqual(['s1', 'x1', 's2', 's3']);
+  await expect(page.locator('.cal-pg:not(.gone) .cal-rk .cal-rk-new')).toHaveText('New');
+  // Top 10 is full: the last one is shown leaving before anything is saved.
+  await page.locator('.cal-pg:not(.gone) [data-cal="place"]').click();
+  await page.locator('.cal-seg [data-l="all"]').click();
+  await expect(page.locator('.cal-pl-pos .cal-chip')).toHaveCount(10);
+  const over = await page.evaluate(() => [...document.querySelectorAll('.cal-sheet.open *')].filter(n => { const r = n.getBoundingClientRect(); return r.width && (r.right > innerWidth + 1 || r.left < -1) && !n.closest('.cal-sheet-bg'); }).map(n => n.className));
+  expect(over).toEqual([]);
+  await page.locator('.cal-pl-pos [data-p="0"]').click();
+  await expect(page.locator('.cal-pl-note')).toHaveText('Song 20 drops out of your Top 10.');
+  await expect(page.locator('.cal-pl-out .cal-rk-t b')).toHaveText('Song 20');
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/cal-place-full.png` });
+  const n = db.writes.length;
+  await page.locator('.cal-pl-go').click();
+  await expect.poll(() => last(db, 'top_songs_all')?.top_songs_all.map(s => s.id)).toEqual(['x1', 's11', 's12', 's13', 's14', 's15', 's16', 's17', 's18', 's19']);
+  expect(db.writes.length).toBe(n + 1);
+  // Already there: said plainly, nothing to confirm.
+  await expect(page.locator('.cal-sheet.open')).toHaveCount(0, { timeout: 4000 });
+  await page.locator('.cal-pg:not(.gone) [data-cal="place"]').click();
+  await expect(page.locator('.cal-pl-go')).toHaveText('Already #2');
+  await expect(page.locator('.cal-pl-go')).toBeDisabled();
+  await expect(page.locator('.cal-pl-note')).toHaveText('Already #2 in your Top 5.');
+  await page.locator('.cal-pl-pos [data-p="0"]').click();
+  await expect(page.locator('.cal-pl-go')).toHaveText('Move to #1');
+  await page.locator('.cal-pl-x').click();
+});
+
+test('calendar: a placement whose save fails changes nothing and records no history', async ({ page }) => {
+  const db = await signIn(page, FULL);
+  const X = { id: 'x1', name: 'Myth', artist: 'Beach House', art: '/assets/icons/icon-512.png' };
+  await page.addInitScript(X => {
+    const d = new Date(), k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    localStorage.setItem('crate_calendar_v1', JSON.stringify({ v: 1, d: { [k]: { s: X, at: 1 } }, w: {}, m: {} }));
+    localStorage.setItem('crate_cal_local_v1', JSON.stringify({ intro: 1, pd: k, pw: 'x' }));
+  }, X);
+  await start(page, { seeded: true });
+  await settle(page);
+  await page.route(/supabase\.co\/rest\/v1\/profiles/, r => ['POST', 'PATCH'].includes(r.request().method()) ? r.fulfill({ status: 500, json: { message: 'down' } }) : r.fallback());
+  const today = await page.evaluate(() => Cal._t.dk(new Date()));
+  await page.evaluate(k => Cal.open('day', k), today);
+  await page.locator('.cal-pg:not(.gone) [data-cal="place"]').click();
+  await page.locator('.cal-pl-pos [data-p="0"]').click();
+  await page.locator('.cal-pl-go').click();
+  await expect(page.locator('.cal-pl-go')).toHaveText('Place at #1');
+  await expect(page.locator('.cal-sheet.open')).toBeVisible();
+  expect(db.row.top_songs_now.map(s => s.id)).toEqual(['s1', 's2', 's3']);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('crate_calendar_v1')).r || {})).toEqual({});
 });

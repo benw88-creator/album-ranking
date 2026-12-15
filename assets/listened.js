@@ -62,12 +62,15 @@
     return Object.keys(r).filter(function (i) { return nk(r[i].name, r[i].artist) === k; })[0] || null;
   }
 
+  /* The server keeps catalogue sleeves only (art <= 500 chars): an unreleased album's gradient
+     (a data: URI, assets/customsong.js) is derived from its id again on the way back. */
+  function srvArt(u) { return u && !/^data:/.test(u) && String(u).length <= 500 ? u : null; }
   function mark(a) {
     if (!a || !a.id || has(a.id, a.name, a.artist)) return;
     read()[a.id] = { name: a.name || 'Unknown', artist: a.artist || '', art: a.art || null, at: Date.now() };
     save(); ping();
     var c = db(), u = uid();
-    if (c && u) c.from('album_listens').upsert({ user_id: u, album_id: String(a.id), name: a.name || 'Unknown', artist: a.artist || '', art: a.art || null },
+    if (c && u) c.from('album_listens').upsert({ user_id: u, album_id: String(a.id), name: a.name || 'Unknown', artist: a.artist || '', art: srvArt(a.art) },
       { onConflict: 'user_id,album_id', ignoreDuplicates: true }).then(function (res) {
       if (res && res.error) fail(res.error);
     }, fail);
@@ -96,9 +99,9 @@
       var res = await c.from('album_listens').select('album_id,name,artist,art,created_at').eq('user_id', u).limit(5000);
       if (res.error) return fail(res.error);
       var local = read(), srv = {}, push = [];
-      res.data.forEach(function (x) { srv[x.album_id] = { name: x.name, artist: x.artist, art: x.art, at: Date.parse(x.created_at) || 0 }; });
+      res.data.forEach(function (x) { srv[x.album_id] = { name: x.name, artist: x.artist, art: x.art || (/^ua-/.test(x.album_id) && window.CustomSong ? CustomSong.art(x.album_id) : null), at: Date.parse(x.created_at) || 0 }; });
       Object.keys(local).forEach(function (id) {
-        if (!srv[id]) push.push({ user_id: u, album_id: String(id), name: local[id].name, artist: local[id].artist, art: local[id].art });
+        if (!srv[id]) push.push({ user_id: u, album_id: String(id), name: local[id].name, artist: local[id].artist, art: srvArt(local[id].art) });
       });
       rows = srv; save(); loaded = true;
       if (push.length) {
@@ -194,5 +197,7 @@
 
   document.addEventListener('vinall:listened', function () { paintButton(); });
   window.addEventListener('vinall:wallet', function () { if (!loaded) hydrate(); });
-  window.addEventListener('load', function () { setTimeout(hydrate, 1500); });
+  // DOM-ready, not 'load': a sleeve that never answers holds 'load' back (1.0.2 final).
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(hydrate, 1500); });
+  else setTimeout(hydrate, 1500);
 })();

@@ -1,8 +1,9 @@
 import { test, expect, start } from './fixtures.mjs';
 
-test('levels were removed: a level change never shows a level-up (owner, 2026-12-06)', async ({ page }) => {
+test('levels and XP are gone: no level API, and a level in an award shows nothing (owner, 2026-12-11)', async ({ page }) => {
   await start(page);
-  await page.evaluate(() => { Wallet.levelUp(5, 2); Wallet._apply && Wallet._apply({ level: 9 }); });
+  expect(await page.evaluate(() => [typeof Wallet.levelUp, typeof Wallet.levelInfo, 'level' in Wallet.get()])).toEqual(['undefined', 'undefined', false]);
+  await page.evaluate(() => { Wallet._apply && Wallet._apply({ level: 9 }); });
   await page.waitForTimeout(1500);
   await expect(page.locator('.lvl-pop')).toHaveCount(0);
 });

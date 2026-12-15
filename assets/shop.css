@@ -1,0 +1,529 @@
+/* ================================================================
+   SHOP 3 (2026-12-11) — view-rewards, every class shp- prefixed.
+   Deep black, one accent (the theme's --gold), realistic materials drawn
+   in CSS: a record on a deck, glass and metal blocks, a lit week line.
+   Motion is transform/opacity only; reduced motion turns it all off.
+   Loaded after ui2-polish / ui2-social / ladder / store, so selectors are
+   scoped under #view-rewards to win on specificity, not order.
+   ================================================================ */
+#view-rewards {
+  --shp-ease: cubic-bezier(.2, .8, .2, 1);
+  --shp-spring: cubic-bezier(.2, 1.35, .4, 1);
+  --shp-ink: #f5f2ec;
+  --shp-dim: rgba(235, 232, 225, .56);
+  --shp-faint: rgba(235, 232, 225, .34);
+  --shp-hair: rgba(255, 255, 255, .075);
+  --shp-card: linear-gradient(180deg, rgba(255,255,255,.045), rgba(255,255,255,.018));
+  --shp-red: #e0313f;
+  --shp-ivory: #ece6da;
+  overflow-x: clip;
+  padding-bottom: calc(132px + env(safe-area-inset-bottom, 0px));
+}
+
+/* ---- Section headers -------------------------------------------------- */
+#view-rewards .shp-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 40px 2px 16px; }
+#view-rewards .shp-h h3 { margin: 0; font: 700 27px/1.05 var(--font-display); letter-spacing: -.035em; color: var(--shp-ink); }
+#view-rewards .shp-k { font: 600 10.5px/1.2 var(--font-body); letter-spacing: .26em; text-transform: uppercase; color: var(--shp-faint); white-space: nowrap; }
+
+/* ---- Header row: back, VINALL Shop (1.0.2) ----------------------------
+   renderRewards moves .shp-mast into the back bar; the bar is pinned under
+   the status bar and the section nav is pinned under it. --shp-bar-h is the
+   one number both pins and the nav's scroll line are measured from. */
+/* --shp-top is exactly where the bar already sits at rest (.wrap pads by max(10px, inset): shell.css), and the
+   bar cancels the view's 12px top margin, so it is pinned from the first pixel and never slides up 4pt as
+   the page starts to move (1.0.2 recording). */
+#view-rewards { --shp-bar-h: 56px; --shp-top: max(10px, var(--u2-safe-t, env(safe-area-inset-top, 0px))); }
+html #view-rewards > .back-bar.shp-bar {
+  position: sticky; top: var(--shp-top); z-index: 41; height: var(--shp-bar-h); box-sizing: border-box;
+  display: flex; align-items: center; flex-wrap: nowrap; gap: 0;
+  margin: -12px calc(var(--gutter, 16px) * -1) 0; padding: 0 var(--gutter, 16px);
+  /* 1.0.2 device fix 2: one opaque ground, the page's own colour, for the bar, the strip above it and the
+     section nav. Three stacked translucent blurs drew their rectangles' edges and seams as strips. The
+     box-shadow carries the same colour past the box's sides, so no edge shows on any width. */
+  background: var(--bg); box-shadow: 0 0 0 100vmax var(--bg); clip-path: inset(-200px -100vmax 0);
+}
+/* The strip under the status bar is the same glass, so nothing scrolls
+   visibly above the pinned row. */
+html #view-rewards > .back-bar.shp-bar::before {
+  content: ''; position: absolute; left: -100vmax; right: -100vmax; bottom: 100%; height: 120px; background: var(--bg); pointer-events: none;
+}
+html #view-rewards > .back-bar .back-title { display: none; }
+html #view-rewards > .back-bar.shp-bar .back-btn {
+  position: relative; z-index: 1; width: var(--u2-circle, 44px); height: var(--u2-circle, 44px); margin: 0; border-radius: 50%;
+  background: rgba(255,255,255,.06); border: 1px solid var(--shp-hair); color: var(--shp-ink);
+}
+html #view-rewards .back-bar .shp-mast {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 14px;
+  margin: 0; padding: 0; min-height: 0; pointer-events: none;
+}
+html #view-rewards .shp-mast .shp-mast-k { font: 600 16.5px/1 var(--font-body); letter-spacing: .62em; margin-right: -.62em; color: var(--shp-ink); }
+html.u2 #view-rewards .shp-mast h2, html #view-rewards .shp-mast h2 {
+  margin: 0; display: block; font: 750 27px/1 var(--font-display) !important; letter-spacing: -.035em !important;
+  text-transform: none !important; color: var(--shp-ink) !important;
+}
+/* Before the move (first paint) the mast is a plain row, not a 150px hero. */
+html #view-rewards > .section-head.shp-mast { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 0 0 12px; padding: 8px 0 0; min-height: 0; }
+
+/* ---- Section nav ------------------------------------------------------ */
+#view-rewards .shp-nav {
+  position: sticky; top: calc(var(--shp-top) + var(--shp-bar-h)); z-index: 40;
+  margin: 12px calc(var(--gutter, 16px) * -1) 0; padding: 4px var(--gutter, 16px) 10px;
+  /* the same opaque ground as the bar above it (device fix 2), carried past both sides */
+  background: var(--bg); box-shadow: 0 0 0 100vmax var(--bg); clip-path: inset(0 -100vmax -14px);
+}
+#view-rewards .shp-nav::after { content: ''; position: absolute; left: -100vmax; right: -100vmax; top: 100%; height: 14px; pointer-events: none;
+  background: linear-gradient(180deg, var(--bg), color-mix(in srgb, var(--bg) 0%, transparent)); }
+#view-rewards .draw-free-note:empty { display: none; }
+#view-rewards .shp-nav-in {
+  display: flex; gap: 2px; padding: 4px; border-radius: 24px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain;
+  background: color-mix(in srgb, var(--surface, #111) 70%, #0a0a0b); border: 1px solid var(--shp-hair);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.04), 0 10px 30px -18px rgba(0,0,0,.9);
+}
+#view-rewards .shp-nav-in::-webkit-scrollbar { display: none; }
+#view-rewards .shp-nav button {
+  flex: 1 0 auto; height: 38px; padding: 0 13px; border: 0; border-radius: 19px; background: none; white-space: nowrap; cursor: pointer;
+  font: 500 14.5px/1 var(--font-body); color: color-mix(in srgb, var(--shp-ink) 82%, transparent); -webkit-tap-highlight-color: transparent;
+  transition: background-color .28s var(--shp-ease), color .28s var(--shp-ease);
+}
+#view-rewards .shp-nav button[aria-selected="true"] { background: var(--shp-ivory); color: #121110; font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { #view-rewards .shp-nav button { transition: none; } }
+
+/* ---- Balance ---------------------------------------------------------- */
+html #view-rewards .rw-hero.shp-bal {
+  display: flex; align-items: center; gap: 16px; flex-wrap: nowrap; margin: 0; padding: 16px 18px 16px 16px; border-radius: 26px;
+  background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.02)), #0d0d0f;
+  border: 1px solid var(--shp-hair);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 24px 50px -30px rgba(0,0,0,.9);
+}
+html #view-rewards .rw-hero.shp-bal::after { display: none; }
+#view-rewards .shp-coin {
+  position: relative; flex: 0 0 auto; width: 52px; height: 52px; border-radius: 50%;
+  background:
+    radial-gradient(circle, #0b0b0c 0 15%, transparent 16.5%),
+    radial-gradient(circle, transparent 0 30%, rgba(0,0,0,.22) 31%, transparent 33%),
+    repeating-radial-gradient(circle, rgba(0,0,0,.08) 0 1px, transparent 1px 2.5px),
+    conic-gradient(from 210deg, color-mix(in srgb, var(--gold) 55%, #5a3a08), color-mix(in srgb, var(--gold) 40%, #fff) 70deg, color-mix(in srgb, var(--gold) 80%, #000) 160deg, var(--gold) 230deg, color-mix(in srgb, var(--gold) 45%, #fff) 300deg, color-mix(in srgb, var(--gold) 55%, #5a3a08));
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.25), inset 0 -3px 6px rgba(0,0,0,.35), 0 6px 18px -6px color-mix(in srgb, var(--gold) 55%, transparent);
+}
+html #view-rewards .shp-bal .rw-hero-bal { display: grid; gap: 7px; flex: 1 1 auto; min-width: 0; }
+html #view-rewards .shp-bal .rw-hero-bal b {
+  font: 700 clamp(26px, 8.4vw, 36px)/1 var(--font-display); letter-spacing: -.035em; color: var(--shp-ink);
+  font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+html #view-rewards .shp-bal .rw-hero-u { font: 600 10px/1 var(--font-body); letter-spacing: .42em; text-transform: uppercase; color: var(--shp-faint); }
+html #view-rewards .shp-bal .rw-hero-chips { flex-direction: column; align-items: flex-end; gap: 6px; flex-wrap: nowrap; padding-left: 14px; border-left: 1px solid var(--shp-hair); }
+html #view-rewards .shp-bal .rw-chip { height: 26px; padding: 0 10px; font: 600 11.5px/1 var(--font-body); border-radius: 13px; white-space: nowrap; }
+html #view-rewards .shp-bal .rw-chip-ice { gap: 5px; color: #cfe8ff; background: rgba(140,196,255,.1); border-color: rgba(140,196,255,.22); }
+html #view-rewards .shp-bal .rw-chip-ice svg { width: 13px; height: 13px; }
+
+/* ---- Daily: the week line --------------------------------------------- */
+#view-rewards .shp-daily .shp-h { margin-top: 38px; }
+#view-rewards .shp-week {
+  --lit: 0; --gap: calc((100% - 7 * 44px) / 6);
+  position: relative; list-style: none; margin: 0; padding: 6px 0 0;
+  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); align-items: start;
+}
+/* The rail and its lit part, drawn behind the stops, centre to centre. */
+#view-rewards .shp-week::before, #view-rewards .shp-week::after {
+  content: ''; position: absolute; top: calc(6px + 22px); left: calc(100% / 14); height: 1.5px; margin-top: -.75px; border-radius: 1px;
+}
+#view-rewards .shp-week::before { right: calc(100% / 14); background: rgba(255,255,255,.12); }
+#view-rewards .shp-week::after {
+  width: calc((100% - 100% / 7) * var(--lit) / 6);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--gold) 35%, transparent), var(--gold));
+  box-shadow: 0 0 10px color-mix(in srgb, var(--gold) 60%, transparent);
+}
+#view-rewards .shp-stop { position: relative; z-index: 1; display: flex; justify-content: center; min-width: 0; }
+#view-rewards .shp-stop-btn {
+  all: unset; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 0; width: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+#view-rewards .shp-dot {
+  position: relative; display: grid; place-items: center; width: 34px; height: 34px; margin: 5px 0 9px; border-radius: 50%;
+  background: #0c0c0e; border: 1.5px solid rgba(255,255,255,.2); color: #0b0b0c;
+}
+#view-rewards .shp-dot i { width: 5px; height: 5px; border-radius: 50%; background: rgba(255,255,255,.55); }
+#view-rewards .shp-stop.done .shp-dot { background: linear-gradient(180deg, #d9d6cf, #9d9a94); border-color: transparent; box-shadow: inset 0 1px 0 rgba(255,255,255,.6); }
+#view-rewards .shp-stop.done .shp-dot svg { width: 17px; height: 17px; }
+#view-rewards .shp-stop.live .shp-stop-btn { cursor: pointer; }
+#view-rewards .shp-stop.live .shp-dot {
+  width: 44px; height: 44px; margin: 0 0 4px; border: 2px solid var(--gold);
+  background: radial-gradient(circle, color-mix(in srgb, var(--gold) 26%, #0c0c0e) 0 55%, #0c0c0e 70%);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--gold) 12%, transparent), 0 0 26px color-mix(in srgb, var(--gold) 55%, transparent);
+}
+#view-rewards .shp-stop.live .shp-dot i { width: 9px; height: 9px; background: color-mix(in srgb, var(--gold) 40%, #fff); box-shadow: 0 0 10px var(--gold); }
+@media (prefers-reduced-motion: no-preference) {
+  #view-rewards .shp-stop.live .shp-dot { animation: shpBreathe 2.4s ease-in-out infinite; }
+}
+@keyframes shpBreathe { 50% { box-shadow: 0 0 0 9px color-mix(in srgb, var(--gold) 6%, transparent), 0 0 36px color-mix(in srgb, var(--gold) 70%, transparent); } }
+#view-rewards .shp-stop.taking .shp-dot, #view-rewards .shp-stop-btn.taking .shp-dot { transform: scale(.9); transition: transform .2s var(--shp-ease); }
+#view-rewards .shp-stop-d { font: 600 9.5px/1 var(--font-body); letter-spacing: .16em; text-transform: uppercase; color: var(--shp-faint); white-space: nowrap; }
+#view-rewards .shp-stop-a { margin-top: 5px; font: 600 12px/1 var(--font-body); color: var(--shp-dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
+#view-rewards .shp-stop.live :is(.shp-stop-d, .shp-stop-a) { color: var(--gold); }
+#view-rewards .shp-stop.done :is(.shp-stop-d, .shp-stop-a) { color: rgba(235,232,225,.3); }
+#view-rewards .shp-stop.seven .shp-stop-d { color: var(--shp-ink); }
+#view-rewards .shp-stop.seven .shp-cube { margin: 2px 0 7px; }
+#view-rewards .shp-stop.shp-k-big:not(.done) .shp-stop-a { color: color-mix(in srgb, var(--gold) 75%, #fff); }
+
+/* The claim, under the line: what today pays, one press. */
+#view-rewards .shp-claim {
+  all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  width: 100%; margin-top: 20px; padding: 12px 12px 12px 20px; border-radius: 22px;
+  background: linear-gradient(100deg, color-mix(in srgb, var(--gold) 16%, #0e0e10), #0e0e10 70%);
+  border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
+  -webkit-tap-highlight-color: transparent; transition: transform .2s var(--shp-ease);
+}
+#view-rewards .shp-claim:active { transform: scale(.985); }
+#view-rewards .shp-claim span { display: grid; gap: 5px; min-width: 0; }
+#view-rewards .shp-claim small { font: 600 10px/1 var(--font-body); letter-spacing: .24em; text-transform: uppercase; color: color-mix(in srgb, var(--gold) 80%, #fff); }
+#view-rewards .shp-claim b { font: 650 16px/1.2 var(--font-display); color: var(--shp-ink); letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#view-rewards .shp-claim em {
+  flex: 0 0 auto; font: 700 15px/1 var(--font-body); font-style: normal; color: #120d02; padding: 13px 20px; border-radius: 16px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--gold) 70%, #fff), var(--gold)); box-shadow: 0 6px 18px -6px var(--gold);
+}
+#view-rewards .shp-claim.taking em { opacity: .6; }
+#view-rewards .shp-claimed { display: flex; align-items: center; gap: 10px; margin-top: 20px; padding: 0 4px; font: 500 13.5px/1.35 var(--font-body); color: var(--shp-dim); }
+#view-rewards .shp-claimed svg { flex: 0 0 auto; width: 18px; height: 18px; padding: 3px; border-radius: 50%; color: #0b0b0c; background: #bdb9b1; }
+#view-rewards .shp-claimed b { color: var(--shp-ink); font-weight: 600; }
+
+/* Day seven, featured. */
+#view-rewards .shp-seven {
+  position: relative; overflow: hidden; isolation: isolate; display: flex; align-items: center; justify-content: space-between;
+  margin-top: 16px; min-height: 148px; padding: 22px 0 22px 24px; border-radius: 26px; border: 1px solid var(--shp-hair);
+  background: #0b0b0d;
+}
+#view-rewards .shp-seven::before {
+  content: ''; position: absolute; z-index: -1; inset: 0;
+  background: radial-gradient(70% 120% at 85% 70%, var(--shp-seven-glow), transparent 65%),
+              radial-gradient(40% 60% at 80% 100%, var(--shp-seven-glow), transparent 70%);
+  opacity: .55;
+}
+#view-rewards .shp-seven.is-gold { --shp-seven-glow: color-mix(in srgb, var(--gold) 45%, transparent); }
+#view-rewards .shp-seven-txt { display: grid; gap: 8px; min-width: 0; max-width: 58%; }
+#view-rewards .shp-seven-txt b { font: 750 28px/1.02 var(--font-display); letter-spacing: -.04em; color: var(--shp-ink); }
+#view-rewards .shp-seven-sub { font: 500 13px/1.35 var(--font-body); color: var(--shp-dim); }
+#view-rewards .shp-seven-sub .tag-chip { transform: scale(.85); transform-origin: left center; display: inline-flex; vertical-align: middle; }
+#view-rewards .shp-seven.is-ready .shp-k { color: var(--gold); }
+#view-rewards .shp-seven-art { flex: 0 0 auto; width: 150px; height: 120px; display: grid; place-items: center; margin-right: 8px; }
+#view-rewards .shp-fine { margin: 12px 4px 0; font: 500 12px/1.45 var(--font-body); color: var(--shp-faint); }
+
+/* ---- The block: six faces, four materials ----------------------------- */
+#view-rewards .shp-cube {
+  --s: 30px; --w: var(--s); --h: var(--s); --dz: var(--s);
+  position: relative; display: inline-grid; place-items: center; width: calc(var(--s) * 1.5); height: calc(var(--s) * 1.5);
+  perspective: calc(var(--s) * 9);
+}
+#view-rewards .shp-cube.shp-xs { --s: 24px; width: 40px; height: 40px; }
+#view-rewards .shp-cube.shp-md { --s: 62px; }
+#view-rewards .shp-cube.shp-lg { --s: 76px; }
+#view-rewards .shp-cube-body {
+  position: relative; width: var(--w); height: var(--h); transform-style: preserve-3d;
+  transform: rotateX(-22deg) rotateY(-36deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  #view-rewards .shp-cube:is(.shp-lg, .shp-md) .shp-cube-body { animation: shpFloat 6s ease-in-out infinite; }
+  #view-rewards .shp-cube:is(.shp-lg, .shp-md) .shp-cube-floor { animation: shpFloor 6s ease-in-out infinite; }
+}
+@keyframes shpFloat { 50% { transform: translateY(-5px) rotateX(-22deg) rotateY(-30deg); } 0%, 100% { transform: translateY(0) rotateX(-22deg) rotateY(-36deg); } }
+@keyframes shpFloor { 50% { transform: translateX(-50%) scale(.86); opacity: .7; } }
+#view-rewards .shp-f {
+  position: absolute; left: 0; top: 0; display: grid; place-items: center; box-sizing: border-box; font-style: normal;
+  width: var(--w); height: var(--h); backface-visibility: hidden; -webkit-backface-visibility: hidden;
+}
+#view-rewards .shp-f-f { transform: translateZ(calc(var(--dz) / 2)); }
+#view-rewards .shp-f-b { transform: rotateY(180deg) translateZ(calc(var(--dz) / 2)); }
+#view-rewards .shp-f-r { width: var(--dz); left: calc((var(--w) - var(--dz)) / 2); transform: rotateY(90deg) translateZ(calc(var(--w) / 2)); }
+#view-rewards .shp-f-l { width: var(--dz); left: calc((var(--w) - var(--dz)) / 2); transform: rotateY(-90deg) translateZ(calc(var(--w) / 2)); }
+#view-rewards .shp-f-t { height: var(--dz); top: calc((var(--h) - var(--dz)) / 2); transform: rotateX(90deg) translateZ(calc(var(--h) / 2)); }
+#view-rewards .shp-f-u { height: var(--dz); top: calc((var(--h) - var(--dz)) / 2); transform: rotateX(-90deg) translateZ(calc(var(--h) / 2)); }
+#view-rewards .shp-cube-floor {
+  position: absolute; left: 50%; bottom: calc(var(--s) * -.08); width: calc(var(--s) * 1.5); height: calc(var(--s) * .32);
+  transform: translateX(-50%); border-radius: 50%; filter: blur(calc(var(--s) * .12)); opacity: .9;
+}
+
+/* Accent metal pressed with a record: the day-seven pick. */
+#view-rewards .shp-gold .shp-f {
+  border-radius: calc(var(--s) * .1);
+  background: linear-gradient(145deg, color-mix(in srgb, var(--gold) 55%, #fff) 0%, var(--gold) 38%, color-mix(in srgb, var(--gold) 55%, #000) 100%);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.35), inset 0 calc(var(--s) * -.12) calc(var(--s) * .25) rgba(0,0,0,.25);
+}
+#view-rewards .shp-gold .shp-f-r { background: linear-gradient(145deg, var(--gold), color-mix(in srgb, var(--gold) 40%, #000)); }
+#view-rewards .shp-gold .shp-f-t { background: linear-gradient(135deg, color-mix(in srgb, var(--gold) 40%, #fff), var(--gold)); }
+#view-rewards .shp-press {
+  width: 72%; aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--gold) 60%, #fff) 0 9%, #111 10% 30%, transparent 31%),
+              repeating-radial-gradient(circle, #121214 0 1px, #1f1f22 1.5px 2.4px);
+  box-shadow: 0 1px 0 rgba(255,255,255,.4), inset 0 0 0 1px rgba(0,0,0,.5);
+}
+#view-rewards .shp-gold .shp-cube-floor { background: radial-gradient(closest-side, color-mix(in srgb, var(--gold) 85%, transparent), transparent); }
+
+/* Frosted glass: Streak Freeze. */
+#view-rewards .shp-ice .shp-f {
+  border-radius: calc(var(--s) * .16); border: 1px solid rgba(235,246,255,.55); color: #f4fbff;
+  background:
+    radial-gradient(80% 60% at 30% 20%, rgba(255,255,255,.55), transparent 60%),
+    linear-gradient(160deg, rgba(214,236,255,.62), rgba(120,165,205,.28) 55%, rgba(190,222,250,.5));
+  box-shadow: inset 0 0 calc(var(--s) * .22) rgba(255,255,255,.55), inset 0 calc(var(--s) * -.1) calc(var(--s) * .2) rgba(80,130,180,.35);
+}
+#view-rewards .shp-ice .shp-f svg { width: 58%; height: 58%; filter: drop-shadow(0 0 4px rgba(255,255,255,.8)); }
+#view-rewards .shp-ice .shp-f-t { background: linear-gradient(135deg, rgba(240,250,255,.85), rgba(170,210,240,.5)); }
+#view-rewards .shp-ice .shp-cube-floor { background: radial-gradient(closest-side, rgba(150,205,255,.7), transparent); }
+
+/* The black slab: 2× Discs. Wide, shallow, lit at the edges in the accent. */
+#view-rewards .shp-two { --w: calc(var(--s) * 1.28); --h: calc(var(--s) * .9); --dz: calc(var(--s) * .3); }
+#view-rewards .shp-two .shp-f {
+  border-radius: calc(var(--s) * .12); border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
+  background: linear-gradient(150deg, #2a2a2e, #0c0c0e 55%, #19191c);
+  color: transparent; font: 800 calc(var(--s) * .52)/1 var(--font-display); letter-spacing: -.04em; font-style: italic;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.14);
+}
+#view-rewards .shp-two .shp-f-f {
+  color: color-mix(in srgb, var(--gold) 40%, #fff7e6);
+  text-shadow: 0 1px 0 color-mix(in srgb, var(--gold) 60%, #000), 0 0 calc(var(--s) * .18) color-mix(in srgb, var(--gold) 70%, transparent);
+}
+#view-rewards .shp-two .shp-f:is(.shp-f-r, .shp-f-l, .shp-f-t, .shp-f-u) { background: linear-gradient(90deg, color-mix(in srgb, var(--gold) 50%, #000), #0d0d0f); }
+#view-rewards .shp-two .shp-cube-floor { background: radial-gradient(closest-side, color-mix(in srgb, var(--gold) 75%, transparent), transparent); }
+
+/* ---- Boosts ----------------------------------------------------------- */
+html #view-rewards #store-feat .st-feat-grid.shp-boosts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+html #view-rewards #store-feat .shop-item.shp-boost {
+  display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0 14px 14px; min-width: 0;
+  border-radius: 26px; border: 1px solid var(--shp-hair); background: var(--shp-card), #0b0b0d; box-shadow: none; transform: none;
+}
+#view-rewards .shp-boost-art { height: 128px; display: grid; place-items: center; margin: 0 -14px 4px; border-radius: 26px 26px 0 0; position: relative; overflow: hidden; }
+#view-rewards .shp-boost-freeze .shp-boost-art { background: radial-gradient(70% 80% at 50% 90%, rgba(120,180,240,.18), transparent 70%); }
+#view-rewards .shp-boost-double .shp-boost-art { background: radial-gradient(70% 80% at 50% 90%, color-mix(in srgb, var(--gold) 18%, transparent), transparent 70%); }
+#view-rewards .shp-boost-name { font: 700 17px/1.15 var(--font-display); letter-spacing: -.02em; color: var(--shp-ink); }
+#view-rewards .shp-boost-desc { margin-top: 5px; font: 500 12.5px/1.35 var(--font-body); color: var(--shp-dim); min-height: 2.7em; }
+#view-rewards .shp-boost-st { margin-top: 6px; font: 600 10px/1.2 var(--font-body); letter-spacing: .14em; text-transform: uppercase; color: var(--shp-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#view-rewards .shp-boost.is-live .shp-boost-st { color: var(--gold); }
+#view-rewards .shp-price {
+  all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;
+  margin-top: 12px; height: 44px; border-radius: 22px; font: 650 15.5px/1 var(--font-body); color: var(--shp-ink);
+  font-variant-numeric: tabular-nums; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.1);
+  -webkit-tap-highlight-color: transparent; transition: transform .2s var(--shp-ease), background-color .2s;
+}
+#view-rewards .shp-price:active:not(:disabled) { transform: scale(.96); background: rgba(255,255,255,.12); }
+#view-rewards .shp-price:disabled { cursor: default; opacity: .45; }
+#view-rewards .shp-price.is-on { opacity: 1; color: var(--gold); border-color: color-mix(in srgb, var(--gold) 40%, transparent); background: color-mix(in srgb, var(--gold) 10%, transparent); }
+#view-rewards .shp-mini-coin {
+  width: 15px; height: 15px; border-radius: 50%; flex: 0 0 auto;
+  background: radial-gradient(circle, #0b0b0c 0 22%, transparent 24%), conic-gradient(from 200deg, color-mix(in srgb, var(--gold) 60%, #000), color-mix(in srgb, var(--gold) 45%, #fff), var(--gold), color-mix(in srgb, var(--gold) 60%, #000));
+  box-shadow: inset 0 0 0 .5px rgba(255,255,255,.4);
+}
+#view-rewards .shp-boost .buy-stamp { border-radius: 26px; }
+
+/* ---- Catalogue (1.0.2): five stacked sections, two columns ------------- */
+#view-rewards #store { margin-top: 0; }
+#view-rewards .shp-sec > .shp-h:first-child, #view-rewards #store-feat > .shp-h, #view-rewards #draw-block > .shp-h { margin-top: 40px; }
+#view-rewards .shp-daily > .shp-h { margin-top: 26px; }
+html #view-rewards .shp-grid.st-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+html #view-rewards .shp-grid .shop-item {
+  position: relative; overflow: hidden; isolation: isolate; border-radius: 24px; border: 1px solid var(--shp-hair);
+  background: var(--shp-card), color-mix(in srgb, var(--surface, #0b0b0d) 55%, #0b0b0d);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.035); padding: 0; margin: 0;
+  display: flex; flex-direction: column; min-width: 0;
+  transition: border-color .35s var(--shp-ease), box-shadow .35s var(--shp-ease);
+}
+/* No movement on touch. A card is not a button; only its button answers. */
+html #view-rewards .shp-grid .shop-item, html #view-rewards .shp-grid .shop-item:active,
+html #view-rewards .store-feat .shop-item:active { transform: none !important; animation: none; }
+html #view-rewards .shp-grid .shop-item .si-own { color: var(--shp-faint); letter-spacing: .22em; font: 600 10px/1 var(--font-body); text-transform: uppercase; }
+html #view-rewards .shp-grid .shop-item.is-owned .si-own::before { content: '✓'; margin-right: 6px; letter-spacing: 0; }
+html #view-rewards .shp-grid .shop-item.is-owned .shop-item-name::after { display: none; }
+html #view-rewards .shp-grid .shop-item.is-active {
+  border-color: color-mix(in srgb, var(--gold) 62%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 22%, transparent), 0 0 28px -10px color-mix(in srgb, var(--gold) 55%, transparent);
+}
+html #view-rewards .shp-grid .shop-item.is-active .si-own { color: var(--gold); }
+html #view-rewards .shp-grid .shop-item.shp-pop { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 45%, transparent), 0 0 40px -8px color-mix(in srgb, var(--gold) 75%, transparent); transition-duration: .12s; }
+
+/* Buttons: ivory to buy, glass to equip, an accent outline when worn. */
+html #view-rewards .shp-grid .shop-item > button {
+  height: 38px; min-height: 38px; border-radius: 19px; font: 650 14.5px/1 var(--font-body); box-shadow: none; padding: 0 12px;
+  margin: auto 12px 12px; width: calc(100% - 24px); cursor: pointer; -webkit-tap-highlight-color: transparent;
+  transition: transform .18s var(--shp-ease), background-color .25s, color .25s, border-color .25s, opacity .25s;
+}
+html #view-rewards .shp-grid .shop-item > button:active:not(:disabled) { transform: scale(.97); }
+html #view-rewards .shp-grid .shop-item > button.btn-mini { background: rgba(255,255,255,.065); color: var(--shp-ink); border: 1px solid rgba(255,255,255,.1); }
+html #view-rewards .shp-grid .shop-item > button.btn-mini.si-on { background: color-mix(in srgb, var(--gold) 7%, transparent); color: var(--gold); border-color: color-mix(in srgb, var(--gold) 55%, transparent); opacity: 1; cursor: default; }
+html #view-rewards .shp-grid .shop-item > button.btn-primary { background: var(--shp-ivory); color: #121110; border: 1px solid transparent; }
+html #view-rewards .shp-grid .shop-item > button { box-sizing: border-box; flex: none; }
+html #view-rewards .shp-grid .shop-item > button.btn-primary.is-short { background: rgba(236,230,218,.16); color: color-mix(in srgb, var(--shp-ink) 55%, transparent); }
+html #view-rewards .shp-grid .shop-item.buying > button { opacity: .55; }
+html #view-rewards .shp-grid .shop-item-cost { font: 600 13.5px/1 var(--font-body); color: color-mix(in srgb, var(--gold) 82%, #fff); font-variant-numeric: tabular-nums; }
+#view-rewards .shp-nope { animation: shpNope .32s var(--shp-ease); }
+@keyframes shpNope { 25% { transform: translateX(-3px); } 60% { transform: translateX(2px); } }
+@media (prefers-reduced-motion: reduce) { #view-rewards .shp-nope { animation: none; } }
+
+/* Preview stage on top, then name, status, action. */
+html #view-rewards .shp-grid .shop-item .shop-swatch:not(.sw-theme) {
+  position: relative; width: 100%; height: 104px; aspect-ratio: auto; flex: none; border: 0; border-radius: 0; margin: 0;
+  display: grid; place-items: center; overflow: hidden; border-bottom: 1px solid var(--shp-hair);
+  background: radial-gradient(90% 100% at 50% 0%, rgba(255,255,255,.055), transparent 70%), transparent !important;
+}
+html #view-rewards .shp-grid .shop-item .shop-swatch.sw-none:not(.sw-frame) {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--gold) 16%, #141218), color-mix(in srgb, var(--gold) 4%, #0d0d10)) !important;
+}
+html #view-rewards .shp-grid .shop-item-info { padding: 13px 14px 0; min-width: 0; }
+html #view-rewards .shp-grid .shop-item-name { font: 700 16px/1.18 var(--font-display); letter-spacing: -.015em; color: var(--shp-ink); overflow-wrap: anywhere; }
+/* 1.0.2 device fix 2: the status line is one fixed box whatever it holds (a price with its coin, Owned,
+   In use, Free pick, nothing), so buying or equipping never moves the name above or the button below. */
+html #view-rewards .shp-grid .shop-item-cost { margin-top: 8px; min-height: 0; height: 16px; display: flex; align-items: center; gap: 6px;
+  overflow: hidden; white-space: nowrap; line-height: 16px; }
+html #view-rewards .shp-grid .shop-item-info + button { margin-top: 14px; }
+html #view-rewards .shp-grid .shop-suggest { grid-column: 1 / -1; border-radius: 20px; }
+
+/* Tags: the chip, centred, at full size. Long tags wrap inside the card. */
+html #view-rewards .shp-grid .sw-tag .tag-chip { max-width: calc(100% - 24px); white-space: normal; text-align: center; line-height: 1.25; }
+html #view-rewards .shp-grid[data-cat="tags"] .shop-item-name { font-size: 15px; text-transform: uppercase; letter-spacing: .01em; }
+/* Flair: your name, large, in the paint. */
+html #view-rewards .shp-grid .sw-flair .sw-word { font: 750 30px/1.1 var(--font-display); letter-spacing: -.03em; max-width: calc(100% - 20px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Frames: no divider, the avatar large, the frame exactly as profiles draw it. */
+html #view-rewards .shp-grid[data-cat="frames"] .shop-swatch { height: 150px; border-bottom: 0; background: none !important; }
+html #view-rewards .shp-grid .sw-frame .pa-wrap { transform: none; }
+html #view-rewards .shp-grid .sw-frame .sw-me { width: 76px; height: 76px; }
+html #view-rewards .shp-grid .sw-frame .sw-init { font-size: 34px; }
+html #view-rewards .shp-grid[data-cat="frames"] .shop-item-info { padding-top: 0; }
+/* Banners: the real gradient behind you, as the profile header wears it. */
+html #view-rewards .shp-grid .sw-banner .sw-bn-me { display: flex; align-items: center; gap: 8px; padding: 0 14px; width: 100%; box-sizing: border-box; }
+html #view-rewards .shp-grid .sw-banner .sw-me { width: 34px; height: 34px; flex: none; }
+html #view-rewards .shp-grid .sw-banner .sw-init { font-size: 15px; }
+html #view-rewards .shp-grid .sw-banner u { text-decoration: none; font: 700 15px/1 var(--font-display); color: var(--shp-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html #view-rewards .shp-grid .shop-item.is-exclusive .si-lock { margin: auto 14px 14px; font: 600 10px/1 var(--font-body); letter-spacing: .2em; text-transform: uppercase; color: var(--shp-faint); }
+
+/* Themes: the card IS the theme, painted by its own tokens (data-theme on
+   .sw-th): two lit arcs in its accent, its ring, its grounds. */
+html #view-rewards .shp-grid[data-cat="themes"] .shop-item { padding: 118px 0 0; border-radius: 26px; }
+html #view-rewards .shp-grid[data-cat="themes"] .shop-swatch.sw-theme {
+  position: absolute; inset: 0; width: auto; height: auto; border: 0; border-radius: 0; z-index: -1; margin: 0; background: #000 !important;
+}
+html #view-rewards .shp-grid[data-cat="themes"] .sw-th {
+  position: absolute; inset: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; overflow: hidden; display: block;
+  background:
+    radial-gradient(110% 80% at 85% 8%, color-mix(in srgb, var(--gold) 24%, transparent), transparent 62%),
+    radial-gradient(100% 70% at 8% 100%, color-mix(in srgb, var(--accent-2, var(--gold)) 10%, transparent), transparent 62%),
+    linear-gradient(180deg, color-mix(in srgb, var(--surface, #111) 80%, #000), var(--bg, #050505));
+}
+html #view-rewards .shp-grid .sw-th-arc {
+  position: absolute; width: 170%; aspect-ratio: 1; border-radius: 50%; right: -112%; top: -128%;
+  border: 2px solid color-mix(in srgb, var(--gold) 80%, #fff);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--gold) 70%, transparent), inset 0 0 14px color-mix(in srgb, var(--gold) 45%, transparent);
+  opacity: .8;
+}
+html #view-rewards .shp-grid .sw-th-arc.b { right: auto; top: auto; left: -118%; bottom: -150%; opacity: .35; border-width: 1.5px; }
+html #view-rewards .shp-grid[data-cat="themes"] .sw-th b {
+  position: absolute; left: 50%; top: 60px; width: 52px; height: 52px; margin: -26px 0 0 -26px; box-sizing: border-box; border-radius: 50%;
+  border: 5px solid var(--gold); background: #0a0a0b; box-shadow: 0 0 26px color-mix(in srgb, var(--gold) 50%, transparent);
+}
+html #view-rewards .shp-grid[data-cat="themes"] .sw-th b::after {
+  content: ''; position: absolute; inset: 6px; border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #fff, color-mix(in srgb, var(--gold) 30%, #e9e6e0));
+}
+html #view-rewards .shp-grid[data-cat="themes"] .shop-item-info { padding: 0 10px; text-align: center; display: grid; justify-items: center; gap: 8px; }
+html #view-rewards .shp-grid[data-cat="themes"] .shop-item-name { font: 700 20px/1.1 var(--font-display); letter-spacing: -.025em; text-shadow: 0 2px 12px rgba(0,0,0,.8); }
+html #view-rewards .shp-grid[data-cat="themes"] .shop-item-cost { margin-top: 0; }
+html #view-rewards .shp-grid[data-cat="themes"] .shop-item > button { margin: 14px auto 14px; width: 68%; }
+
+@media (prefers-reduced-motion: reduce) {
+  #view-rewards .shp-cube-body, #view-rewards .shp-cube-floor { animation: none !important; }
+}
+@media (max-width: 380px) {
+  html #view-rewards .shp-mast h2 { font-size: 24px !important; }
+  #view-rewards .shp-nav button { padding: 0 11px; font-size: 14px; }
+  html #view-rewards .shp-grid[data-cat="themes"] .shop-item-name { font-size: 18px; }
+  html #view-rewards .shp-grid .sw-flair .sw-word { font-size: 26px; }
+  #view-rewards .shp-seven-art { width: 120px; }
+  #view-rewards .shp-cube.shp-lg { --s: 64px; }
+  #view-rewards .shp-cube.shp-md { --s: 54px; }
+  #view-rewards .shp-stop-a { font-size: 11px; }
+}
+
+/* ---- Spin (1.0.2): free every six hours, a countdown otherwise ---------- */
+html #view-rewards #draw-go { display: inline-flex; align-items: center; justify-content: center; gap: 12px; min-height: 60px; transition: opacity .3s, background .4s var(--shp-ease), box-shadow .4s; }
+html #view-rewards #draw-go.is-ready {
+  background: linear-gradient(90deg, #ff5fcf, color-mix(in srgb, var(--gold) 45%, #8a3ad6)); color: #fff;
+  box-shadow: 0 14px 40px -6px color-mix(in srgb, #c046dc 55%, transparent), inset 0 1px 0 rgba(255,255,255,.3);
+}
+html #view-rewards #draw-go.is-wait, html #view-rewards #draw-go.is-wait:disabled {
+  opacity: 1; flex-direction: column; gap: 5px; color: var(--shp-ink); box-shadow: inset 0 1px 0 rgba(255,255,255,.05);
+  background: color-mix(in srgb, var(--surface, #111) 70%, #0b0b0d); border: 1px solid var(--shp-hair);
+}
+#view-rewards #draw-go .dg-k { font: 600 10px/1 var(--font-body); letter-spacing: .26em; text-transform: uppercase; color: var(--shp-faint); }
+#view-rewards #draw-go .dg-t { font: 650 21px/1 var(--font-display); letter-spacing: -.01em; font-variant-numeric: tabular-nums; color: var(--shp-ink); }
+#view-rewards #draw-go .dg-coin {
+  width: 28px; height: 28px; border-radius: 50%; flex: none;
+  background: radial-gradient(circle, #1a1320 0 16%, transparent 18%), conic-gradient(from 200deg, #f2e9ff, #b99bff, #fff, #a88cf0, #f2e9ff);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.4), 0 2px 8px rgba(0,0,0,.3);
+}
+#view-rewards .draw-free-note { margin-top: 0; font: 500 12.5px/1.3 var(--font-body); color: var(--shp-faint); min-height: 1em; }
+@media (prefers-reduced-motion: no-preference) {
+  html #view-rewards #draw-go.is-ready:not(:disabled) { animation: shpReady 2.8s ease-in-out infinite; }
+}
+@keyframes shpReady { 50% { box-shadow: 0 16px 48px -4px color-mix(in srgb, #c046dc 75%, transparent), inset 0 1px 0 rgba(255,255,255,.3); } }
+
+/* ---- Preview fixes (1.0.2) ---------------------------------------------
+   The stage is a flex row, not a grid: an auto grid track shrank the name and
+   the chip to their min-content ("B…", two-line "IT'S LIT"). The theme stage
+   fills the whole card; a legacy aspect-ratio held it to 108px. */
+html #view-rewards .shp-grid .shop-item .shop-swatch:not(.sw-theme) { display: flex; align-items: center; justify-content: center; }
+/* Flair keeps its ellipsis (overflow:hidden), so the clip box reaches past Phosphor's and Ember's glow on every
+   side and negative margins keep the layout: no lit rectangle behind the name (as on the You page). */
+html #view-rewards .shp-grid .sw-flair .sw-word { max-width: calc(100% + 28px); box-sizing: border-box; padding: 26px 26px; margin: -26px -14px; }
+html #view-rewards .shp-grid .sw-flair .fl-phosphor { text-shadow: 0 0 9px rgba(61,255,171,.62), 0 0 20px rgba(61,255,171,.26); }
+/* Banner: the profile's own wash (ui2-you.css .yd-has-banner), same mask, same strength, behind you. */
+html #view-rewards .shp-grid .sw-banner { position: relative; overflow: hidden; isolation: isolate; }
+html #view-rewards .shp-grid .sw-banner .sw-bn-wash { position: absolute; z-index: -1; inset: 0; opacity: .6; pointer-events: none;
+  -webkit-mask-image: radial-gradient(95% 120% at 22% 55%, #000 10%, transparent 88%); mask-image: radial-gradient(95% 120% at 22% 55%, #000 10%, transparent 88%); }
+html #view-rewards .shp-grid .sw-tag .tag-chip { font-size: 12.5px; padding: 8px 14px; letter-spacing: .14em; max-width: calc(100% - 24px); box-sizing: border-box; }
+html #view-rewards .shp-grid[data-cat="tags"] .shop-item:not([data-row$=":none"]) .shop-item-name { text-transform: uppercase; }
+html #view-rewards .shp-grid[data-cat="tags"] .shop-item[data-row$=":none"] .shop-item-name { text-transform: none; font-size: 16px; }
+html #view-rewards .shp-grid[data-cat="themes"] .shop-swatch.sw-theme { aspect-ratio: auto; height: 100%; display: block; }
+
+/* Balance: the number is the hero; one pill (free records) beside it. The
+   freeze count lives on the Streak Freeze card. */
+html #view-rewards .shp-bal .rw-chip-ice { display: none; }
+html #view-rewards .shp-bal .rw-hero-chips { justify-content: center; }
+html #view-rewards .shp-bal .rw-hero-bal b { font-size: clamp(24px, 7.6vw, 34px); overflow: visible; text-overflow: clip; }
+html #view-rewards .shp-bal .rw-chip-pick { height: 34px; padding: 0 14px; border-radius: 17px; font-size: 13px; color: color-mix(in srgb, #ff8fb8 70%, var(--shp-ink));
+  background: color-mix(in srgb, #ff4f8b 9%, transparent); border: 1px solid color-mix(in srgb, #ff4f8b 45%, transparent); }
+html #view-rewards .rw-hero.shp-bal { padding: 14px 14px 14px 14px; gap: 14px; }
+html #view-rewards .shp-bal .shp-coin { width: 42px; height: 42px; }
+html #view-rewards .shp-bal .rw-hero-bal b { font-size: clamp(21px, 6.4vw, 28px); letter-spacing: -.02em; }
+html #view-rewards .shp-bal .rw-hero-chips { flex: 0 0 auto; padding-left: 12px; }
+html #view-rewards .shp-bal .rw-chip-pick { height: 32px; padding: 0 12px; font-size: 12.5px; }
+@media (max-width: 380px) { html #view-rewards .shp-bal .rw-chip-pick { font-size: 11.5px; padding: 0 10px; } }
+html #view-rewards .shp-grid .sw-th-arc { top: -82%; }
+html #view-rewards .shp-grid .sw-th-arc.b { bottom: -92%; }
+html #view-rewards .shp-grid .sw-tag .tag-chip { font-size: 12px; letter-spacing: .1em; padding: 8px 12px; max-width: calc(100% - 18px); }
+html #view-rewards .rw-hero.shp-bal { gap: 12px; }
+html #view-rewards .shp-bal .shp-coin { width: 40px; height: 40px; }
+html #view-rewards .shp-bal .rw-hero-bal b { font-size: 26px; }
+html #view-rewards .shp-bal .rw-hero-chips { padding-left: 10px; }
+@media (max-width: 400px) { html #view-rewards .shp-bal .rw-hero-bal b { font-size: 23px; } html #view-rewards .shp-bal .shp-coin { width: 36px; height: 36px; } }
+@media (max-width: 360px) { html #view-rewards .shp-bal .rw-hero-bal b { font-size: 20px; } }
+/* No result yet: no reserved space between the reel and the button. */
+html #view-rewards .draw-result:not(.in):empty { min-height: 0; height: 0; margin: 0; padding: 0; }
+html #view-rewards #col-draw .draw-cost { margin-top: 18px; }
+
+/* Day-7 pick (1.0.2): one line above the sections while a pick is held. */
+#view-rewards .shp-pickbar {
+  display: flex; align-items: center; gap: 12px; margin: 0 0 16px; padding: 14px 16px;
+  border-radius: 16px; background: var(--surface-1, #1c1c1e);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 45%, transparent);
+}
+#view-rewards .shp-pickbar > div { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; }
+#view-rewards .shp-pickbar b { font-size: 15px; color: var(--gold); }
+#view-rewards .shp-pickbar span { font-size: 13px; color: var(--text-2, rgba(235,235,245,.6)); }
+
+/* 1.0.2 device fix 3: iOS applies :hover on a tap, and the old Shop rule scaled the preview 1.08x and
+   tilted it (index.html .shop-item:hover .shop-swatch), with a gold border: a zoom on every tap. Cards
+   do not react to a touch at all; only their button does. */
+html #view-rewards .shop-item .shop-swatch, html #view-rewards .shop-item:hover .shop-swatch { transform: none !important; transition: none !important; }
+html #view-rewards .shp-grid .shop-item:hover:not(.is-active), html #view-rewards .shp-grid .shop-item:active:not(.is-active) {
+  border-color: var(--shp-hair); box-shadow: inset 0 1px 0 rgba(255,255,255,.035); }
+/* The purchase stamp's word only fades: no moving letters, no letter-spacing reflow. */
+html #view-rewards .buy-stamp b { animation-name: shpStampWord; }
+@keyframes shpStampWord { from { opacity: 0; } to { opacity: 1; } }
+html #view-rewards .buy-stamp { transition: opacity .18s ease; }
+html #view-rewards .buy-stamp.out { opacity: 0; }

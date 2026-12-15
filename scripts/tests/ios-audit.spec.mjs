@@ -26,12 +26,11 @@ function problems() {
   return out;
 }
 
-const VIEWS = ['home', 'foryou', 'rate', 'crate', 'albums', 'songs', 'liked', 'choice', 'games', 'wars', 'collection', 'rewards', 'achievements',
-  'profile', 'people', 'grooves', 'replay', 'about', 'yourmusic', 'passport', 'pro'];
+const VIEWS = ['home', 'foryou', 'rate', 'crate', 'albums', 'songs', 'liked', 'choice', 'games', 'wars', 'rewards', 'achievements',
+  'profile', 'people', 'about', 'yourmusic', 'passport', 'pro'];
 const SHEETS = [
   ['settings', () => window.openSettings && openSettings()],
   ['earworm', () => window.openEarworm && openEarworm()],
-  ['dailydrop', () => window.openDailyDrop && openDailyDrop()],
   ['coverfire', () => window.openAlbumBlitz && openAlbumBlitz()],
   ['higherlower', () => window.openHigherLower && openHigherLower()],
   ['bidwar', () => window.openBidWar && openBidWar()],

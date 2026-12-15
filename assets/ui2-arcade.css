@@ -22,7 +22,7 @@ html.u2 :is(#game, #drop-modal, #ew-modal, #blitz-modal, #hl-modal, #war-modal, 
 /* primary buttons and inputs: white capsule / dark capsule */
 html.u2 :is(#game, #drop-modal, #ew-modal, #blitz-modal, #hl-modal, #war-modal, #war-new-modal) .btn-primary { background: #fff; color: #000; border-radius: 999px; font-weight: 700; border: 0; box-shadow: none; }
 html.u2 :is(#game, #drop-modal, #ew-modal, #blitz-modal, #hl-modal, #war-modal, #war-new-modal) .btn-primary:disabled { opacity: .35; }
-html.u2 :is(#drop-modal, #ew-modal, #war-new-modal) .g-input { border-radius: 999px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.1); padding-left: 22px; }
+html.u2 :is(#game, #drop-modal, #ew-modal, #war-new-modal) .g-input { border-radius: 999px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.1); padding-left: 22px; }
 html.u2 #drop-modal .drop-head-row, html.u2 #ew-modal .drop-head-row { margin-top: 4px; }
 html.u2 #drop-modal .drop-date { font: 600 14px/1 var(--font-body); letter-spacing: 0; text-transform: none; padding: 10px 16px; border-radius: 999px; background: rgba(40,40,44,.62); }
 html.u2 #drop-modal .drop-status #drop-left { font: 700 22px/1.1 var(--font-display); letter-spacing: -.03em; }
@@ -32,13 +32,35 @@ html.u2 #drop-modal .drop-count, html.u2 #drop-modal .drop-legend, html.u2 #drop
 html.u2 :is(#blitz-modal, #hl-modal) .modal-head { text-align: left; padding: 58px 4px 0; margin-bottom: 18px; }
 html.u2 :is(#blitz-modal, #hl-modal) .modal-head h2 { font: 700 44px/1 var(--font-display); letter-spacing: -.05em; }
 html.u2 :is(#blitz-modal, #hl-modal) .modal-head p { font-size: 17px; margin-top: 8px; }
-html.u2 #blitz-modal #blitz-daily { display: flex; align-items: flex-end; width: 100%; min-height: 150px; padding: 22px; border-radius: 44px; font: 700 28px/1 var(--font-display); letter-spacing: -.045em; text-align: left;
+html.u2 #blitz-modal #blitz-daily { display: flex; align-items: flex-end; width: 100%; min-height: 104px; padding: 22px; border-radius: 44px; font: 700 28px/1 var(--font-display); letter-spacing: -.045em; text-align: left;
   color: #fff; background: radial-gradient(90% 90% at 80% 0%, rgba(255,150,70,.7), transparent 70%), linear-gradient(180deg, #4a2a14, #1a0e08); box-shadow: 0 0 0 1px rgba(255,255,255,.1), inset 0 1px 0 rgba(255,255,255,.2); }
 html.u2 #blitz-modal #blitz-solo, html.u2 #blitz-modal #blitz-challenge, html.u2 #hl-modal .btn-mini { height: 56px; border-radius: 28px; background: #1c1c1f; border: 1px solid rgba(255,255,255,.08); color: #fff; font-weight: 600; font-size: 17px; }
 html.u2 #blitz-modal .bl-best { position: absolute; top: max(calc(var(--u2-sat, env(safe-area-inset-top, 0px)) + 4px), 16px); right: 16px; font: 600 15px/1 var(--font-body); padding: 12px 16px; border-radius: 999px; background: rgba(40,40,44,.62); border: 1px solid rgba(255,255,255,.12); }
 html.u2 #blitz-modal .bl-best b { color: #fff; }
 html.u2 #blitz-modal .bl-lobby-top { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 html.u2 #blitz-modal #blitz-daily { grid-column: 1 / -1; }
+/* 1.0.2 Cover Fire lobby: one obvious play. Today's Ten is the hero (kicker, name,
+   a round play button); solo and challenge are a quieter pair under it. Pseudo-
+   elements only: paintDaily() rewrites the button's text. */
+html.u2 #blitz-modal #blitz-lobby { margin-top: 6px; }
+html.u2 #blitz-modal .bl-lobby-top { gap: 12px; }
+html.u2 #blitz-modal #blitz-daily { position: relative; flex-direction: column; justify-content: flex-end; align-items: flex-start; min-height: 196px; padding: 24px 104px 26px 24px; border-radius: 36px;
+  font: 800 36px/1 var(--font-display); letter-spacing: -.05em; text-shadow: 0 1px 12px rgba(0,0,0,.35);
+  background: radial-gradient(80% 90% at 85% 10%, rgba(255,160,80,.85), transparent 66%), radial-gradient(60% 70% at 0% 100%, rgba(255,90,40,.28), transparent 70%), linear-gradient(180deg, #5a3016, #1c0f07);
+  box-shadow: 0 18px 40px -18px rgba(255,120,40,.55), 0 0 0 1px rgba(255,200,150,.18), inset 0 1px 0 rgba(255,255,255,.24); }
+html.u2 #blitz-modal #blitz-daily::before { content: "Daily · 60 seconds"; order: -1; margin-bottom: auto; font: 700 12px/1 var(--font-body); letter-spacing: .12em; text-transform: uppercase; color: rgba(255,225,190,.85); text-shadow: none; }
+html.u2 #blitz-modal #blitz-daily::after { content: ""; position: absolute; right: 22px; bottom: 22px; width: 64px; height: 64px; border-radius: 50%;
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z' fill='%23000'/%3E%3C/svg%3E") 56% 50% / 28px no-repeat;
+  box-shadow: 0 8px 22px rgba(0,0,0,.35); transition: transform .15s ease; }
+html.u2 #blitz-modal #blitz-daily:active::after { transform: scale(.94); }
+html.u2 #blitz-modal #blitz-daily:disabled { opacity: 1; filter: saturate(.35) brightness(.7); }
+html.u2 #blitz-modal #blitz-daily:disabled::before { content: "Done for today"; }
+html.u2 #blitz-modal #blitz-daily:disabled::after { display: none; }
+html.u2 #blitz-modal #blitz-solo, html.u2 #blitz-modal #blitz-challenge { height: 52px; font-size: 16px; color: rgba(255,255,255,.88); }
+html.u2 #blitz-modal #blitz-lobby-note { margin-top: 14px; font-size: 13px; color: rgba(255,255,255,.5); }
+@media (max-height: 700px) { html.u2 #blitz-modal #blitz-daily { min-height: 150px; font-size: 32px; } }
+/* 1.0.2: the first sleeves are loading (at most 1.5 s): the lobby takes no second tap */
+#blitz-modal.bl-wait #blitz-lobby { pointer-events: none; opacity: .55; transition: opacity .2s ease .15s; }
 html.u2 #game .btn-primary, html.u2 #game .g-start { background: #fff; color: #000; }
 /* in play: the big lobby title steps aside */
 html.u2 #blitz-modal .modal-panel:has(#blitz-play:not([style*="none"])) .modal-head,
@@ -84,6 +106,8 @@ html.u2 #hl-modal .hl-side .hl-art { grid-row: 1 / 5; width: 112px; height: 112p
 html.u2 #hl-modal .hl-nm { font: 700 20px/1.1 var(--font-display); letter-spacing: -.03em; }
 html.u2 #hl-modal .hl-ar { color: rgba(255,255,255,.6); font-size: 15px; }
 html.u2 #hl-modal .hl-val { font: 700 30px/1.1 var(--font-display); letter-spacing: -.04em; margin-top: 6px; }
+/* 1.0.2: the Wikipedia Searches figure says what it counts */
+html.u2 #hl-modal[data-hl-unit="searches"] .hl-val:not(.hl-hidden)::after { content: "Wikipedia searches"; display: block; margin-top: 2px; font: 600 12px/1.2 var(--font-body, inherit); letter-spacing: 0; color: rgba(255,255,255,.55); }
 html.u2 #hl-modal .hl-choice { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
 html.u2 #hl-modal .hl-btn { height: 56px; border-radius: 28px; background: #fff; color: #000; font: 700 17px/1 var(--font-body); border: 0; }
 html.u2 #hl-modal .hl-btn:last-child { background: rgba(255,255,255,.12); color: #fff; }
@@ -114,14 +138,12 @@ html.u2 {
   --ax-title: 50px;
   --ax-h: max(420px, calc(var(--app-h, 100dvh) - var(--u2-top-h) - var(--ax-title) - var(--u2-nav-sp)));
 }
-@media (min-height: 646px) {
-  html.u2[data-section="games"], html.u2 body[data-section="games"] { overflow: hidden; overscroll-behavior: none; }
-}
-html.u2 body[data-section="games"] { padding-bottom: 0; }
 html.u2 body[data-section="games"] .wrap { padding-top: 0; }
 html.u2 body[data-section="games"] .site-foot { display: none; }
+/* Search Snipe page: no Privacy/Terms/credit footer (1.0.2). Privacy and Terms stay in Settings > About and on sign-in; the catalogue credit stays in Settings > About. */
+html.u2 body[data-section="wars"] .site-foot { display: none; }
 html.u2 body #view-games { padding: 0; margin: 0; min-height: 0; background: none; }
-html.u2 body[data-section="games"] { background: var(--bg, #000); }
+html.u2 body[data-section="games"] { background: var(--bg, #000); --ground: none; }
 html.u2 body #view-games::before { content: none; }
 
 /* header: back circle and Leaderboards on the shared first row; title + today pill under */
@@ -150,8 +172,8 @@ html.u2 #view-games .ax-today.done i { background: #30D158; box-shadow: 0 0 0 3p
 
 /* the board: ten columns so each row can split differently (6/4, 4/6, 5/5) */
 html.u2 #view-games #games-grid.arcade { display: grid; box-sizing: border-box; height: var(--ax-h); margin: 0; padding: 0;
-  grid-template-columns: repeat(10, minmax(0, 1fr)); grid-template-rows: 1.32fr 1fr 1fr .9fr; gap: 10px;
-  grid-template-areas: "war war war war war war war war war war" "drop drop drop drop drop ew ew ew ew ew" "blitz blitz blitz blitz hl hl hl hl hl hl" "tl tl tl tl tl tl year year year year"; }
+  grid-template-columns: repeat(10, minmax(0, 1fr)); grid-template-rows: 1.1fr 1fr 1fr 1fr 1fr; gap: 10px;
+  grid-template-areas: "war war war war war war war war war war" "ew ew ew ew ew ew ew ew ew ew" "cw cw cw cw cw cw sr sr sr sr" "blitz blitz blitz blitz hl hl hl hl hl hl" "tl tl tl tl tl tl year year year year"; }
 html.u2 #view-games #games-grid.arcade > .arc-label, html.u2 #view-games #games-grid.arcade > #charades-card { display: none !important; }
 
 /* a bubble */
@@ -162,7 +184,10 @@ html.u2 #view-games #games-grid > .game-card.ax:not(#ax-none) {
   border: 0; border-radius: 30px; background: var(--ground); color: var(--ink); text-align: left; cursor: pointer;
   box-shadow: inset 0 1px 0 rgba(255,255,255,.10), inset 0 0 0 1px rgba(255,255,255,.06); animation: none; transform: none; opacity: 1;
   transition: transform .16s ease; -webkit-tap-highlight-color: transparent; }
-html.u2 #view-games #games-grid > .game-card.ax:not(#ax-none):active { transform: scale(.97); }
+/* 1.0.2: the press waits 70 ms, so a finger that starts a scroll on a tile no longer pulses it */
+/* 1.0.2 device fix 2 (owner): no press scale in the Arcade; the release read as a small zoom-in. */
+html.u2 #view-games #games-grid > .game-card.ax:not(#ax-none):active { transform: none; }
+html.u2 #view-games button:active { transform: none; }
 html.u2 #view-games #games-grid > .game-card.ax:not(#ax-none)::before, html.u2 #view-games #games-grid > .game-card.ax:not(#ax-none)::after { content: none; display: none; }
 html.u2 #view-games #games-grid > .game-card.ax:not(#ax-none) > :is(.gc-art, .gc-emoji, .gc-go, .cz-art, .cz-kicker) { display: none !important; }
 html.u2 #view-games #games-grid > .game-card.ax:not(#ax-none) > h3 { position: relative; z-index: 2; margin: 0; padding: 0; max-width: 100%; align-self: auto; grid-area: auto;
@@ -301,3 +326,74 @@ html.u2 #view-games #games-grid > :is(#tracklist-card, #year-card).ax:not(#ax-no
 
 /* tablet and desktop: the same column width as Home (--hm-w caps at 560px), centred */
 html.u2 #view-games > .arc-head, html.u2 #view-games #games-grid.arcade { width: min(100%, 560px); margin-left: auto; margin-right: auto; }
+
+/* Imposter: near-black red; four tiles, the third one out of line */
+html.u2 #view-games #games-grid > #imx-card.ax:not(#ax-none) { grid-area: imx; --g: #FF375F; --ground: #1a070c;
+  background: #1a070c; box-shadow: inset 0 1px 0 rgba(255,55,95,.18), inset 0 0 0 1px rgba(255,55,95,.14); }
+html.u2 #view-games #games-grid > #imx-card.ax:not(#ax-none) > .ax-art { --t: min(calc(var(--a) * .8), calc((100cqw - 30px - 15px) / 4)); }
+html.u2 #view-games #games-grid > #imx-card.ax:not(#ax-none) .ax-imx { position: absolute; top: 14px; left: 15px; display: grid; grid-template-columns: repeat(4, var(--t)); gap: 5px; }
+html.u2 #view-games #games-grid > #imx-card.ax:not(#ax-none) .ax-imx i { width: var(--t); height: var(--t); border-radius: calc(var(--t) * .28); background: rgba(255,255,255,.12); }
+html.u2 #view-games #games-grid > #imx-card.ax:not(#ax-none) .ax-imx i.odd { background: #FF375F; transform: translateY(calc(var(--t) * -.18)) rotate(-8deg); }
+
+/* ---- 1.0.2: Time Machine and Chain Reaction join as a sixth row, under Bid Wars
+   (assets/timemachine.js, assets/chain.js). Every bubble still on one screen at 375x667. */
+html.u2 #view-games #games-grid > #timemachine-card.ax:not(#ax-none) { grid-area: tm; --g: #FFB340; --ground: #17120a; }
+html.u2 #view-games #games-grid > #timemachine-card.ax:not(#ax-none) > .ax-art { --s: min(var(--a), 24cqw); }
+html.u2 #view-games #games-grid > #timemachine-card.ax:not(#ax-none) .ax-tm { position: absolute; top: 13px; left: 15px; right: 15px; height: var(--s); display: flex; align-items: center; gap: 6px; }
+html.u2 #view-games #games-grid > #timemachine-card.ax:not(#ax-none) .ax-tm::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: rgba(255,179,64,.35); }
+html.u2 #view-games #games-grid > #timemachine-card.ax:not(#ax-none) .ax-tm i { position: relative; font: 700 13px/1 var(--font-display, inherit); font-style: normal; font-variant-numeric: tabular-nums; color: #FFB340; padding: 4px 6px; border-radius: 7px; background: #2a1f0e; }
+html.u2 #view-games #games-grid > #timemachine-card.ax:not(#ax-none) .ax-tm i.gap { flex: none; width: var(--s); height: var(--s); padding: 0; background: none; margin: 0 auto; }
+html.u2 #view-games #games-grid > #timemachine-card.ax:not(#ax-none) .ax-tm .ax-sl { inset: 0; border-radius: 6px; box-shadow: 0 0 0 1.5px #FFB340, 0 10px 20px -8px #000; }
+html.u2 #view-games #games-grid > #chain-card.ax:not(#ax-none) { grid-area: cr; --g: #64D2FF; --ground: #061620; }
+html.u2 #view-games #games-grid > #chain-card.ax:not(#ax-none) .ax-cr { position: absolute; top: 18px; left: 16px; right: 16px; display: flex; align-items: center; }
+html.u2 #view-games #games-grid > #chain-card.ax:not(#ax-none) .ax-cr b { flex: none; width: 15px; height: 15px; border-radius: 50%; background: #fff; }
+html.u2 #view-games #games-grid > #chain-card.ax:not(#ax-none) .ax-cr b.to { background: none; box-shadow: inset 0 0 0 2px #64D2FF; }
+html.u2 #view-games #games-grid > #chain-card.ax:not(#ax-none) .ax-cr s { flex: 1; height: 2px; background: #64D2FF; }
+html.u2 #view-games #games-grid > #chain-card.ax:not(#ax-none) .ax-cr s + b + s { background: repeating-linear-gradient(90deg, #64D2FF 0 5px, transparent 5px 9px); }
+
+/* Eleven bubbles on one still screen: on a short phone (375x667) a bubble can be too
+   short for its picture and its words together. The picture steps out, the words stay
+   whole; nothing overlaps. (A size container measures its content box: the bubble less
+   its 13px bottom padding, so 70px here is a bubble of about 83px.) */
+@container (max-height: 70px) {
+  html.u2 #view-games #games-grid > .game-card.ax:not(#ax-none) > .ax-art { display: none; }
+  html.u2 #view-games #games-grid > .game-card.ax:not(#ax-none) > .ax-kick { display: none !important; }
+  html.u2 #view-games #games-grid > .game-card.ax:not(#ax-none) > h3 { white-space: nowrap; -webkit-line-clamp: 1; font-size: 15.5px; }
+}
+@container (max-height: 80px) {
+  html.u2 #view-games #games-grid > :is(#year-card, #tracklist-card).ax:not(#ax-none) > .ax-art { display: none; }
+  html.u2 #view-games #games-grid > :is(#year-card, #tracklist-card).ax:not(#ax-none) > h3 { white-space: nowrap; -webkit-line-clamp: 1; font-size: 14.5px; letter-spacing: -.04em; }
+}
+
+/* Music Crossword (1.02): paper white; a corner of today's grid, one word lit */
+html.u2 #view-games #games-grid > #cw-card.ax:not(#ax-none) { grid-area: cw; --g: #111; --ink: #0b0b0c; --ink2: rgba(11,11,12,.6); --ground: #F4F1EA;
+  background: #F4F1EA; box-shadow: inset 0 1px 0 rgba(255,255,255,.7), inset 0 0 0 1px rgba(0,0,0,.06); }
+html.u2 #view-games #games-grid > #cw-card.ax:not(#ax-none) > .ax-art { --c: min(calc((var(--a) - 4px) / 3), calc((100cqw - 30px) / 8)); }
+html.u2 #view-games #games-grid > #cw-card.ax:not(#ax-none) .ax-cw { position: absolute; top: 12px; right: 13px; display: grid; grid-template-columns: repeat(5, var(--c)); grid-auto-rows: var(--c); gap: 2px; }
+html.u2 #view-games #games-grid > #cw-card.ax:not(#ax-none) .ax-cw i { display: grid; place-items: center; border-radius: 3px; background: #fff; box-shadow: inset 0 0 0 1px rgba(0,0,0,.14);
+  font: 800 calc(var(--c) * .58)/1 var(--font-display, inherit); font-style: normal; color: #0b0b0c; }
+html.u2 #view-games #games-grid > #cw-card.ax:not(#ax-none) .ax-cw i.x { background: none; box-shadow: none; }
+html.u2 #view-games #games-grid > #cw-card.ax:not(#ax-none) .ax-cw i.on { background: #FFD60A; box-shadow: none; }
+html.u2 #view-games #games-grid > #cw-card.ax:not(#ax-none) .ax-cw i.cur { background: #0b0b0c; color: #FFD60A; }
+
+/* Song Rush (1.02): hot pink; answers landing as chips, the newest still being typed */
+html.u2 #view-games #games-grid > #sr-card.ax:not(#ax-none) { grid-area: sr; --g: #fff; --ink2: rgba(255,255,255,.84); --ground: #FF2D55;
+  background: radial-gradient(90% 120% at 100% 0%, #ff5a7a, transparent 60%), #FF2D55; box-shadow: inset 0 1px 0 rgba(255,255,255,.3); }
+html.u2 #view-games #games-grid > #sr-card.ax:not(#ax-none) .ax-chips { position: absolute; top: 12px; right: 12px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+html.u2 #view-games #games-grid > #sr-card.ax:not(#ax-none) .ax-chips i { height: min(16px, calc(var(--a) / 3.4)); border-radius: 999px; background: rgba(255,255,255,.95); display: block; }
+html.u2 #view-games #games-grid > #sr-card.ax:not(#ax-none) .ax-chips i:nth-child(1) { width: 58px; background: none; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.75); position: relative; }
+html.u2 #view-games #games-grid > #sr-card.ax:not(#ax-none) .ax-chips i:nth-child(1)::after { content: ""; position: absolute; left: 9px; top: 22%; bottom: 22%; width: 2px; border-radius: 1px; background: #fff; animation: axCaret 1s steps(2) infinite; }
+html.u2 #view-games #games-grid > #sr-card.ax:not(#ax-none) .ax-chips i:nth-child(2) { width: 44px; }
+html.u2 #view-games #games-grid > #sr-card.ax:not(#ax-none) .ax-chips i:nth-child(3) { width: 70px; opacity: .7; }
+html.u2 #view-games #games-grid > #sr-card.ax:not(#ax-none) .ax-chips i:nth-child(4) { width: 36px; opacity: .45; }
+@keyframes axCaret { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { html.u2 #view-games #games-grid > #sr-card.ax:not(#ax-none) .ax-chips i::after { animation: none; } }
+
+/* ---- 1.0.2: ten games (Music Millionaire removed 2026-12-13, MM_RETIRED). Six rows at
+   one screen's height would leave bubbles too short for their pictures, so the board keeps
+   a bubble height of its own (about the 1.01 one) and the page scrolls just far enough to
+   bring the last row clear of the nav. Imposter shares Earworm's row (both are tile
+   pictures, left-aligned). Every cell is filled. The short-bubble rules above stay as the
+   safety net. */
+html.u2 #view-games #games-grid.arcade { height: max(var(--ax-h), 780px); grid-template-rows: 1.1fr 1fr 1fr 1fr 1fr .92fr;
+  grid-template-areas: "war war war war war war war war war war" "tm tm tm tm tm tm tm tm tm tm" "ew ew ew ew ew ew imx imx imx imx" "cw cw cw cw cw cw sr sr sr sr" "blitz blitz blitz blitz hl hl hl hl hl hl" "tl tl tl tl tl tl year year year year"; }

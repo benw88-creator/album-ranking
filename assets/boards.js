@@ -20,9 +20,10 @@
     { g: 'tracklist',   name: 'Guess from Tracklist', short: 'Tracklist', hue: 'var(--hue-1)', artist: true, modes: [['artist', '']] },
     { g: 'year',        name: 'Guess the Year',   short: 'Year',      hue: 'var(--hue-4)', artist: true, modes: [['artist', '']] },
     { g: 'blitz',       name: 'Cover Fire',       short: 'Cover Fire', hue: 'var(--hue-6)', modes: [['daily', 'Today’s Ten', 1], ['solo', 'Solo']] },
-    { g: 'drop',        name: 'Daily Drop',       short: 'Daily Drop', hue: 'var(--hue-5)', modes: [['album', 'Album', 1], ['song', 'Song', 1]] },
     { g: 'earworm',     name: 'Earworm',          short: 'Earworm',   hue: 'var(--hue-2)', modes: [['daily', 'Daily', 1]] },
-    { g: 'higherlower', name: 'Higher or Lower',  short: 'Higher/Lower', hue: 'var(--hue-7)', modes: [['streams', 'Value']] }
+    { g: 'higherlower', name: 'Higher or Lower',  short: 'Higher/Lower', hue: 'var(--hue-7)', modes: [['streams', 'Wikipedia Searches']] },
+    // Music Millionaire removed (MM_RETIRED, 2026-12-13): game_spec still knows it; the client list only shrinks.
+    { g: 'imposter',    name: 'Imposter',         short: 'Imposter',  hue: '#FF375F', modes: [['run', 'Run']] }
   ];
   function gameOf(g) { for (var i = 0; i < GAMES.length; i++) if (GAMES[i].g === g) return GAMES[i]; return null; }
   function isDaily(g, m) { var x = gameOf(g); if (!x) return false; for (var i = 0; i < x.modes.length; i++) if (x.modes[i][0] === m) return !!x.modes[i][2]; return false; }
@@ -33,6 +34,8 @@
   function me() { try { var u = Cloud.getUser && Cloud.getUser(); return u && u.id; } catch (e) { return null; } }
   function reduced() { return !!(window.motionReduced && motionReduced()); }
   function n(v) { return Math.round(v || 0).toLocaleString('en-GB'); }
+  // A board's score as it reads: points, or a unit in front (Millionaire's pounds).
+  function sc(g, v) { var x = gameOf(g); return (x && x.unit ? x.unit : '') + n(v); }
   // Local calendar days since 2020-01-01, the clock every daily here counts in.
   function day() { var d = new Date(); return Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(2020, 0, 1)) / 86400000); }
   function fmtMs(ms, tenths) {
@@ -184,23 +187,24 @@
     } else {
       var place = '';
       if (res.rank) {
-        place = '<b>#' + n(res.rank) + '</b> of ' + n(res.total) +
+        // VX_QUIET: rank without the field size.
+        place = '<b>#' + n(res.rank) + '</b>' + (window.VX_QUIET ? ' among friends' : ' of ' + n(res.total) + ' friends') +
           (res.artist_key && res.artist_key !== '*' ? ' on ' + E(res.artist_label || 'this artist') : res.day >= 0 ? ' today' : '');
-        if (res.overall_rank) place += ' <span>· #' + n(res.overall_rank) + ' ' + (res.day >= 0 ? 'best day' : 'overall') + '</span>';
+        if (res.overall_rank) place += ' <span>· #' + n(res.overall_rank) + ' ' + (res.day >= 0 ? 'best day' : 'all artists') + '</span>';
       } else if (!res.score) {
         place = 'No score this time — nothing to rank.';
       }
       host.innerHTML = '<div class="gb-res' + (res.pb && res.score ? ' gb-pb' : '') + '" style="--gb-c:' + (gm.hue || 'var(--gold)') + '">' +
         (res.pb && res.score ? '<div class="gb-pb-tag">New personal best</div>' : '') +
-        '<div class="gb-res-score"><span class="gb-res-num">0</span><small>points</small></div>' +
+        '<div class="gb-res-score"><span class="gb-res-num">0</span><small>' + (gm.unit ? 'banked' : 'points') + '</small></div>' +
         '<div class="gb-res-meta">' +
           '<span><i class="gb-ico-t" aria-hidden="true"></i>' + fmtMs(res.elapsed_ms, true) + '</span>' +
-          (res.best_score != null && !(res.pb && res.score) ? '<span>Best ' + n(res.best_score) + '</span>' : '') +
+          (res.best_score != null && !(res.pb && res.score) ? '<span>Best ' + sc(res.game, res.best_score) + '</span>' : '') +
         '</div>' +
         (place ? '<div class="gb-res-rank">' + place + '</div>' : '') +
         '<button type="button" class="gb-res-open">Leaderboard</button></div>';
       var num = host.querySelector('.gb-res-num');
-      if (window.Play && Play.count) Play.count(num, 0, res.score || 0, 900); else num.textContent = n(res.score);
+      if (window.Play && Play.count && !gm.unit) Play.count(num, 0, res.score || 0, 900); else num.textContent = sc(res.game, res.score);
     }
     var b = host.querySelector('.gb-res-open');
     if (b) b.addEventListener('click', function () {
@@ -222,11 +226,13 @@
   }
 
   /* ---- the leaderboard sheet ---------------------------------------------- */
-  var st = { game: GAMES[0].g, mode: 'artist', period: 'all', artist: '*', artistLabel: '', friends: false };
+  // 1.0.2: every board is you and your friends (mutual follows), decided by
+  // game_board on the server; there is no global board to switch to.
+  var st = { game: GAMES[0].g, mode: 'artist', period: 'all', artist: '*', artistLabel: '' };
   var modal, elGames, elModes, elPeriod, elScope, elList, elMe, elSub;
   var cache = {}, loadTok = 0, lastKey = '', lastPos = null;
 
-  function boardKey() { return [st.game, st.mode, st.artist, periodDay(), st.friends ? 'f' : 'a'].join('|'); }
+  function boardKey() { return [st.game, st.mode, st.artist, periodDay()].join('|'); }
   function periodDay() {
     if (!(isDaily(st.game, st.mode) && st.period === 'today')) return -1;
     return day();
@@ -267,13 +273,8 @@
     elScope.innerHTML =
       (gm.artist ? (st.artist !== '*'
         ? '<span class="gb-artist-chip"><b>' + E(st.artistLabel || 'Artist') + '</b><button type="button" data-clear aria-label="All artists">×</button></span>'
-        : '<label class="gb-search"><input type="search" id="gb-q" placeholder="All artists — search one" autocomplete="off" aria-label="Filter by artist"><div class="gb-sugg" id="gb-sugg" hidden></div></label>') : '') +
-      // One segmented choice, the same control as Today / Best day. It used to
-      // be the word "Everyone" in grey beside a lone Friends button.
-      '<div class="gb-seg gb-who" role="group" aria-label="Whose scores">' +
-        '<button type="button" data-who="0" class="' + (st.friends ? '' : 'on') + '" aria-pressed="' + !st.friends + '">Everyone</button>' +
-        '<button type="button" data-who="1" class="' + (st.friends ? 'on' : '') + '" aria-pressed="' + st.friends + '">Friends</button></div>';
-    elSub.textContent = gm.name + (gm.artist ? (st.artist === '*' ? ' · all artists, scored for pool size' : '') : '') +
+        : '<label class="gb-search"><input type="search" id="gb-q" placeholder="All artists" autocomplete="off" aria-label="Filter by artist"><div class="gb-sugg" id="gb-sugg" hidden></div></label>') : '');
+    elSub.textContent = gm.name + ' · you and your friends' + (gm.artist ? (st.artist === '*' ? ' · all artists' : '') : '') +
       (daily ? (st.period === 'today' ? ' · today' : ' · best single day') : '');
   }
 
@@ -284,9 +285,9 @@
     if (!hit) elList.innerHTML = '<div class="gb-loading" aria-label="Loading">' + new Array(6).join('<i></i>') + '</div>';
     var c = sb();
     if (!c) { elList.innerHTML = '<div class="gb-empty">Leaderboards need a connection.</div>'; elMe.innerHTML = ''; return; }
-    if (st.friends && !signedIn()) { elList.innerHTML = '<div class="gb-empty">Sign in to see how you rank against people you follow.</div>'; elMe.innerHTML = ''; return; }
+    if (!signedIn()) { elList.innerHTML = '<div class="gb-empty">Sign in to see how you rank against your friends.</div>'; elMe.innerHTML = ''; return; }
     try {
-      var r = await c.rpc('game_board', { p_game: st.game, p_mode: st.mode, p_artist: st.artist, p_day: periodDay(), p_friends: st.friends, p_limit: 50 });
+      var r = await c.rpc('game_board', { p_game: st.game, p_mode: st.mode, p_artist: st.artist, p_day: periodDay(), p_friends: true, p_limit: 50 });
       if (tok !== loadTok) return;
       if (r.error) {
         report('game_board', r.error);
@@ -330,8 +331,14 @@
     if (sameBoard && !reduced()) elList.querySelectorAll('[data-uid]').forEach(function (n2) { before[n2.dataset.uid] = n2.getBoundingClientRect().top; });
     lastKey = key;
 
-    if (!rows.length) {
-      elList.innerHTML = '<div class="gb-empty"><b>Nobody here yet.</b>' + (st.friends ? 'Nobody you follow has a run on this board.' : 'Play a run and the top spot is yours.') + '</div>';
+    var lonely = data.friends === 0;
+    if (lonely) {
+      // No friends yet: your own row stays pinned below; the list says how to
+      // get some (Social's empty state: Find people / Invite a friend).
+      elList.innerHTML = '<div class="gb-empty gb-nofriends">' + (window.Challenge ? Challenge.emptyFriends('Leaderboards are for friends', 'See how you rank against people you follow who follow you back. Find someone you know, or bring a friend to VINALL.')
+        : '<b>Leaderboards are for friends.</b>Follow people who follow you back to see them here.') + '</div>';
+    } else if (!rows.length || (rows.length === 1 && rows[0].user_id === uid)) {
+      elList.innerHTML = '<div class="gb-empty"><b>' + (rows.length ? 'Just you so far.' : 'Nobody here yet.') + '</b>None of your friends has a run on this board yet.</div>';
     } else {
       var top = rows.slice(0, 3), rest = rows.slice(3);
       var order = top.length === 3 ? [top[1], top[0], top[2]] : top;
@@ -339,17 +346,17 @@
         return '<div class="gb-pod gb-p' + r.rk + (r.user_id === uid ? ' gb-mine' : '') + '" data-uid="' + E(r.user_id) + '">' +
           avatar(r, 'gb-av-lg') + '<div class="gb-pod-rank">' + r.rk + '</div>' +
           '<div class="gb-pod-name">' + E(r.username || 'user') + '</div>' +
-          '<div class="gb-pod-score" data-score="' + r.score + '">' + n(r.score) + '</div>' +
+          '<div class="gb-pod-score" data-score="' + r.score + '">' + sc(st.game, r.score) + '</div>' +
           '<div class="gb-pod-sub">' + fmtMs(r.elapsed_ms, true) + (subLine(r) ? ' · ' + subLine(r) : '') + '</div></div>';
       }).join('') + '</div>';
       html += '<ol class="gb-rows' + (sameBoard ? '' : ' gb-in') + '">' + rest.map(function (r, i) {
         return '<li class="gb-row' + (r.user_id === uid ? ' gb-mine' : '') + '" data-uid="' + E(r.user_id) + '" style="--i:' + Math.min(i, 12) + '">' +
           '<span class="gb-rk">' + r.rk + '</span>' + avatar(r) +
           '<span class="gb-who"><b>' + E(r.username || 'user') + '</b><small>' + subLine(r) + '</small></span>' +
-          '<span class="gb-sc"><b>' + n(r.score) + '</b><small>' + fmtMs(r.elapsed_ms, true) + '</small></span></li>';
+          '<span class="gb-sc"><b>' + sc(st.game, r.score) + '</b><small>' + fmtMs(r.elapsed_ms, true) + '</small></span></li>';
       }).join('') + '</ol>';
       elList.innerHTML = html;
-      if (!sameBoard && window.Play && Play.count) {
+      if (!sameBoard && window.Play && Play.count && !(gameOf(st.game) || {}).unit) {
         elList.querySelectorAll('.gb-pod-score').forEach(function (s) { Play.count(s, 0, +s.dataset.score, 800); });
       }
       if (sameBoard && !reduced()) {
@@ -364,8 +371,12 @@
     var mine = data.me, shown = rows.some(function (r) { return r.user_id === uid; });
     elMe.innerHTML = !uid ? '<div class="gb-me-row gb-me-out">Sign in to get on the board.</div>'
       : mine ? '<div class="gb-me-row' + (shown ? ' gb-me-quiet' : '') + '"><span class="gb-rk">#' + n(mine.rank) + '</span>' +
-               '<span class="gb-who"><b>You</b><small>of ' + n(data.total) + (mine.artist_label && st.artist === '*' && gameOf(st.game).artist ? ' · ' + E(mine.artist_label) : '') + '</small></span>' +
-               '<span class="gb-sc"><b>' + n(mine.score) + '</b><small>' + fmtMs(mine.elapsed_ms, true) + '</small></span></div>'
+               '<span class="gb-who"><b>You</b>' + (function () {
+                 var lbl = mine.artist_label && st.artist === '*' && gameOf(st.game).artist ? E(mine.artist_label) : '';
+                 if (!window.VX_QUIET) return '<small>of ' + n(data.total) + ' with friends' + (lbl ? ' · ' + lbl : '') + '</small>';
+                 return lbl ? '<small>' + lbl + '</small>' : '';
+               })() + '</span>' +
+               '<span class="gb-sc"><b>' + sc(st.game, mine.score) + '</b><small>' + fmtMs(mine.elapsed_ms, true) + '</small></span></div>'
       : '<div class="gb-me-row gb-me-out">You are not on this board yet.</div>';
   }
 
@@ -382,7 +393,7 @@
         var list = (r.data || []);
         box.hidden = false;
         box.innerHTML = list.length ? list.map(function (a) {
-          return '<button type="button" data-ak="' + E(a.key) + '" data-al="' + E(a.label || '') + '"><b>' + E(a.label || a.key) + '</b><small>' + n(a.players) + ' player' + (a.players === 1 ? '' : 's') + '</small></button>';
+          return '<button type="button" data-ak="' + E(a.key) + '" data-al="' + E(a.label || '') + '"><b>' + E(a.label || a.key) + '</b>' + (window.VX_QUIET ? '' : '<small>' + n(a.players) + ' player' + (a.players === 1 ? '' : 's') + '</small>') + '</button>';
         }).join('') : '<div class="gb-sugg-none">No board for “' + E(q) + '” yet.</div>';
       } catch (e) {}
     }, q ? 180 : 0);
@@ -400,13 +411,18 @@
       if (e.target === modal) { close(); return; }
       var t = e.target.closest('button');
       if (!t || !modal.contains(t)) return;
+      var ac = t.getAttribute('data-ac');
+      if (ac === 'people' || ac === 'invite') {
+        close();
+        if (ac === 'people') { if (window.Go && Go.people) Go.people(); } else if (window.Social && Social.invite) Social.invite();
+        return;
+      }
       if (t.dataset.g) {
         var gm = gameOf(t.dataset.g);
         st.game = gm.g; st.mode = gm.modes[0][0]; st.artist = '*'; st.artistLabel = '';
         st.period = isDaily(st.game, st.mode) ? 'today' : 'all';
       } else if (t.dataset.m) { st.mode = t.dataset.m; st.period = isDaily(st.game, st.mode) ? 'today' : 'all'; }
       else if (t.dataset.p) st.period = t.dataset.p;
-      else if (t.dataset.who) { if ((t.dataset.who === '1') === st.friends) return; st.friends = t.dataset.who === '1'; }
       else if (t.hasAttribute('data-clear')) { st.artist = '*'; st.artistLabel = ''; }
       else if (t.dataset.ak) { st.artist = t.dataset.ak; st.artistLabel = t.dataset.al; }
       else return;

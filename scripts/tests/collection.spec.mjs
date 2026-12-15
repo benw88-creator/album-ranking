@@ -85,72 +85,26 @@ async function signedIn(page, { discs = 100000, failShelf = false, swr = false }
   });
   return state;
 }
-const card = (page, id) => page.locator('#col-body .col-rec[data-rec="' + id + '"]');
 
-test('the Market prices, retries, refuses owned records and buys at the shown price', async ({ page }, info) => {
+/* COLLECTION_RETIRED (owner, 1.0.2): the Market tests above this point were removed with the feature (git history
+   has them). What stays true: nothing sells a record, nothing shows a shelf or Net worth, and every old way in
+   lands on Ratings without asking the server. */
+test('the Collection is retired: no shelf, no Market, no Net worth, no buy; old links land on Ratings', async ({ page }) => {
   const state = await signedIn(page);
   await page.setViewportSize({ width: 375, height: 812 });
   await start(page);
   await page.evaluate(() => Cloud.ready);
-  await page.evaluate(() => { goToView('collection'); document.querySelector('[data-col-tab="market"]').click(); });
-
-  // Owned under its legacy id: no Buy, and it says so rather than "counting streams".
-  await expect(card(page, '303')).toHaveClass(/owned/);
-  await expect(card(page, '303').locator('button[data-buy]')).toHaveCount(0);
-  await expect(card(page, '303').locator('.col-price')).toContainText(/paid/);
-
-  // Priced and affordable once the wallet lands.
-  await expect(card(page, '202').locator('button[data-buy]')).toBeEnabled();
-
-  // A real "too few tracks" is permanent; an outage is retryable.
-  await expect(card(page, '404').locator('.col-price')).toHaveText('cannot be priced');
-  await expect(card(page, '101').locator('.col-price')).toContainText('price unavailable just now');
-  await page.screenshot({ path: info.outputPath('market.png') });
-  await card(page, '101').locator('[data-reprice]').click();
-  await expect(card(page, '101').locator('.col-price')).toContainText('3,812');
-  await expect(card(page, '101').locator('button[data-buy]')).toBeEnabled();
-
-  // Buy sends the card's price as the most it may charge.
-  await card(page, '202').locator('button[data-buy]').click();
-  await expect(card(page, '202').locator('.col-bought')).toBeVisible();
-  expect(state.buys[0]).toMatchObject({ album_id: '202', expect: 2673 });
-
-  // Switching away and back: the purchase is owned, not buyable again.
-  await page.locator('[data-col-tab="mine"]').click();
-  await expect(page.locator('#col-body .col-rec[data-rec="202"]')).toBeVisible();
-  await page.locator('[data-col-tab="market"]').click();
-  await expect(card(page, '202')).toHaveClass(/owned/);
-  await expect(card(page, '202').locator('button[data-buy]')).toHaveCount(0);
-  expect(state.buys.length).toBe(1);
-  await page.screenshot({ path: info.outputPath('market-after.png') });
-});
-
-test('Market: a stored price shows at once and a stale one is re-valued behind it', async ({ page }) => {
-  const state = await signedIn(page, { swr: true });
-  await start(page);
-  await page.evaluate(() => Cloud.ready);
-  await page.evaluate(() => { goToView('collection'); document.querySelector('[data-col-tab="market"]').click(); });
-  // Your own record outside the pool: its stored valuation comes from the one cached ask, never re-valued.
-  await expect(card(page, '101').locator('.col-price')).toContainText('3,812');
-  // The stale pool price is on the card first, then the fresh valuation replaces it.
-  await expect(card(page, '202').locator('.col-price')).toContainText('2,000');
-  await expect(card(page, '202').locator('.col-price')).toContainText('2,673');
-  await expect(card(page, '404').locator('.col-price')).toHaveText('cannot be priced');
-  expect(state.cachedAsks).toBe(1);
-  expect(state.valued).not.toContain('101');
-  expect(state.valued).toContain('202');
-  // Nothing priced is valued before the stale one.
-  expect(state.valued.indexOf('404')).toBeLessThan(state.valued.indexOf('202'));
-});
-
-test('an unreadable shelf pauses buying instead of guessing nothing is owned', async ({ page }) => {
-  await signedIn(page, { failShelf: true });
-  await start(page);
-  await page.evaluate(() => Cloud.ready);
-  await page.evaluate(() => { goToView('collection'); document.querySelector('[data-col-tab="market"]').click(); });
-  await expect(page.locator('.col-err-bar')).toBeVisible();
-  await expect(card(page, '202').locator('button[data-buy]')).toBeDisabled();
-  await expect(card(page, '303').locator('button[data-buy]')).toBeDisabled();
+  expect(await page.evaluate(() => window.COLLECTION_RETIRED)).toBe(true);
+  await expect(page.locator('#view-collection')).toHaveCount(0);
+  await page.evaluate(() => goToView('collection'));
+  await expect(page.locator('#view-albums')).toBeVisible();
+  await page.evaluate(() => openCollectionMarket());
+  await expect(page.locator('#view-albums')).toBeVisible();
+  expect(await page.evaluate(() => [CollectionWorth.get(), CollectionWorth.mine().length])).toEqual([null, 0]);
+  await expect(page.locator('#stat-worth')).toHaveCount(0);
+  await expect(page.locator('body')).not.toContainText('Net worth');
+  expect(state.buys.length).toBe(0);
+  expect(state.priceCalls).toBe(0);
 });
 
 test('Home has no Today feed, and the album sheet keeps every control on screen', async ({ page }, info) => {
@@ -173,7 +127,10 @@ test('Home has no Today feed, and the album sheet keeps every control on screen'
   await page.route('**/rest/v1/profiles**', (route) => route.fulfill({ json: [{ id: 'a', username: 'Bob' }, { id: 'b', username: 'charlie' }, { id: 'c', username: 'dee' }] }));
   await page.route('**/rest/v1/feed_comments**', (route) => route.fulfill({ json: [{ id: 'x1', user_id: 'b', username: 'charlie', body: 'Track 4 is the best thing he has done in years.', created_at: new Date(Date.now() - 7200000).toISOString() }] }));
   await page.evaluate(() => openAlbumPage({ album_id: '100', album_name: 'ICEMAN', album_artist: 'Drake', album_art: '/assets/icons/icon-512.png' }));
-  await expect(page.locator('#ap-avg-count')).toHaveText('3 ratings');
+  // VX_QUIET: the genuine average shows, the number of raters does not.
+  await expect(page.locator('#ap-avg-score')).toHaveText('80');
+  await expect(page.locator('#ap-avg-count')).toHaveText('');
+  await expect(page.locator('#ap-ratings-title')).toHaveText('Ratings');
   await page.waitForTimeout(500);
   const close = page.locator('#albumpage-close');
   await expect(close).toBeVisible();

@@ -152,116 +152,212 @@ html.u2 #crop-modal .modal-head .mh-emoji { display: none; }
 html.u2 #crop-modal .modal-head p { color: rgba(255,255,255,.55); }
 html.u2 #crop-modal .crop-actions { justify-content: center; gap: 12px; }
 
-/* ==== YOU — the personal dashboard (2026-12-06, assets/you-dash.js) ========
-   Your own profile under UI2 is one screen that never scrolls. It fits by
-   proportion, not by clipping: the space between the top controls and the nav
-   island is shared out with clamp() against the real viewport height, so a
-   375x667 SE and a 430x932 Pro Max both end above the island. No cards with
-   borders: type, one hairline, quiet glass on the tiles. */
+/* ==== YOU — your own profile (redesign 2026-12-11, assets/you-dash.js) =======
+   One scrolling column. #view-profile is the column; #profile-body and .yd are
+   display:contents so the page's own blocks, Calendar (.cal-you, cal.js) and the
+   ∞ card (#inf-profile, inf.js) sit side by side and are placed with `order`
+   without anybody moving anybody's node. Spacing is one rhythm (--yd-gap between
+   blocks, 8pt inside them); cards are surfaces, not outlines. The nav island is
+   cleared by the body's shared --vx-nav-clear. */
 html.u2 #view-profile.has-yd {
-  --yd-top: calc(var(--u2-head-y) + var(--u2-head-h));
-  --yd-nav: calc(var(--u2-safe-b) + 96px);                 /* the island and the air above it */
-  --yd-room: calc(var(--app-h, 100dvh) - var(--yd-top) - var(--yd-nav));
-  --yd-gap: clamp(10px, calc(var(--yd-room) * .034), 26px);
-  --yd-av: clamp(58px, calc(var(--yd-room) * .13), 88px);
-  --yd-tile: clamp(50px, calc(var(--yd-room) * .118), 76px);
-  --yd-fav: clamp(56px, calc(var(--yd-room) * .13), 90px);
-  padding-bottom: 0 !important; min-height: 0 !important;
+  --yd-gap: 28px;
+  --yd-card: #121215; --yd-card-hi: #1a1a1e;
+  --yd-line: rgba(255,255,255,.06);
+  --yd-t2: rgba(235,235,245,.6); --yd-t3: rgba(235,235,245,.38);
+  padding-bottom: 12px !important; min-height: 0 !important;
 }
+/* setMode() shows a view with an inline display:block; the column takes over only while it is shown */
+html.u2 #view-profile.has-yd:not([style*="none"]) { display: flex !important; flex-direction: column; }
 html.u2 #view-profile.has-yd::before { display: none; }
-/* static like Home: it fits (measured: the last tile ends above the island at 375x667 to 430x932), so the page itself never moves */
-html.u2.u2-yd[data-section="profile"] body[data-section="profile"] { padding-bottom: 0; overflow: hidden; overscroll-behavior: none; }
-html.u2.u2-yd[data-section="profile"] { overflow: hidden; overscroll-behavior: none; }
+html.u2 #view-profile.has-yd > #profile-body, html.u2 #view-profile.has-yd .yd { display: contents; }
 html.u2 body[data-section="profile"]:has(#view-profile.has-yd) .site-foot { display: none; }
 html.u2 #view-profile.has-yd #prof-account,
 html.u2 #view-profile.has-yd #listening-import,
 html.u2 #view-profile.has-yd #admin-stats { display: none; }
-html.u2 #view-profile.has-yd .prof-tools { margin-bottom: 0; }
 html.u2 #view-profile.has-yd > .seg-main, html.u2 #view-profile.has-yd > .seg { display: none; }
 
-html.u2 .yd { position: relative; isolation: isolate; display: flex; flex-direction: column; gap: var(--yd-gap); padding-top: calc(var(--yd-gap) * .4); }
-/* the person's own colours, a low light behind the photo: the only colour on the page */
-html.u2 .yd::before { content: ""; position: absolute; z-index: -1; pointer-events: none; left: calc(var(--gutter) * -1 - 40px); top: calc(-1 * var(--yd-top) - 40px);
-  width: 120%; height: calc(var(--yd-top) + var(--yd-av) * 3.2);
-  background: radial-gradient(60% 55% at 18% 52%, color-mix(in srgb, var(--yd-tone, #5b4bd6) 26%, transparent), transparent 70%),
-              radial-gradient(45% 45% at 70% 30%, color-mix(in srgb, var(--yd-tone2, #2a1f78) 22%, transparent), transparent 70%); }
-/* a Shop banner is worn here, softly, instead of as a block behind the name */
-html.u2 .yd.yd-has-banner::before { background: var(--yd-banner); opacity: .32;
-  -webkit-mask-image: radial-gradient(70% 70% at 30% 45%, #000, transparent 75%); mask-image: radial-gradient(70% 70% at 30% 45%, #000, transparent 75%); }
+/* the order of the page */
+html.u2 #view-profile.has-yd > .prof-tools { order: 0; margin-bottom: 0; }
+html.u2 #view-profile.has-yd .yd-head  { order: 1; }
+html.u2 #view-profile.has-yd .yd-stats { order: 2; }
+html.u2 #view-profile.has-yd .yd-acts  { order: 3; }
+html.u2 #view-profile.has-yd .yd-favs  { order: 4; }
+html.u2 #view-profile.has-yd > .cal-you { order: 5; }
+html.u2 #view-profile.has-yd .yd-grid  { order: 6; }
+html.u2 #view-profile.has-yd .yd-friends { order: 7; }
+html.u2 #view-profile.has-yd .yd-sp    { order: 3; }
+html.u2 #view-profile.has-yd .yd-shop  { order: 9; }
+html.u2 #view-profile.has-yd > #inf-profile { order: 10; }
+html.u2 #view-profile.has-yd > :not(.prof-tools):not(#profile-body) { flex: none; }
 
-/* identity: photo, name, marks, bio — one row, no container */
-html.u2 #view-profile .yd .yd-head { display: flex; align-items: center; gap: 16px; margin: 0; padding: 0; background: none; border-radius: 0; flex-wrap: nowrap; min-width: 0; }
-html.u2 #view-profile .yd .yd-head .pa-wrap { flex: none; margin: 0; display: block; width: var(--yd-av); height: var(--yd-av); border-radius: 50%; }
-html.u2 #view-profile .yd .yd-head .prof-avatar { width: 100%; height: 100%; display: block; border-radius: 50%; object-fit: cover; border: 0; background: #2a2a2f;
-  box-shadow: 0 0 0 1px rgba(255,255,255,.14), 0 14px 30px -12px rgba(0,0,0,.7); }
-html.u2 .yd .yd-id { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-html.u2 #view-profile .yd .prof-name.yd-name { display: block; margin: 0; font: 700 clamp(22px, 6.4vw, 28px)/1.08 var(--font-display); letter-spacing: -.035em;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #fff; }
-html.u2 .yd .yd-marks { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; max-height: 50px; overflow: hidden; }
+/* ---- identity ---- */
+html.u2 #view-profile .yd .yd-head { position: relative; isolation: isolate; display: flex; align-items: center; gap: 18px; margin: 10px 0 0; padding: 0; background: none; border-radius: 0; min-width: 0; }
+/* the person's own colours (or a worn Shop banner), a low light behind the photo: the only wash on the page */
+html.u2 .yd .yd-head::before { content: ""; position: absolute; z-index: -1; pointer-events: none; left: calc(var(--gutter) * -1 - 20px); right: calc(var(--gutter) * -1 - 20px); top: -220px; height: 460px;
+  background: radial-gradient(55% 50% at 20% 58%, color-mix(in srgb, var(--yd-tone, #5b4bd6) 30%, transparent), transparent 72%),
+              radial-gradient(42% 42% at 78% 36%, color-mix(in srgb, var(--yd-tone2, #2a1f78) 22%, transparent), transparent 72%); }
+html.u2 .yd.yd-has-banner .yd-head::before { background: var(--yd-banner); opacity: .6; /* the banner's full colours (BANNER_SWATCH); the Shop previews this exact wash (shop.css .sw-bn-wash) */
+  -webkit-mask-image: radial-gradient(60% 55% at 28% 58%, #000, transparent 76%); mask-image: radial-gradient(60% 55% at 28% 58%, #000, transparent 76%); }
+html.u2 #view-profile .yd .yd-head .pa-wrap { flex: none; margin: 0; display: block; width: 96px; height: 96px; border-radius: 50%; }
+html.u2 #view-profile .yd .yd-head .prof-avatar { width: 100%; height: 100%; display: block; border-radius: 50%; object-fit: cover; border: 0; background: #2a2a2f; box-shadow: 0 14px 34px -14px rgba(0,0,0,.9); }
+html.u2 .yd .yd-id { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+html.u2 #view-profile .yd .prof-name.yd-name { display: block; margin: 0; font: 700 30px/1.05 var(--font-display); letter-spacing: -.035em; color: #fff;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html.u2 #view-profile .yd .prof-name.yd-name.yd-long { font-size: 22px; }
+html.u2 .yd .yd-marks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 html.u2 .yd .yd-marks .badges { display: contents; }
-html.u2 .yd .yd-marks .badge { margin: 0; font-size: 11px; line-height: 1; padding: 4px 8px; border-radius: 999px; }
+html.u2 .yd .yd-marks .badge { margin: 0; font-size: 11px; padding: 4px 8px; border-radius: 999px; }
 html.u2 .yd .yd-marks .ogn { margin: 0; transform: scale(.9); transform-origin: left center; }
 html.u2 .yd .yd-marks .tagline { margin: 0; }
 html.u2 .yd .yd-marks .tag-chip { font-size: 11px; padding: 4px 9px; }
-html.u2 #view-profile .yd .yd-bio { margin: 0; max-width: none; font: italic 400 15px/1.3 'Newsreader', 'New York', ui-serif, Georgia, serif; color: rgba(255,255,255,.72);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html.u2 #view-profile .yd .yd-bio { margin: 0; font: italic 400 16px/1.3 'Newsreader', 'New York', ui-serif, Georgia, serif; color: rgba(255,255,255,.72);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 
-/* four numbers, divided by hairlines, no box */
-html.u2 #view-profile .yd .yd-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); height: auto; margin: 0; padding: 0; background: none; border: 0; border-radius: 0; gap: 0; }
-html.u2 #view-profile .yd .yd-st { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 2px 0; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; min-width: 0; }
-html.u2 #view-profile .yd .yd-st + .yd-st::before { content: ""; position: absolute; left: 0; top: 18%; bottom: 18%; width: 1px; background: rgba(255,255,255,.1); }
-html.u2 #view-profile .yd .yd-st b { font: 700 clamp(18px, 5.2vw, 22px)/1 var(--font-display); letter-spacing: -.03em; color: #fff; }
-html.u2 #view-profile .yd .yd-st span { font: 500 12px/1 var(--font-body); color: rgba(255,255,255,.5); letter-spacing: .01em; text-transform: none; }
+/* ---- numbers ---- */
+html.u2 #view-profile .yd .yd-stats { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin: 26px 0 0; padding: 0; background: none; border: 0; gap: 0; height: auto; }
+html.u2 #view-profile .yd .yd-st { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 2px 0; background: none; border: 0; color: inherit; font: inherit; min-width: 0; cursor: pointer; }
+html.u2 #view-profile .yd div.yd-st { cursor: default; }
+html.u2 #view-profile .yd .yd-st + .yd-st::before { content: ""; position: absolute; left: 0; top: 14%; bottom: 14%; width: 1px; background: rgba(255,255,255,.09); }
+html.u2 #view-profile .yd .yd-st b { display: inline-flex; align-items: center; gap: 3px; font: 700 23px/1 var(--font-display); letter-spacing: -.03em; color: #fff; font-variant-numeric: tabular-nums; }
+html.u2 #view-profile .yd .yd-st span { font: 500 13px/1 var(--font-body); color: var(--yd-t2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+html.u2 #view-profile .yd .yd-stats[data-n="5"] .yd-st b { font-size: 20px; }
+html.u2 #view-profile .yd .yd-stats[data-n="5"] .yd-st span { font-size: 11.5px; }
+html.u2 .yd .yd-fl { width: 18px; height: 18px; color: #ff9f0a; margin-top: -2px; }
 
-/* Edit + Share: two quiet capsules */
-html.u2 .yd .yd-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-html.u2 .yd .yd-pill { height: clamp(36px, calc(var(--yd-room) * .066), 44px); border-radius: 999px; border: 0; padding: 0 16px; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
-  background: rgba(255,255,255,.1); color: #fff; font: 600 15px/1 var(--font-body); letter-spacing: -.01em; cursor: pointer; }
+/* ---- Edit / Share ---- */
+html.u2 .yd .yd-acts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 24px; }
+html.u2 .yd .yd-pill { height: 48px; border-radius: 24px; border: 0; padding: 0 16px; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  font: 600 16px/1 var(--font-body); letter-spacing: -.01em; color: #fff; background: rgba(255,255,255,.1); cursor: pointer; }
 html.u2 .yd .yd-pill:first-child { background: #fff; color: #000; }
-html.u2 .yd .yd-gs { width: 17px; height: 17px; }
+html.u2 .yd .yd-gs { width: 18px; height: 18px; flex: none; }
 
-/* Favourites: the one feature row, sleeves fanned on the right */
-html.u2 .yd .yd-fav { position: relative; display: flex; align-items: center; gap: 12px; height: var(--yd-fav); padding: 0 2px 0 0; margin: 0; border: 0; border-radius: 0; box-shadow: none;
-  background: none; color: #fff; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-html.u2 .yd .yd-fav-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-html.u2 .yd .yd-fav-t b { font: 700 clamp(19px, 5.4vw, 22px)/1.1 var(--font-display); letter-spacing: -.03em; }
-/* one plain line (two at most on a narrow phone), never an ellipsis mid-word */
-html.u2 .yd .yd-fav-t small { font: 500 13px/1.25 var(--font-body); color: rgba(255,255,255,.55); white-space: normal; overflow: hidden;
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; text-wrap: pretty; }
-/* the Top 3, flat and side by side: no overlap, no rotation (Apple sleeves unaltered) */
-html.u2 .yd .yd-trio { flex: none; display: flex; align-items: center; gap: 5px; }
-html.u2 .yd .yd-sl { position: relative; flex: none; width: calc(var(--yd-fav) * .62); height: calc(var(--yd-fav) * .62); border-radius: 8px; overflow: hidden; background: #1c1c20;
-  box-shadow: 0 8px 16px -8px rgba(0,0,0,.8), 0 0 0 .5px rgba(255,255,255,.16); }
+/* ---- Favourites: a shelf, sleeves at full size ---- */
+html.u2 .yd .yd-favs { margin-top: 26px; display: flex; flex-direction: column; gap: 10px; }
+html.u2 .yd .yd-sh { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; width: 100%; padding: 0; margin: 0; border: 0; background: none; color: #fff; cursor: pointer; text-align: left; }
+html.u2 .yd .yd-sh b { font: 700 20px/1.1 var(--font-display); letter-spacing: -.025em; }
+html.u2 .yd .yd-sh small { display: inline-flex; align-items: center; gap: 2px; font: 500 15px/1 var(--font-body); color: var(--yd-t2); }
+html.u2 .yd .yd-sh .yd-chev { width: 14px; height: 14px; }
+html.u2 .yd .yd-shelf { display: flex; gap: 8px; margin: 0 calc(var(--gutter) * -1); padding: 0 var(--gutter); border: 0; background: none; color: inherit; cursor: pointer;
+  overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding: 0 var(--gutter); scrollbar-width: none; -webkit-overflow-scrolling: touch; text-align: left; }
+html.u2 .yd .yd-shelf::-webkit-scrollbar { display: none; }
+html.u2 .yd .yd-sl { position: relative; flex: none; width: 66px; height: 66px; border-radius: 10px; overflow: hidden; background: #1c1c20; scroll-snap-align: start; }
 html.u2 .yd .yd-sl img { width: 100%; height: 100%; object-fit: cover; display: block; }
-html.u2 .yd .yd-sl-e { background: rgba(255,255,255,.04); box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); }
-html.u2 .yd .yd-chev, html.u2 .yd .yd-fav .yd-chev { flex: none; width: 15px; height: 15px; color: rgba(255,255,255,.35); }
+html.u2 .yd .yd-sl-add { display: grid; place-items: center; background: rgba(255,255,255,.04); box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); color: var(--yd-t2); }
+html.u2 .yd .yd-plus { width: 26px; height: 26px; }
+html.u2 .yd .yd-shelf.is-empty { align-items: center; gap: 16px; }
+html.u2 .yd .yd-shelf.is-empty .yd-sl-add { width: 56px; height: 56px; }
+html.u2 .yd .yd-fav-empty { font: 500 15px/1.35 var(--font-body); color: var(--yd-t2); white-space: normal; max-width: 22ch; }
 
-/* every page inside You: two columns of quiet tiles, glyph in the page's hue */
-html.u2 .yd { box-sizing: border-box; min-height: 0; }
-html.u2 .yd > * { flex: none; }
-html.u2 .yd .yd-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(4, minmax(0, var(--yd-tile-max, 76px))); align-content: start;
-  gap: calc(var(--yd-gap) * .7) 10px; margin: 0; flex: 1 1 0; min-height: 0; }
-html.u2 .yd .yd-grid .yd-t { height: auto; min-height: 0; }
-/* short screens: everything one step tighter, the bio gives way first */
-html.u2 .yd.yd-tight { --yd-gap: 10px; --yd-av: 58px; --yd-fav: 54px; }
-html.u2 .yd.yd-tight .yd-bio { display: none; }
-html.u2 .yd.yd-tight .yd-pill { height: 36px; }
-html.u2 .yd.yd-tight .yd-st b { font-size: 18px; }
-html.u2 .yd.yd-tight .yd-fav-t b { font-size: 18px; }
-html.u2 .yd.yd-tight .yd-fav-t small { font-size: 12px; }
-html.u2 .yd.yd-tight .yd-t { border-radius: 15px; }
-html.u2 .yd.yd-tight .yd-tt small { font-size: 11px; }
-html.u2 #view-profile .yd .prof-name.yd-name.yd-long { font-size: clamp(18px, 5.2vw, 22px); }
-html.u2 .yd .yd-t { display: flex; align-items: center; gap: 11px; padding: 0 12px; border: 0; border-radius: 18px; min-width: 0;
-  background: rgba(255,255,255,.055); color: #fff; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-html.u2 .yd .yd-t:active, html.u2 .yd .yd-fav:active, html.u2 .yd .yd-pill:active, html.u2 .yd .yd-st:active { opacity: .6; }
-html.u2 .yd .yd-g { flex: none; width: 23px; height: 23px; color: var(--h); }
-html.u2 .yd .yd-tt { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-html.u2 .yd .yd-tt b { font: 600 15px/1.1 var(--font-body); letter-spacing: -.015em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-html.u2 .yd .yd-tt small { font: 500 11.5px/1.2 var(--font-body); color: rgba(255,255,255,.5); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-@media (max-height: 700px) {
-  html.u2 .yd .yd-tt small { font-size: 11px; }
-  html.u2 .yd .yd-bio { display: none; }
+/* ---- Calendar (cal.js owns the markup; the You page owns its place and surface) ---- */
+html.u2 #view-profile.has-yd > .cal-you { width: auto; margin: var(--yd-gap) 0 0; padding: 6px; border-radius: 26px; background: var(--yd-card); }
+html.u2 #view-profile.has-yd > .cal-you .cal-you-q { grid-template-columns: 38px minmax(0,1fr); gap: 12px; padding: 9px 4px; background: none; }
+html.u2 #view-profile.has-yd > .cal-you .cal-you-sl { width: 38px; height: 38px; }
+html.u2 #view-profile.has-yd > .cal-you .cal-you-qt b { font-size: 13.5px; }
+html.u2 .yd .yd-gi .yd-badge { top: -9px; right: -12px; }
+
+/* ---- Your Music (tall, your latest four sleeves) beside About You (three figures), Achievements, App Icon ---- */
+html.u2 .yd .yd-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto repeat(2, minmax(58px, auto)); gap: 10px; margin: var(--yd-gap) 0 0; }
+html.u2 .yd .yd-grid-3 { grid-template-rows: auto minmax(58px, auto); }
+html.u2 .yd .yd-grid-3 .yd-t-music { grid-row: 1 / span 2; }
+html.u2 .yd .yd-t { position: relative; display: flex; align-items: center; gap: 12px; min-width: 0; padding: 0 14px; border: 0; border-radius: 20px;
+  background: var(--yd-card); color: #fff; text-align: left; font: inherit; cursor: pointer; }
+html.u2 .yd .yd-t b { flex: 1; min-width: 0; font: 600 15px/1.15 var(--font-body); letter-spacing: -.015em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html.u2 .yd .yd-t .yd-g { width: 24px; height: 24px; flex: none; color: var(--h); }
+html.u2 .yd .yd-t-music { grid-row: 1 / span 3; flex-direction: column; align-items: stretch; justify-content: space-between; gap: 12px; padding: 12px 12px 14px; border-radius: 24px; }
+html.u2 .yd .yd-mosaic { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; flex: none; width: 100%; }
+html.u2 .yd .yd-mosaic > i { display: block; min-width: 0; aspect-ratio: 1; border-radius: 9px; overflow: hidden; background: rgba(255,255,255,.05); }
+html.u2 .yd .yd-mosaic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+html.u2 .yd .yd-tl { display: flex; align-items: center; gap: 10px; padding: 0 2px; }
+html.u2 .yd .yd-tl b { font-size: 17px; }
+html.u2 .yd .yd-gi { position: relative; flex: none; display: grid; }
+html.u2 .yd .yd-badge { position: absolute; top: -8px; right: -10px; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 9px; box-shadow: 0 0 0 2.5px var(--yd-card); display: grid; place-items: center;
+  font: 700 11px/1 var(--font-body); font-style: normal; color: #1a1205; background: var(--gold, #FFB340); }
+html.u2 .yd .yd-chev { width: 16px; height: 16px; flex: none; color: var(--yd-t3); }
+html.u2 .yd .yd-t-about { flex-direction: column; align-items: stretch; justify-content: center; gap: 12px; padding: 14px 12px 12px; }
+html.u2 .yd .yd-t-about .yd-tl b { font-size: 15px; }
+html.u2 .yd .yd-abn { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+html.u2 .yd .yd-abn > span { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; font: 500 11px/1.1 var(--font-body); color: var(--yd-t3, rgba(235,235,245,.5)); }
+html.u2 .yd .yd-abn > span + span { box-shadow: -1px 0 0 rgba(255,255,255,.09); }
+html.u2 .yd .yd-abn b { flex: none; font: 650 17px/1.1 var(--font-display); color: #fff; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: visible; }
+html.u2 .yd .yd-aic { flex: none; width: 34px; height: 34px; border-radius: 22.5%; box-shadow: 0 0 0 .5px rgba(255,255,255,.18); object-fit: cover; }
+
+/* ---- Friends and Spotify: one card shape, each its own colour ---- */
+html.u2 .yd .yd-card { display: flex; align-items: center; gap: 14px; width: 100%; box-sizing: border-box; min-height: 84px; margin: 10px 0 0; padding: 16px 16px 16px 18px;
+  border: 0; border-radius: 22px; background: var(--yd-card); color: #fff; text-align: left; font: inherit; cursor: pointer; }
+html.u2 #view-profile.has-yd .yd-friends { margin-top: var(--yd-gap); }
+html.u2 .yd .yd-ci { width: 28px; height: 28px; flex: none; color: #8e8cff; }
+html.u2 .yd .yd-ct { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+html.u2 .yd .yd-ct b { font: 600 17px/1.2 var(--font-body); letter-spacing: -.015em; }
+html.u2 .yd .yd-ct b em { font-style: normal; font-weight: 500; color: var(--yd-t3); margin-left: 4px; }
+html.u2 .yd .yd-ct small { font: 400 14px/1.35 var(--font-body); color: var(--yd-t2); overflow-wrap: anywhere; }
+html.u2 .yd .yd-friends:not(.is-empty) .yd-ct small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html.u2 .yd .yd-stack { flex: none; display: flex; }
+html.u2 .yd .yd-stack > i { width: 36px; height: 36px; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 3px var(--yd-card); background: #2a2a2f; display: grid; place-items: center; }
+html.u2 .yd .yd-stack > i + i { margin-left: -10px; }
+html.u2 .yd .yd-stack .yd-face { width: 100%; height: 100%; display: block; object-fit: cover; border-radius: 50%; }
+html.u2 .yd .yd-stack .yd-more { font: 600 13px/1 var(--font-body); font-style: normal; color: #fff; background: #2c2c32; }
+html.u2 .yd .yd-friends.is-loading .yd-stack > i { background: #1d1d22; }
+html.u2 .yd .yd-friends.is-empty { flex-wrap: wrap; align-items: flex-start; cursor: default; }
+html.u2 .yd .yd-friends.is-empty .yd-ci { margin-top: 1px; }
+html.u2 .yd .yd-btns { flex-basis: 100%; display: flex; gap: 8px; padding-left: 42px; }
+html.u2 .yd .yd-btn { height: 36px; padding: 0 16px; border: 0; border-radius: 18px; font: 600 14px/1 var(--font-body); color: #000; background: #fff; cursor: pointer; }
+html.u2 .yd .yd-btn.is-q { color: #fff; background: rgba(255,255,255,.1); }
+/* Spotify (1.0.2): directly under the profile, lit from its own corner in Spotify green; imported = calm, ticked */
+html.u2 .yd .yd-sp { position: relative; isolation: isolate; overflow: hidden; margin-top: 20px; min-height: 78px; padding: 16px 14px 16px 16px;
+  background: radial-gradient(130% 160% at 0% 0%, rgba(30,215,96,.30) 0%, rgba(30,215,96,.08) 38%, transparent 62%),
+    radial-gradient(90% 120% at 100% 100%, rgba(30,215,96,.10), transparent 60%), linear-gradient(140deg, #0f2318 0%, #0c130f 55%, #111114 100%);
+  box-shadow: inset 0 0 0 1px rgba(30,215,96,.26), inset 0 1px 0 rgba(255,255,255,.07), 0 14px 34px -16px rgba(30,215,96,.55); }
+html.u2 .yd .yd-sp::before { content: ''; position: absolute; z-index: -1; left: -30%; top: -60%; width: 70%; height: 160%; pointer-events: none;
+  background: linear-gradient(105deg, transparent 35%, rgba(255,255,255,.06) 50%, transparent 65%); transform: translateX(-60%); animation: ydSpSheen 7s ease-in-out 1.2s infinite; }
+@keyframes ydSpSheen { 0%, 70% { transform: translateX(-60%); } 100% { transform: translateX(260%); } }
+@media (prefers-reduced-motion: reduce) { html.u2 .yd .yd-sp::before { animation: none; opacity: 0; } }
+html[data-motion="none"] .yd .yd-sp::before { animation: none; opacity: 0; }
+html.u2 .yd .yd-sp .yd-ct b { font-size: 17px; font-weight: 650; }
+html.u2 .yd .yd-sp .yd-ct small { color: rgba(225,245,232,.62); }
+html.u2 .yd .yd-sp-ic { flex: none; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; color: #03140a;
+  background: radial-gradient(circle at 35% 30%, #5cf08f, #1ed760 55%, #13a74a); box-shadow: 0 0 0 4px rgba(30,215,96,.14), 0 6px 18px -4px rgba(30,215,96,.7); }
+html.u2 .yd .yd-sp-ic .yd-g { width: 22px; height: 22px; stroke-width: 2.2; }
+html.u2 .yd .yd-pill-s { flex: none; height: 36px; padding: 0 16px; border-radius: 18px; display: inline-flex; align-items: center; font: 650 14.5px/1 var(--font-body); color: #03140a;
+  background: linear-gradient(180deg, #3be47a, #1ed760); box-shadow: 0 6px 16px -6px rgba(30,215,96,.8), inset 0 1px 0 rgba(255,255,255,.35); }
+html.u2 .yd .yd-sp.is-on { background: linear-gradient(140deg, #0f1c15 0%, #111114 70%); box-shadow: inset 0 0 0 1px rgba(30,215,96,.18); }
+html.u2 .yd .yd-sp.is-on::before { display: none; }
+html.u2 .yd .yd-sp.is-on .yd-sp-ic { width: 40px; height: 40px; color: #1ed760; background: rgba(30,215,96,.14); box-shadow: none; }
+html.u2 .yd .yd-sp.is-on .yd-pill-s { color: #fff; background: rgba(255,255,255,.1); box-shadow: none; }
+
+/* ---- Shop: compact, gold, no imagery ---- */
+html.u2 .yd .yd-shop { display: flex; align-items: center; gap: 14px; width: 100%; box-sizing: border-box; height: 64px; margin: var(--yd-gap) 0 0; padding: 0 16px 0 12px; border: 0; border-radius: 20px;
+  color: #fff; text-align: left; font: inherit; cursor: pointer;
+  background: linear-gradient(180deg, rgba(255,179,64,.10), rgba(255,179,64,.05)); box-shadow: inset 0 0 0 1px rgba(255,179,64,.22); }
+html.u2 .yd .yd-shop-ic { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: var(--gold, #FFB340); background: rgba(255,179,64,.14); }
+html.u2 .yd .yd-shop-ic .yd-g { width: 22px; height: 22px; }
+html.u2 .yd .yd-shop b { flex: 1; font: 600 17px/1 var(--font-body); letter-spacing: -.015em; }
+html.u2 .yd .yd-shop-n { display: inline-flex; align-items: center; gap: 6px; font: 600 15px/1 var(--font-body); color: var(--gold, #FFB340); font-variant-numeric: tabular-nums; }
+html.u2 .yd .yd-gd { width: 16px; height: 16px; }
+html.u2 .yd .yd-shop .yd-chev { color: rgba(255,179,64,.6); }
+html.u2 #view-profile.has-yd > #inf-profile { padding: 0; margin: 10px 0 0; max-width: none; }
+
+/* touch: a press dims; a pointer: a lift in brightness. Nothing moves. */
+@media (hover: none) {
+  html.u2 .yd .yd-t:active, html.u2 .yd .yd-card:active, html.u2 .yd .yd-shop:active, html.u2 .yd .yd-pill:active, html.u2 .yd button.yd-st:active, html.u2 .yd .yd-sh:active, html.u2 .yd .yd-btn:active { opacity: .62; }
+}
+@media (hover: hover) {
+  html.u2 .yd .yd-t:hover, html.u2 .yd button.yd-card:hover, html.u2 .yd .yd-shop:hover { filter: brightness(1.15); }
+  html.u2 .yd .yd-sh:hover small { color: #fff; }
+}
+html.u2 .yd :focus-visible { outline: 2px solid rgba(255,255,255,.8); outline-offset: 2px; }
+
+/* small phones (SE 1st gen, 320 wide) */
+@media (max-width: 359px) {
+  html.u2 #view-profile .yd .yd-head .pa-wrap { width: 76px; height: 76px; }
+  html.u2 #view-profile .yd .prof-name.yd-name { font-size: 25px; }
+  html.u2 #view-profile .yd .yd-st b { font-size: 19px; }
+  html.u2 #view-profile .yd .yd-stats[data-n="5"] .yd-st span { font-size: 10.5px; }
+  html.u2 .yd .yd-pill { font-size: 15px; }
+  html.u2 .yd .yd-t { padding: 0 10px 0 12px; gap: 8px; }
+  html.u2 .yd .yd-t b { font-size: 13.5px; letter-spacing: -.02em; white-space: normal; text-overflow: clip; line-height: 1.15; }
+  html.u2 .yd .yd-t .yd-g { width: 20px; height: 20px; }
+  html.u2 .yd .yd-tl b { font-size: 15px; }
+  html.u2 .yd .yd-sl { width: 60px; height: 60px; }
 }
 
 /* Favourites (pushed page): styled in assets/favourites.css; the warm light at the top stays here */
@@ -284,7 +380,6 @@ html.u2 .pt-menu .pt-mi[hidden] { display: none; }
    The card itself is styled by ui2-discover.css (.fy-*); this is only the frame:
    the top row beside the back circle, the card's fitted box (you.js fitCard),
    the screen lock, and the import panel as a sheet over it. */
-html.u2.ym2-static[data-section="yourmusic"], html.u2.ym2-static body[data-section="yourmusic"] { overflow: hidden; overscroll-behavior: none; }
 html.u2.ym2-static body[data-section="yourmusic"] .site-foot { display: none; }
 html.u2 #view-yourmusic.ym2-on > :not(.back-bar):not(#ym-body):not(.ym2-scrim) { display: none; }
 html.u2 #view-yourmusic.ym2-on .back-bar { flex-wrap: nowrap; gap: 8px; }
@@ -318,3 +413,31 @@ html.u2 .yd .yd-marks .badge, html.u2 .yd .yd-marks .ogn, html.u2 .yd .yd-marks 
 html.u2 .yd .yd-marks .tagline { display: inline-flex; align-items: center; line-height: 0; }
 .prof-name .badges { display: inline-flex; align-items: center; vertical-align: middle; flex-wrap: wrap; }
 .prof-name .badges .badge, .prof-name .badges .ogn { display: inline-flex; align-items: center; line-height: 1; }
+
+/* 1.0.2 device fix: a long producer tag wraps inside the header instead of running past the
+   screen's right edge. The tagline was an inline-flex box sized to its nowrap chip, so the chip's
+   max-width:100% had nothing to hold it to. Same size and colours, two lines at most. */
+html.u2 .yd .yd-marks .tagline { display: flex; max-width: 100%; min-width: 0; }
+html.u2 .yd .yd-marks .tag-chip { white-space: normal; overflow-wrap: anywhere; line-height: 1.3; letter-spacing: .1em; max-width: 100%;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+html.u2 .yd .yd-marks .tag-chip > span { -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+
+/* 1.0.2 device fix: somebody else's profile opens with the same identity header as your own
+   (YouDash.visit); the old prof-head below it only carries their stats and the Follow actions. */
+html.u2 #view-profile .yd.yd-visit { margin-bottom: 4px; }
+html.u2 #view-profile .prof-head.prof-head-visit { padding-top: 0; }
+html.u2 #view-profile .prof-head.prof-head-visit .prof-stats { margin-top: 14px; }
+
+/* 1.0.2 device fix: a frame reaches 9-12px past the photo (.pa-wrap::before inset). Without room for
+   it the ring or sleeve sat ~4pt from the screen's left edge and a full gutter from the name, which
+   read as an off-centre photo. A framed photo keeps 12px clear on every side, own and visitor alike. */
+html.u2 #view-profile .yd .yd-head .pa-wrap[class*=" fr-"] { margin: 12px; }
+html.u2 #view-profile .prof-head.prof-head-visit > div:first-child { flex: 1 1 100%; width: 100%; min-width: 0 !important; }
+html.u2 #view-profile .prof-head.prof-head-visit .prof-stats { display: flex; width: 100%; justify-content: space-around; }
+
+/* 1.0.2 device fix 2: the empty Friends card is not a button; only Find people and Invite answer a tap
+   (the whole card faded to .62 on any touch, a black flash on true black). */
+html.u2 .yd .yd-friends.is-empty, html.u2 .yd .yd-friends.is-empty:active { opacity: 1; -webkit-tap-highlight-color: transparent; }
+/* About You: Music Passport and Achievements are two bubbles, with no outlined box around them. */
+html.u2 #view-about .about-links { background: none; border: 0; border-radius: 0; overflow: visible; display: flex; flex-direction: column; gap: 10px; }
+html.u2 #view-about .about-links .rx-row + .rx-row { box-shadow: none; }

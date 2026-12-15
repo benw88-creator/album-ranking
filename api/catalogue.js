@@ -199,9 +199,13 @@ async function fullAlbum(id) {
 }
 
 import { cors } from './_cors.js';
+import { limited, clientIp } from './_limit.js';
 // The one search ranker, shared with the app (assets/search-rank.js sets globalThis.SearchRank).
 import '../assets/search-rank.js';
 const SR = globalThis.SearchRank;
+// The Song Rush matcher (assets/songmatch.js sets globalThis.SongMatch).
+import '../assets/songmatch.js';
+const SM = globalThis.SongMatch;
 import { spotifyMatch } from './_spotify-match.js';
 import { suggest, upcs } from './_suggest.js';
 import { musickitToken } from './_musickit.js';
@@ -235,6 +239,7 @@ export default async function handler(req, res) {
   // Answers the preflight and stops. Must be first: the method checks below
   // would 405 an OPTIONS, and three of these routes have one.
   if (cors(req, res)) return;
+  if (limited(res, 'cat:' + clientIp(req), 300, 60000)) return;
   const q = req.query || {};
   const path = String(q.path || '');
   // Spotify data-download matching lives here rather than in its own route:
@@ -544,6 +549,67 @@ export default async function handler(req, res) {
           id: String(a.id), name: a.name, fans: a.nb_fan || 0,
           images: [a.picture_medium && { url: a.picture_medium, width: 250, height: 250 }].filter(Boolean),
         })),
+      });
+      return;
+    }
+
+    // ---- artist songs (Song Rush) -----------------------------------------
+    // Every song an artist is the main artist on, one entry per song, most
+    // popular first, TEXT ONLY: no previews (signed credentials) and no
+    // images, so the answer can sit in the edge cache for a week. Titles are
+    // folded into one per song by the same matcher the game marks answers
+    // with (assets/songmatch.js). Sources: the artist's top 100 (popularity
+    // order) unioned with the tracklists of their albums, EPs and singles,
+    // studio releases first, at most SONGS_ALBUMS lookups so one cold artist
+    // stays under Deezer's 50-per-5s quota. A list built with failed lookups
+    // is cached five minutes, not a week. Never an Apple id: a non-numeric id
+    // resolves by name, as the discography does.
+    if (path === 'artist-songs') {
+      const name = String(q.name || '').slice(0, 120);
+      let id = String(q.id || '');
+      if (!/^\d{1,20}$/.test(id)) {
+        if (!name) { res.status(400).json({ error: { status: 400, message: 'name or numeric id required' } }); return; }
+        const f = await dz('/search/artist?limit=20&q=' + encodeURIComponent(name));
+        const hit = pickArtist(f.data || [], name).artist;
+        if (!hit) { res.setHeader('Cache-Control', DAY); res.status(200).json({ artist: null, songs: [], total: 0 }); return; }
+        id = String(hit.id);
+      }
+      const SONGS_ALBUMS = 32, BATCH = 8;
+      const [art, top, albs] = await Promise.all([
+        dz('/artist/' + id), dz('/artist/' + id + '/top?limit=100'), dz('/artist/' + id + '/albums?limit=100'),
+      ]);
+      const mine = t => t && t.artist && String(t.artist.id) === id;
+      const SKIP = /^(intro|outro|interlude|skit|prelude|untitled|hidden track|bonus track)$|\bskit\b|\bcommentary\b|\bvoice ?memo\b/i;
+      const pool = new Map();   // raw title -> best popularity
+      let order = 0;
+      const take = (t, topAt) => {
+        const title = t.title_short || t.title || '';
+        const clean = SM.clean(title);
+        if (!clean || SKIP.test(clean)) return;
+        const pop = topAt != null ? 1e9 - topAt : (t.rank || 0);
+        const prev = pool.get(title);
+        if (!prev || prev.pop < pop) pool.set(title, { pop, n: prev ? prev.n : order++ });
+      };
+      (top.data || []).forEach((t, i) => {
+        const credited = mine(t) || (t.contributors || []).some(c => String(c.id) === id && /main/i.test(c.role || 'Main'));
+        if (credited) take(t, i);
+      });
+      const rel = (albs.data || []).filter(a => !NOT_STUDIO.test(a.title || '') && a.record_type !== 'compilation');
+      const rankType = a => (a.record_type === 'album' ? 0 : a.record_type === 'ep' ? 1 : 2);
+      rel.sort((a, b) => rankType(a) - rankType(b) || (b.fans || 0) - (a.fans || 0));
+      const heads = rel.slice(0, SONGS_ALBUMS);
+      let degraded = false;
+      for (let i = 0; i < heads.length; i += BATCH) {
+        const got = await Promise.all(heads.slice(i, i + BATCH).map(a =>
+          dz('/album/' + a.id + '/tracks?limit=200').catch(() => { degraded = true; return null; })));
+        got.forEach(j => ((j && j.data) || []).forEach(t => { if (mine(t)) take(t, null); }));
+      }
+      const ranked = [...pool.entries()].sort((a, b) => b[1].pop - a[1].pop || a[1].n - b[1].n).map(e => e[0]);
+      const songs = SM.dedupe(ranked);
+      res.setHeader('Cache-Control', degraded ? 'public, s-maxage=300' : WEEK);
+      res.status(200).json({
+        artist: { id: String(art.id), name: art.name },
+        songs, total: songs.length, releases: heads.length, degraded, source: 'deezer',
       });
       return;
     }

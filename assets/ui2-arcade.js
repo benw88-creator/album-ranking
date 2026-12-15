@@ -43,11 +43,7 @@
   var ART = {
     'war-card': function () {
       return '<span class="ax-fan">' + sleeve(6, 'f1') + sleeve(7, 'f2') + sleeve(8, 'f3') + '</span>' +
-        '<span class="ax-bids"><i>40</i><i>25</i><i class="q">?</i></span>';
-    },
-    'drop-card': function () {
-      return '<span class="ax-pull"><i class="ax-disc"></i>' + sleeve(17, 'd1') + '</span>' +
-        '<span class="ax-pips"><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i></span>';
+        '<span class="ax-bids"><i>1M</i><i>50K</i><i class="q">?</i></span>';
     },
     'ew-card': function () {
       return '<span class="ax-word"><i class="g">E</i><i class="y">A</i><i class="g">R</i><i>W</i><i class="o">?</i></span>';
@@ -65,28 +61,51 @@
     },
     'year-card': function () {
       return '<span class="ax-flap"><i>1</i><i>9</i><i class="hi">8</i><i class="hi">4</i></span>';
-    }
+    },
+    'imx-card': function () {
+      return '<span class="ax-imx"><i></i><i></i><i class="odd"></i><i></i></span>';
+    },
+    'timemachine-card': function () {
+      return '<span class="ax-tm"><i>1969</i><i class="gap">' + sleeve(21, 'tm1', 160) + '</i><i>1991</i></span>';
+    },
+    'chain-card': function () {
+      return '<span class="ax-cr"><b></b><s></s><b></b><s></s><b class="to"></b></span>';
+    },
+    'cw-card': function () {
+      // B-L-U-R across, R-I-F-F down from its last letter.
+      return '<span class="ax-cw"><i class="on">B</i><i class="on">L</i><i class="on">U</i><i class="on cur">R</i><i class="x"></i>' +
+        '<i class="x"></i><i class="x"></i><i class="x"></i><i>I</i><i class="x"></i>' +
+        '<i class="x"></i><i class="x"></i><i class="x"></i><i></i><i class="x"></i></span>';
+    },
+    'sr-card': function () { return '<span class="ax-chips"><i></i><i></i><i></i><i></i></span>'; }
   };
 
   /* Short lines that fit each bubble whole at every supported width (the cards' own
      longer sentences stay in the markup for the classic layout). */
   var TAG = {
-    'war-card': 'Five records, bid blind',
-    'drop-card': 'One record a day',
+    'war-card': 'Guess the searches, closest wins',
     'ew-card': 'Spell the record',
     'blitz-card': 'Ten sleeves, 60s',
     'hl-card': 'Your records, head to head',
     'tracklist-card': 'Name the album',
-    'year-card': 'Give or take one'
+    'year-card': 'Give or take one',
+    'imx-card': 'Odd one out',
+    'timemachine-card': 'Albums in order',
+    'chain-card': 'Artist to artist',
+    'cw-card': 'Today\u2019s grid',
+    'sr-card': 'One artist, 60s'
   };
 
-  /* The surviving dailies, read the way NavBadges and Home read them. */
+  /* The surviving dailies: the one count the nav badge and the Home tile use
+     (window.ArcadeToday, shell.js NavBadges), so all three always agree. */
   function toPlay() {
+    if (typeof window.ArcadeToday === 'function') { try { return window.ArcadeToday(); } catch (x) {} }
     var n = 0, known = 0;
     function add(fn) { try { var v = fn(); if (v !== undefined) { known++; if (!v) n++; } } catch (x) {} }
-    if (window.DropDaily) add(function () { return DropDaily.done(); });
     if (window.EarwormDaily) add(function () { return EarwormDaily.done(); });
     if (window.Blitz && Blitz.dailyDone) add(function () { return Blitz.dailyDone(); });
+    if (window.CrosswordDaily) add(function () { return CrosswordDaily.done(); });
+    if (window.SnipeDaily) add(function () { return SnipeDaily.done(); });
     return known ? n : -1;
   }
   function pill() {

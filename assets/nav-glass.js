@@ -255,7 +255,13 @@
     var selected = nav.querySelector('button.active[data-mode]');
     if (selected && !sync(selected, true) && window.positionNavIndicator) positionNavIndicator();
   }
-  if (window.ResizeObserver) new ResizeObserver(update).observe(nav);
+  // Next frame, coalesced: update() writes layout (sync/positionNavIndicator), and doing
+  // that inside the observer callback could re-trigger it in the same frame (WebKit then
+  // throws "ResizeObserver loop completed with undelivered notifications").
+  var roRaf = 0;
+  if (window.ResizeObserver) new ResizeObserver(function () {
+    if (!roRaf) roRaf = requestAnimationFrame(function () { roRaf = 0; update(); });
+  }).observe(nav);
   phone.addEventListener('change', update);
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) clearPress();

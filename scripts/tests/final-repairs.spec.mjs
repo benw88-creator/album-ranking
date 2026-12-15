@@ -63,32 +63,44 @@ test('Shop and About You scroll after the You dashboard, Back, rapid switches an
   await go('profile'); await go('rewards', 30); await go('profile', 30); await go('about', 600);
   await page.goBack(); await page.waitForTimeout(500); await go('rewards', 600);
   expect((await scrolls(page)).y).toBeGreaterThan(0);
-  // the static dashboards stay static
+  // You is one scrolling page (redesign 2026-12-11): no root lock, and its last card clears the nav
   await go('profile');
-  expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflowY)).toBe('hidden');
+  const you = await page.evaluate(() => { const se = document.scrollingElement; return { lock: getComputedStyle(document.documentElement).overflowY, room: se.scrollHeight - se.clientHeight }; });
+  expect(you.lock).not.toBe('hidden');
+  expect(you.room).toBeGreaterThan(0);
 });
 
-test('About You has no Passport; Passport still opens from You and Back returns there', async ({ page }) => {
+test('Music Passport lives in About You (1.0.2): opens from there and Back returns to About You', async ({ page }) => {
   await page.evaluate(() => goToView('about'));
   await page.waitForTimeout(800);
   await expect(page.locator('#view-about [data-pp-teaser]')).toHaveCount(0);
-  await expect(page.locator('#view-about [data-seg-go="passport"]')).toHaveCount(0);
+  await expect(page.locator('#view-about [data-seg-go="passport"]')).toHaveCount(1);
   await expect(page.locator('#view-about [data-seg-go="achievements"]')).toHaveCount(1);
   await page.evaluate(() => goToView('profile'));
-  await page.locator('[data-yd-go="passport"]').click();
+  await expect(page.locator('[data-yd-go="passport"]')).toHaveCount(0);
+  await page.evaluate(() => goToView('about'));
+  await page.locator('#view-about [data-seg-go="passport"]').click();
   await expect(page.locator('#view-passport')).toBeVisible();
-  await page.goBack();
-  await expect.poll(() => page.evaluate(() => window.currentMode)).toBe('profile');
+  await page.locator('#view-passport .back-btn').click();
+  await expect.poll(() => page.evaluate(() => window.currentMode)).toBe('about');
 });
 
-test('Replay is yearly only and keeps You lit', async ({ page }) => {
-  await page.evaluate(() => localStorage.setItem('vinal_replay_kind', 'week'));
+// Replay is off for this release (owner 2026-12-11; code in archive/replay/): no way in anywhere.
+test('Replay is unreachable: no tile, row, card, view, route or script', async ({ page }) => {
   await page.evaluate(() => goToView('profile'));
-  await page.locator('[data-yd-go="replay"]').click();
-  await expect(page.locator('#view-replay')).toBeVisible();
-  await expect(page.locator('#rp-home .rp-hero, #rp-home .rp-empty').first()).toBeVisible();
-  await expect(page.locator('#rp-home [data-rp-kind]')).toHaveCount(0);
-  await expect(page.locator('#modes button.active')).toHaveAttribute('data-mode', 'profile');
+  await page.waitForTimeout(600);
+  await expect(page.locator('[data-yd-go="replay"], [data-pf="replay"], [data-go="replay"], #view-replay, #rp-home-card, #rp-story, #rx')).toHaveCount(0);
+  expect(await page.evaluate(() => [typeof window.Replay, typeof window.RxReplay])).toEqual(['undefined', 'undefined']);
+  const before = await page.evaluate(() => window.currentMode);
+  await page.evaluate(() => goToView('replay'));
+  expect(await page.evaluate(() => window.currentMode)).toBe(before);
+  const more = page.locator('#pt-more');
+  if (await more.isVisible()) { await more.click(); await expect(page.locator('#pt-menu')).not.toContainText('Replay'); await page.keyboard.press('Escape'); }
+  await page.goto('/?replay=live#replay');
+  await page.waitForTimeout(1500);
+  expect(await page.evaluate(() => location.search + location.hash)).toBe('');
+  await expect(page.locator('#rx, #rp-story')).toHaveCount(0);
+  expect((await page.request.get('/replay.html')).status()).not.toBe(200);
 });
 
 test('the Rate record turns from where it is and settles on a whole turn', async ({ page }) => {

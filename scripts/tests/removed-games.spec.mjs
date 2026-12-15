@@ -54,8 +54,16 @@ for (const ui2 of [false, true]) for (const rights of ['', '&rights=apple']) {
     for (const id of GONE_IDS) expect(await page.evaluate(i => !!document.getElementById(i), id), id).toBe(false);
     await page.evaluate(() => goToView('games'));
     const cards = await page.locator('#games-grid .game-card').evaluateAll(n => n.map(c => c.id));
-    expect(cards).toEqual(expect.arrayContaining(['war-card', 'drop-card', 'ew-card', 'blitz-card', 'tracklist-card', 'year-card', 'hl-card']));
-    expect(cards.length).toBe(7);
+    expect(cards).toEqual(expect.arrayContaining(['war-card', 'ew-card', 'blitz-card', 'tracklist-card', 'year-card', 'hl-card', 'imx-card', 'timemachine-card', 'cw-card', 'sr-card']));
+    expect(cards.length).toBe(10);   // 1.0.2: + Imposter, Time Machine, Crossword, Song Rush (Chain Reaction retired 2026-12-10, Daily Drop removed, Music Millionaire removed 2026-12-13)
+    // Music Millionaire is removed (MM_RETIRED): no card, module, sheet, label, board or text. Its mm_* tables, RPCs and crate_mm_v1 stay, unread.
+    expect(cards).not.toContain('mm-card');
+    expect(await page.evaluate(() => [typeof window.openMillionaire, typeof window.MMDaily, !!document.getElementById('mm-modal'), 'millionaire' in GAME_LABELS, Boards.GAMES.some(g => g.g === 'millionaire')].join())).toBe('undefined,undefined,false,false,false');
+    expect(await page.locator('#view-games').innerText()).not.toMatch(/millionaire/i);
+    // Chain Reaction is retired (CHAIN_RETIRED): no card, no module, no text; its label stays for past plays.
+    expect(cards).not.toContain('chain-card');
+    expect(await page.evaluate(() => [typeof window.ChainReaction, !!document.getElementById('chainreaction'), GAME_LABELS.chain].join())).toBe('undefined,false,Chain Reaction');
+    expect(await page.locator('#view-games').innerText()).not.toMatch(/chain reaction/i);
     // Artist Charades is temporarily retired (CHARADES_RETIRED): no card, no Party heading, no module, no text.
     expect(cards).not.toContain('charades-card');
     expect(await page.evaluate(() => [typeof window.Charades, typeof window.openCharades, !!document.getElementById('charades')].join())).toBe('undefined,undefined,false');
@@ -72,7 +80,7 @@ for (const ui2 of [false, true]) for (const rights of ['', '&rights=apple']) {
     const errors = watch(page);
     await boot(page, '/?x=1' + rights, { ui2 });
     const keys = await page.evaluate(() => Boards.GAMES.map(g => g.g));
-    expect(keys).toEqual(['tracklist', 'year', 'blitz', 'drop', 'earworm', 'higherlower']);
+    expect(keys).toEqual(['tracklist', 'year', 'blitz', 'earworm', 'higherlower', 'imposter']);
     // A stale card or code path asking for a removed type opens nothing and throws nothing.
     await page.evaluate(() => {
       const g = document.createElement('div'); g.className = 'game-card'; g.dataset.game = 'cover'; g.id = 'ghost';
@@ -155,3 +163,50 @@ for (const ui2 of [false, true]) for (const rights of ['', '&rights=apple']) {
     expect(errors).toEqual([]);
   });
 }
+
+// 1.0.2: Daily Drop, Grooves, Memory Mosaic and Bid Wars Score mode are removed from the app.
+// Their data stays; nothing may lead to them, and an old route lands somewhere real.
+test.describe('1.0.2 removals', () => {
+  const WORDS = /daily drop|grooves?\b|memory mosaic|\bscore mode/i;
+
+  test('no entry point, label or count names them; data and shared pools are kept', async ({ page }) => {
+    const errors = watch(page);
+    await boot(page, '/?x=1', { ui2: true });
+    for (const view of ['home', 'games', 'wars', 'people', 'profile', 'foryou', 'rewards']) {
+      await page.evaluate(v => goToView(v), view);
+      await page.waitForTimeout(150);
+      const text = await page.evaluate(() => { const v = [...document.querySelectorAll('.view')].find(x => getComputedStyle(x).display !== 'none'); return v ? v.innerText : ''; });
+      expect(text, view).not.toMatch(WORDS);
+    }
+    const st = await page.evaluate(() => ({
+      card: !!document.getElementById('drop-card'), modal: !!document.getElementById('drop-modal'),
+      open: typeof window.openDailyDrop, daily: typeof window.DropDaily, boards: Boards.GAMES.some(g => g.g === 'drop'),
+      gate: Object.keys(UnlockGates).includes('drop-card'), pool: !!(window.VinalPool && VinalPool.albums.length && VinalPool.songs.length),
+      label: GAME_LABELS.drop, scoreMode: !!document.querySelector('[data-war-mode="market"]')
+    }));
+    expect(st).toEqual({ card: false, modal: false, open: 'undefined', daily: 'undefined', boards: false, gate: false, pool: true, label: 'Daily Drop', scoreMode: false });
+    // the More menu and the account menu say People, not People & Grooves
+    expect(await page.evaluate(() => document.body.innerHTML.includes('People &amp; Grooves'))).toBe(false);
+    expect(errors).toEqual([]);
+  });
+
+  test('old routes: grooves lands on People, ?groove= joins nothing, #drop and ?game=drop go Home, ?cal=mosaic opens the calendar', async ({ page }) => {
+    const errors = watch(page);
+    await boot(page, '/?x=1', { ui2: true });
+    await page.evaluate(() => goToView('grooves'));
+    expect(await page.evaluate(() => [window.currentMode, getComputedStyle(document.getElementById('view-grooves')).display])).toEqual(['people', 'none']);
+    for (const u of ['/?game=drop', '/#drop', '/#daily-drop', '/?groove=00000000-0000-0000-0000-000000000001']) {
+      await page.goto('about:blank');
+      await boot(page, u, { ui2: true });
+      await page.waitForTimeout(1800);   // the groove link is handled 1.5 s after boot
+      const w = await page.evaluate(() => ({ mode: window.currentMode, s: location.search, h: location.hash }));
+      expect(w.mode, u).toBe('home');
+      expect(w.s + w.h, u).not.toMatch(/drop|groove/);
+    }
+    await page.goto('about:blank');
+    await boot(page, '/?cal=mosaic', { ui2: true });
+    await expect(page.locator('#cal')).toBeVisible({ timeout: 8000 });
+    await expect(page.locator('.cal-pg-year')).toHaveCount(0);
+    expect(errors.filter(e => !/navigator\.vibrate/.test(e))).toEqual([]); // Chromium-only haptics notice
+  });
+});

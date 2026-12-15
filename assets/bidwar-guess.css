@@ -1,0 +1,75 @@
+/* Bid Wars, guess mode (1.0.2). Only inside #war-modal; legacy chip wars keep their own look. */
+#war-modal.wg-on .war-chips, #war-modal.wg-on .war-foot { display: none; }
+
+.wg { --wg-gold: var(--gold, #FFB340); display: flex; flex-direction: column; align-items: stretch; text-align: center; }
+.wg-dots { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0 0 14px; }
+.wg-dots i { width: 22px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.16); transition: background .25s; }
+.wg-dots i.done { background: rgba(255,255,255,.55); }
+.wg-dots i.now { background: var(--wg-gold); }
+.wg-dots span { margin-left: 6px; font-size: 12px; font-variant-numeric: tabular-nums; color: rgba(255,255,255,.5); }
+
+/* The record in your hand. The deck keeps its height so nothing jumps between records. */
+.wg-deck { position: relative; height: calc(min(56vw, 220px) + 58px); }
+.wg-card { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; }
+.wg-card.in { animation: wgIn .32s cubic-bezier(.2,.8,.2,1) backwards; }
+.wg-card.out { animation: wgOut .2s ease-in forwards; pointer-events: none; }
+@keyframes wgIn { from { opacity: 0; transform: translateX(36px) scale(.96); } }
+@keyframes wgOut { to { opacity: 0; transform: translateX(-36px) scale(.96); } }
+.wg-sl { position: relative; display: block; flex: none; overflow: hidden; background: #1c1c1e; border-radius: 10px; }
+.wg-card .wg-sl { width: min(56vw, 220px); aspect-ratio: 1; border-radius: 14px; box-shadow: 0 18px 40px -16px rgba(0,0,0,.8), inset 0 0 0 1px rgba(255,255,255,.06); }
+.wg-sl img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.wg-sl.sm { width: 44px; height: 44px; border-radius: 7px; }
+.wg-nm { margin-top: 14px; max-width: 100%; font: 700 19px/1.2 var(--font-display, inherit); letter-spacing: -.02em; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wg-ar { margin-top: 2px; max-width: 100%; font-size: 15px; color: rgba(255,255,255,.6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.wg-q { margin: 18px 0 2px; font: 600 16px/1.3 var(--font-body, inherit); color: #fff; }
+.wg-when { margin: 0; font-size: 12.5px; color: rgba(255,255,255,.5); }
+
+/* The guess: one big number you can type, and a slider for the order of magnitude. */
+.wg-num { display: block; margin: 14px auto 4px; }
+#war-modal .wg-num input { box-sizing: border-box; width: 100%; height: 64px; padding: 0 8px; border: 0; border-radius: 18px; background: rgba(255,255,255,.07);
+  font: 800 40px/64px var(--font-display, inherit); letter-spacing: -.035em; font-variant-numeric: tabular-nums; color: var(--wg-gold); text-align: center; caret-color: var(--wg-gold); outline: none; }
+#war-modal .wg-num input:focus { background: rgba(255,255,255,.1); box-shadow: inset 0 0 0 2px rgba(255,179,64,.45); }
+.wg-slide { position: relative; padding: 8px 0 22px; }
+.wg-range { -webkit-appearance: none; appearance: none; width: 100%; height: 28px; margin: 0; background: transparent; touch-action: pan-y; }
+.wg-range::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--wg-gold) var(--p, 50%), rgba(255,255,255,.14) var(--p, 50%)); }
+.wg-range::-moz-range-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--wg-gold) var(--p, 50%), rgba(255,255,255,.14) var(--p, 50%)); }
+.wg-range::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -11px; border-radius: 50%; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.5); }
+.wg-range::-moz-range-thumb { width: 28px; height: 28px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.5); }
+.wg-ticks { position: absolute; left: 14px; right: 14px; bottom: 0; height: 16px; }
+.wg-ticks span { position: absolute; transform: translateX(-50%); font-size: 11px; font-variant-numeric: tabular-nums; color: rgba(255,255,255,.42); }
+
+/* Waiting: your five guesses. */
+.wg-row { gap: 12px; }
+.wg-mine { margin-left: auto; font: 700 16px var(--font-display, inherit); font-variant-numeric: tabular-nums; color: #fff; }
+#war-mybids .wg-when { margin-top: 6px; text-align: center; }
+
+/* The reveal: the real number counts up; both guesses sit on one line beside it. */
+.war-rev.wg-res { display: block; padding: 12px 14px; }
+.wg-res-top { display: flex; align-items: center; gap: 12px; }
+.wg-res-top .war-rec-meta { flex: 1; min-width: 0; }
+.wg-real { margin-left: auto; text-align: right; flex: none; }
+.wg-real b { display: block; font: 800 21px/1.05 var(--font-display, inherit); letter-spacing: -.03em; font-variant-numeric: tabular-nums; color: var(--gold, #FFB340); }
+.wg-real small { font-size: 11px; color: rgba(255,255,255,.45); }
+.wg-line { position: relative; height: 2px; margin: 16px 6px 12px; border-radius: 1px; background: rgba(255,255,255,.14); }
+.wg-mk { position: absolute; top: 50%; left: var(--x); width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: rgba(255,255,255,.45); }
+.wg-mk.real { width: 4px; height: 18px; margin: -9px 0 0 -2px; border-radius: 2px; background: var(--gold, #FFB340); }
+.wg-mk.me { background: #fff; }
+.wg-mk.win { box-shadow: 0 0 0 3px rgba(48,209,88,.55); }
+.war-rev.wg-res .wg-mk { transition: left .7s cubic-bezier(.2,.8,.2,1) .15s; }
+.war-rev.wg-res:not(.in) .wg-mk:not(.real) { left: 50%; opacity: 0; }
+.wg-gs { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; font-variant-numeric: tabular-nums; color: rgba(255,255,255,.75); }
+.wg-gs span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wg-gs span.them { text-align: right; }
+.wg-gs em { font-style: normal; color: rgba(255,255,255,.45); margin-right: 2px; }
+.wg-gs small { color: rgba(255,255,255,.45); }
+.wg-gs span.win { color: #30D158; font-weight: 700; }
+.wg-gs span.win small { color: rgba(48,209,88,.8); font-weight: 600; }
+.wg-src { margin: 8px 0 0; font-size: 11px; color: rgba(255,255,255,.35); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+@media (prefers-reduced-motion: reduce) {
+  .wg-card.in, .wg-card.out { animation: none; }
+  .war-rev.wg-res .wg-mk { transition: none; }
+}
+html[data-motion="none"] .wg-card.in, html[data-motion="none"] .wg-card.out { animation: none; }
+html[data-motion="none"] .war-rev.wg-res .wg-mk { transition: none; }

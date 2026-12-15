@@ -1,0 +1,45 @@
+/* NUDGE (1.0.2, assets/notify.js session): the two "something is waiting"
+   indicators, and the Notifications settings sub-heads.
+
+   Calendar day pill (.cal-hb, assets/cal/cal.js): while today's song is
+   blank the gold rim breathes; once it is kept the class goes and so does
+   the motion. Missions (#dm-toggle): only while Discs are genuinely
+   claimable (.ready), a soft ring leaves the button every 2.6s; the claim
+   handler removes .ready the moment the last one is claimed. Both are
+   compositor-cheap (box-shadow on a 22px pill and a 32px button), stop when
+   the condition ends, and do nothing at all under reduced motion: the
+   system setting (unless Motion is set to Full in VINALL) or Motion: Reduced.
+   The selectors out-specify ui2-polish.css's `animation: none` resets. */
+@keyframes ndgRim {
+  0%, 100% { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold, #FFB340) 70%, transparent), 0 0 0 0 rgba(255, 179, 64, 0); }
+  50%      { box-shadow: inset 0 0 0 1px var(--gold, #FFB340), 0 0 9px 0 rgba(255, 179, 64, .30); }
+}
+@keyframes ndgRing {
+  0%   { box-shadow: 0 0 0 0 rgba(255, 179, 64, .42); }
+  70%  { box-shadow: 0 0 0 8px rgba(255, 179, 64, 0); }
+  100% { box-shadow: 0 0 0 8px rgba(255, 179, 64, 0); }
+}
+.cal-hb.due .cal-hb-f { animation: ndgRim 2.8s ease-in-out infinite; }
+html.u2 .u2-acts #dm-toggle.ready,
+.home-greet #dm-toggle.ready { animation: ndgRing 2.6s cubic-bezier(.2, .6, .35, 1) infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-motion="full"]) .cal-hb.due .cal-hb-f,
+  html:not([data-motion="full"]) .u2-acts #dm-toggle.ready,
+  html:not([data-motion="full"]) .home-greet #dm-toggle.ready { animation: none; }
+}
+html[data-motion="none"] .cal-hb.due .cal-hb-f,
+html[data-motion="none"] .u2-acts #dm-toggle.ready,
+html[data-motion="none"] .home-greet #dm-toggle.ready { animation: none; }
+
+/* Settings › Notifications (#nfy-settings, rendered by Notify.paintSettings):
+   iOS Settings' inset grouped list. The rows keep .set-row's switch, but in
+   here they are lines in one card, not a card each. */
+#nfy-settings .nfy-list { background: var(--u2-card, var(--surface-2)); border: 1px solid var(--u2-hair, var(--border)); border-radius: 22px; overflow: hidden; }
+#nfy-settings .nfy-list + .nfy-list { margin-top: 14px; }
+#nfy-settings .nfy-list .set-row,
+html.u2 #nfy-settings .nfy-list .set-row { background: none; border: 0; border-radius: 0; margin: 0; padding: 12px 18px; flex-direction: row; align-items: center; flex-wrap: nowrap; }
+#nfy-settings .nfy-list .set-row + .set-row { margin-top: 0; box-shadow: inset 0 .5px 0 var(--u2-hair, rgba(255, 255, 255, .12)); }
+#nfy-settings .nfy-list .set-note { margin-top: 1px; line-height: 1.35; }
+#nfy-settings .nfy-sub { margin: 20px 18px 7px; font-size: 13px; font-weight: 400; color: var(--text-dim, rgba(235, 235, 245, .6)); }
+#nfy-settings .nfy-foot { margin: 8px 18px 0; font-size: 12px; line-height: 1.4; color: var(--text-dim, rgba(235, 235, 245, .6)); }

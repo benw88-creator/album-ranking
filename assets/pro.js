@@ -42,8 +42,8 @@
   /* Pro is hidden until 1.02 (owner, 2026-12-05): no surface shows unless a tester opts in with ?pro=1
      (remembered; ?pro=0 clears). Production already ships surface() off. */
   var PREVIEW = (function () { try { var q = new URLSearchParams(location.search).get('pro'); if (q === '1') localStorage.setItem('vinall_pro', '1'); if (q === '0') localStorage.removeItem('vinall_pro'); return localStorage.getItem('vinall_pro') === '1'; } catch (e) { return false; } })();
-  // Production: Pro is OFF everywhere, native included (it ships in a later release). Lab host and localhost only.
-  function surface() { return !!LAB && !(window.Native && Native.on); } // capacitor://localhost also matches LAB, hence the Native check
+  /* Lab baseline 2026-12-09 = iOS 1.0.1 (6): Pro is OFF everywhere, ?pro=1 included, as in the shipped build. The 1.02 work is on archive/1.02-* and archive/lab-premium. */
+  function surface() { return false; }
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function calm() { return !!(window.motionReduced && motionReduced()); }

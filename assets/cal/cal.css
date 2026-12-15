@@ -1,0 +1,529 @@
+/* VINALL CALENDAR 1.0.2: art direction. True black, iOS greys, gold for the
+   one thing that matters on each screen. Every class is cal-*. Page changes
+   are opacity only; entrances use fill-mode backwards; reduced motion = none. */
+.cal, .cal-sheet {
+  --cal-ink: #fff; --cal-dim: rgba(235,235,245,.6); --cal-faint: rgba(235,235,245,.3); --cal-line: rgba(255,255,255,.08);
+  --cal-card: #111113; --cal-card2: #1c1c1e; --cal-gold: var(--gold, #FFB340);
+  --cal-st: var(--u2-safe-t, env(safe-area-inset-top, 0px)); --cal-sb: var(--u2-safe-b, env(safe-area-inset-bottom, 0px));
+}
+.cal {
+  position: fixed; inset: 0; z-index: 205; background: #000; color: var(--cal-ink);
+  font-family: var(--font-display, -apple-system, system-ui, sans-serif); -webkit-font-smoothing: antialiased;
+  opacity: 0; transition: opacity .32s ease; display: flex; flex-direction: column; overscroll-behavior: contain;
+}
+.cal.in { opacity: 1; }
+.cal.out { opacity: 0; pointer-events: none; }
+html.cal-on, html.cal-on body { overflow: hidden; }
+html.cal-on nav.modes { opacity: 0 !important; pointer-events: none !important; }
+/* an app prompt (Reward waiting, Unlocked…) already on screen steps aside while the Calendar is open: it would cover the bar and act behind it. Status toasts still show. */
+html.cal-on .nt-prompt { visibility: hidden; pointer-events: none; }
+.cal button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent; }
+.cal-bar { position: relative; z-index: 3; display: grid; grid-template-columns: 44px minmax(0,1fr) auto; align-items: center; gap: 8px;
+  padding: calc(var(--cal-st) + 12px) 16px 4px; background: linear-gradient(#000 60%, rgba(0,0,0,0)); }
+.cal-back { width: 44px; height: 44px; border: 0; border-radius: 22px; background: rgba(255,255,255,.1); display: grid; place-items: center; cursor: pointer; }
+.cal-back svg { width: 20px; height: 20px; }
+.cal-bar-t { text-align: center; font-weight: 600; font-size: 15px; color: var(--cal-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cal-done { border: 0; background: none; color: var(--cal-gold); font-weight: 600; font-size: 16px; padding: 8px 6px; cursor: pointer; }
+
+.cal-body { position: relative; flex: 1; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.cal-body::-webkit-scrollbar { display: none; }
+.cal-pg { padding: 4px 18px calc(var(--cal-sb) + 40px); animation: cal-fade .3s .06s ease both; }
+.cal-pg.still { animation: none; }
+.cal-pg.gone { position: absolute; left: 0; right: 0; top: 0; animation: cal-fadeout .16s ease both; pointer-events: none; }
+@keyframes cal-fade { from { opacity: 0; } }
+@keyframes cal-fadeout { to { opacity: 0; } }
+@keyframes cal-rise { from { opacity: 0; transform: translateY(10px); } }
+
+.cal-kick { margin: 0 0 6px; font-size: 12px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--cal-gold); }
+.cal-h2 { margin: 30px 2px 10px; font-size: 20px; font-weight: 700; letter-spacing: -.01em; }
+.cal-gold { color: var(--cal-gold); }
+.cal-muted { color: var(--cal-dim); margin: 0; font-size: 15px; line-height: 1.45; }
+.cal-sub { margin: 8px 0 0; color: var(--cal-dim); font-size: 15px; line-height: 1.4; }
+.cal-foot { margin: 28px 6px 0; text-align: center; color: var(--cal-faint); font-size: 13px; line-height: 1.45; }
+
+/* buttons */
+.cal-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; padding: 0 22px; border-radius: 25px; border: 0; font-weight: 700; font-size: 16px; cursor: pointer; transition: transform .15s ease, opacity .15s ease; }
+.cal-btn svg { width: 18px; height: 18px; }
+.cal-btn:active { transform: scale(.97); }
+.cal-btn-gold { background: var(--cal-gold); color: #000 !important; }
+.cal-btn-ghost { background: rgba(255,255,255,.1); color: #fff; }
+.cal-btn.locked { opacity: .9; }
+.cal-btn .cal-inf { margin-left: 6px; }
+.cal-link { border: 0; background: none; color: var(--cal-dim); font-weight: 600; font-size: 15px; padding: 12px; cursor: pointer; }
+.cal-ico { position: relative; width: 38px; height: 38px; border-radius: 19px; border: 0; background: rgba(255,255,255,.06); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.14); color: #fff; display: grid; place-items: center; cursor: pointer; }
+.cal-ico::after { content: ''; position: absolute; inset: -4px; }
+.cal-ico svg { width: 16px; height: 16px; }
+@media (hover: none) { .cal-ico:not([disabled]):active { transform: scale(.92); background: rgba(255,255,255,.12); } }
+.cal-ico[disabled] { opacity: .25; cursor: default; }
+.cal-chip { border: 0; border-radius: 16px; padding: 7px 14px; background: rgba(255,255,255,.08); font-weight: 600; font-size: 14px; cursor: pointer; }
+.cal-chip.on { background: #fff; color: #000; }
+.cal-inf { display: inline-flex; align-items: center; vertical-align: middle; padding: 0; background: none; color: #fff; line-height: 1; }
+.cal-inf .cal-inf-lk { width: 112px; height: auto; }
+.cal-btn .cal-inf .cal-inf-lk { width: 70px; }
+
+/* sleeves + discs */
+.cal-sl { position: relative; display: block; overflow: hidden; border-radius: 8px; background: linear-gradient(135deg, hsl(var(--h,40) 45% 32%), hsl(calc(var(--h,40) + 40) 40% 14%)); }
+.cal-sl img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.cal-sl-mono { position: absolute; inset: 0; display: grid; place-items: center; font-style: normal; font-weight: 800; color: rgba(255,255,255,.55); font-size: 40%; }
+.cal-disc { position: relative; display: block; border-radius: 50%; aspect-ratio: 1;
+  background: repeating-radial-gradient(circle at 50% 50%, #0e0e10 0 2px, #151518 2px 3.4px), #0e0e10;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.06), 0 18px 40px rgba(0,0,0,.6); }
+.cal-disc::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 30deg, transparent 0 12%, rgba(255,255,255,.09) 18%, transparent 26% 62%, rgba(255,255,255,.07) 68%, transparent 76%); }
+.cal-disc i { position: absolute; inset: 33%; border-radius: 50%; background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--c, #FFB340) 100%, #fff 18%), var(--c, #FFB340) 55%, color-mix(in srgb, var(--c, #FFB340) 70%, #000)); transition: background .4s ease; }
+.cal-disc i::after { content: ''; position: absolute; inset: 44%; border-radius: 50%; background: #000; }
+.cal-disc-ghost { width: 120px; margin: 0 auto 18px; opacity: .5; }
+.cal-disc-ghost i { background: rgba(255,255,255,.08); }
+
+/* ---------------- intro ---------------- */
+.cal-intro { min-height: calc(100vh - 140px); display: flex; flex-direction: column; justify-content: center; padding: 10px 6px 0; }
+.cal-intro-stack { position: relative; height: 150px; margin-bottom: 26px; }
+.cal-intro-stack span { position: absolute; top: 0; left: calc(var(--i) * 44px); width: 150px; height: 150px; border-radius: 50%;
+  background: radial-gradient(circle, var(--c) 0 18%, #000 18.5% 19.5%, transparent 20%), repeating-radial-gradient(circle, #0e0e10 0 2px, #17171a 2px 3.4px);
+  box-shadow: 0 16px 40px rgba(0,0,0,.7), inset 0 0 0 1px rgba(255,255,255,.07);
+  animation: cal-roll .9s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i) * 90ms); z-index: calc(10 - var(--i)); }
+@keyframes cal-roll { from { opacity: 0; transform: translateX(-60px) rotate(-120deg); } }
+.cal-intro-h { margin: 0 0 26px; font-size: clamp(38px, 11vw, 48px); line-height: 1.02; letter-spacing: -.035em; font-weight: 800; animation: cal-rise .7s .2s ease both; }
+.cal-intro-l { list-style: none; margin: 0 0 34px; padding: 0; display: grid; gap: 16px; }
+.cal-intro-l li { display: grid; gap: 2px; padding-left: 16px; border-left: 2px solid var(--cal-line); animation: cal-rise .6s ease both; animation-delay: calc(.4s + var(--i) * .12s); }
+.cal-intro-l b { font-size: 16px; }
+.cal-intro-l span { color: var(--cal-dim); font-size: 15px; }
+.cal-intro-cta { display: grid; gap: 4px; animation: cal-rise .6s .8s ease both; }
+
+/* ---------------- month (owner reference 2026-12-11) ----------------
+   Wordmark + title, the month row, the grid as bare tiles (a kept day is its sleeve in
+   its emotion's glow; today is gold), Song of the Day, three figures, Recently Changed,
+   This Week. Measured from the reference at 430pt. */
+.cal[data-s="month"].cal-root .cal-bar { display: none; }
+.cal[data-s="month"].cal-root .cal-pg-month { padding-top: calc(var(--cal-st) + 2px); }
+.cal-pg-month { padding-left: 14px; padding-right: 14px; }
+.cal-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 4px 1px 0; }
+.cal-brand { margin: 0; padding-top: 4px; font-size: 11px; font-weight: 700; line-height: 1; letter-spacing: .5em; color: #fff; }
+.cal-title { display: flex; align-items: center; gap: 9px; margin: 5px 0 0; font-size: 35px; font-weight: 800; line-height: 1; letter-spacing: -.02em; }
+/* the title carries a restrained glow in the equipped theme's accent (--gold is the theme colour) */
+.cal-title-t { text-shadow: 0 0 22px color-mix(in srgb, var(--gold, #FFB340) 30%, transparent); }
+/* the ∞ beside it is always VINALL ∞ gold (assets/inf), small and quiet; shown only where ∞ surfaces are */
+.cal-title-inf { display: block; width: 24px; height: 12px; margin-top: 4px; color: var(--inf-gold, #E3B86E); opacity: .78; filter: drop-shadow(0 0 5px rgba(227,184,110,.35)); }
+.cal-title-inf svg { display: block; width: 100%; height: 100%; }
+.cal-more { position: relative; flex: none; width: 32px; height: 32px; margin: 8px 2px 0 0; padding: 0; border: 0; border-radius: 16px; display: grid; place-items: center; cursor: pointer;
+  background: rgba(255,255,255,.04); box-shadow: inset 0 0 0 1px rgba(255,255,255,.16); color: #fff; }
+.cal-more::after { content: ''; position: absolute; inset: -7px -4px; }
+.cal-tacts { display: flex; gap: 8px; flex: none; }
+.cal-x svg { width: 15px; height: 15px; }
+.cal-more svg { width: 17px; height: 17px; }
+.cal-mnav { display: grid; grid-template-columns: 32px minmax(0,1fr) 32px; align-items: center; margin: 8px 0 0; }
+.cal-mnav .cal-ico[disabled] { opacity: .4; }
+.cal-mnav .cal-ico { width: 32px; height: 32px; border-radius: 16px; background: rgba(255,255,255,.04); box-shadow: inset 0 0 0 1px rgba(255,255,255,.15); }
+.cal-mnav .cal-ico svg { width: 15px; height: 15px; }
+.cal-mname { margin: 0; text-align: center; font-size: 24px; font-weight: 400; letter-spacing: -.015em; color: rgba(235,235,245,.6); white-space: nowrap; }
+.cal-mname b { font-weight: 700; color: #fff; }
+.cal-wd, .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0,1fr)); column-gap: 5px; }
+.cal-wd { margin: 12px 0 6px; }
+.cal-wd span { text-align: center; font-size: 12px; font-weight: 500; color: rgba(235,235,245,.55); }
+.cal-grid { row-gap: 5px; }
+.cal-c { position: relative; display: block; aspect-ratio: 1; padding: 0; border: 0; border-radius: 10px; background: rgba(255,255,255,.022); box-shadow: inset 0 0 0 1px rgba(255,255,255,.11); }
+.cal-c-n { position: absolute; left: 7px; top: 5px; z-index: 2; font-size: 12.5px; font-weight: 500; line-height: 1.2; color: rgba(255,255,255,.85); font-variant-numeric: tabular-nums; }
+.cal-c-pad { background: none; box-shadow: none; }
+.cal-c-open, .cal-c-miss { cursor: pointer; }
+.cal-c-today { background: rgba(255,179,64,.045); box-shadow: inset 0 0 0 1.5px var(--cal-gold), 0 0 14px -4px color-mix(in srgb, var(--cal-gold) 80%, transparent); }
+.cal-c-today .cal-c-n { color: var(--cal-gold); font-weight: 600; }
+.cal-c-on { background: none; box-shadow: none; cursor: pointer; animation: cal-pop .45s cubic-bezier(.2,.8,.2,1) backwards; animation-delay: calc(var(--i) * 12ms); }
+@keyframes cal-pop { from { opacity: 0; transform: scale(.86); } }
+.cal-c-sl { position: absolute !important; inset: 0; border-radius: inherit !important; }
+.cal-c-on .cal-sl:not(.cal-gl) { box-shadow: 0 0 0 1px rgba(255,255,255,.16); }
+/* the date on a sleeve sits on a small dark plate so it never fights the artwork */
+.cal-c-on .cal-c-n { left: 4px; top: 4px; min-width: 17px; height: 17px; padding: 0 4px; box-sizing: border-box; border-radius: 9px; display: grid; place-items: center; font-size: 11px; font-weight: 600; line-height: 1; color: #fff; background: rgba(0,0,0,.6); }
+.cal-c-today.cal-c-on .cal-c-n { color: var(--cal-gold); }
+.cal-c-star { position: absolute; right: 4px; top: 4px; z-index: 2; width: 12px; height: 12px; color: var(--cal-gold); filter: drop-shadow(0 1px 2px rgba(0,0,0,.9)); }
+.cal-c-star svg { width: 100%; height: 100%; display: block; }
+
+/* the emotion's glow: a rim and a soft light around the frame, nothing over the artwork */
+.cal-gl { box-shadow: 0 0 0 1.5px var(--c), 0 0 10px -1px color-mix(in srgb, var(--c) 75%, transparent), 0 0 22px -5px color-mix(in srgb, var(--c) 60%, transparent); }
+
+/* Song of the Day */
+.cal-sotd { position: relative; display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 10px; margin: 14px 0 0; padding: 9px 12px 9px 9px; border-radius: 16px; overflow: hidden; isolation: isolate;
+  background: radial-gradient(120% 150% at 0% 0%, color-mix(in srgb, var(--c) 15%, transparent), transparent 62%), linear-gradient(160deg, #17140f, #0c0b0a 72%);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 44%, transparent), 0 0 30px -12px color-mix(in srgb, var(--c) 50%, transparent);
+  animation: cal-fade .4s ease backwards; }
+.cal-sotd::before { content: ''; position: absolute; z-index: -1; right: -10%; bottom: -60%; width: 70%; height: 120%; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--c) 16%, transparent), transparent); pointer-events: none; }
+.cal-sotd::after { display: none; content: ''; position: absolute; z-index: -1; right: 16%; bottom: 17%; width: 36%; height: 1.5px; border-radius: 1px; transform: rotate(-17deg); transform-origin: right center; pointer-events: none;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--c) 85%, #fff) 75%, transparent); opacity: .6; filter: blur(.4px); box-shadow: 0 0 8px color-mix(in srgb, var(--c) 60%, transparent); }
+.cal-sotd-main { display: grid; grid-template-columns: 48px minmax(0,1fr); gap: 12px; align-items: center; min-width: 0; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; }
+.cal-sotd-sl { width: 48px; height: 48px; border-radius: 8px; }
+.cal-sotd .cal-gl { box-shadow: 0 0 0 1.5px var(--c), 0 0 10px -2px color-mix(in srgb, var(--c) 80%, transparent); }
+.cal-sotd-t { min-width: 0; }
+.cal-sotd-t small { display: block; font-size: 10px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--c); }
+.cal-sotd-t b { display: block; margin: 3px 0 1px; font-size: 15.5px; font-weight: 650; line-height: 1.2; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cal-sotd-t em { display: block; font-style: normal; font-size: 13px; color: rgba(235,235,245,.62); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cal-sotd-play { position: relative; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 18px; display: grid; place-items: center; cursor: pointer; color: #fff;
+  background: rgba(255,255,255,.06); box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); transition: transform .15s ease, background .2s ease; }
+.cal-sotd-play::after { content: ''; position: absolute; inset: -6px; }
+.cal-sotd-play svg { width: 14px; height: 14px; margin-left: 2px; }
+.cal-sotd-play.is-playing svg { margin-left: 0; }
+.cal-sotd-play.is-playing { background: rgba(255,255,255,.12); }
+.cal-sotd-play.is-loading { opacity: .55; }
+@media (hover: none) { .cal-sotd-play:active { transform: scale(.92); } }
+.cal-sotd-blank { display: grid !important; place-items: center; color: var(--cal-gold); background: rgba(255,179,64,.06) !important; box-shadow: inset 0 0 0 1.5px rgba(255,179,64,.5); }
+.cal-sotd-blank svg { width: 20px; height: 20px; }
+.cal-sotd-ask .cal-sotd-t b { font-size: 15.5px; }
+.cal-sotd-add { background: var(--cal-gold); color: #000; box-shadow: none; }
+.cal-sotd-add svg { margin: 0; width: 18px; height: 18px; }
+.cal-sotd-y { display: block; margin: 4px auto -6px; font-size: 14px; }
+
+/* three figures, hairline dividers, a hairline under */
+.cal-stats { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); margin: 18px 0 0; padding: 0 0 12px; border-bottom: .5px solid rgba(255,255,255,.15); }
+.cal-st { display: flex; align-items: center; justify-content: center; gap: 11px; min-width: 0; }
+.cal-st + .cal-st { box-shadow: inset 1px 0 0 rgba(255,255,255,.14); }
+.cal-st-ic { flex: none; width: 25px; height: 25px; display: grid; place-items: center; color: var(--cal-gold); }
+.cal-st-ic svg { width: 100%; height: 100%; display: block; }
+.cal-st:nth-child(2) .cal-st-ic { color: rgba(235,235,245,.78); }
+.cal-st > span { min-width: 0; font-size: 13.5px; line-height: 1.2; color: rgba(235,235,245,.62); white-space: nowrap; }
+.cal-st b { display: block; font-size: 22px; font-weight: 700; line-height: 1.08; letter-spacing: -.02em; color: #fff; font-variant-numeric: tabular-nums; }
+.cal-ring svg { transform: rotate(-90deg); }
+.cal-ring circle { fill: none; stroke: rgba(255,255,255,.13); stroke-width: 3.6; }
+.cal-ring .cal-ring-v { stroke: var(--cal-gold); stroke-linecap: round; animation: cal-ring .9s .15s cubic-bezier(.2,.8,.2,1) backwards; }
+@keyframes cal-ring { from { stroke-dasharray: 0 100; } }
+
+/* section heads */
+.cal-sh2 { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 22px 0 7px; }
+.cal-stats + .cal-sh2 { margin-top: 10px; }
+.cal-sh2 h2 { margin: 0; line-height: 1.2; font-size: 20px; font-weight: 700; letter-spacing: -.01em; }
+.cal-all { position: relative; display: inline-flex; align-items: center; gap: 5px; padding: 6px 0 6px 10px; border: 0; background: none; font-size: 15px; color: rgba(235,235,245,.85) !important; cursor: pointer; }
+.cal-all svg { width: 13px; height: 13px; color: rgba(235,235,245,.7); }
+
+/* Recently Changed rows (and the Song of the Week rows that share their shape) */
+.cal-chg-l { display: grid; gap: 8px; }
+.cal-chg { display: grid; grid-template-columns: 30px minmax(0,1fr) auto; align-items: center; gap: 14px; width: 100%; min-height: 48px; padding: 7px 10px 7px 12px; box-sizing: border-box; border: 0; border-radius: 14px;
+  background: #121214; box-shadow: inset 0 0 0 1px rgba(255,255,255,.075); text-align: left; cursor: pointer; }
+.cal-chg-ic { width: 30px; height: 30px; border-radius: 15px; display: grid; place-items: center; background: rgba(255,255,255,.06); color: rgba(235,235,245,.85); }
+.cal-chg-ic svg { width: 17px; height: 17px; }
+.cal-chg-t { min-width: 0; }
+.cal-chg-t b { display: block; line-height: 1.25; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cal-chg-t em { display: flex; align-items: center; gap: 6px; margin-top: 1px; line-height: 1.25; font-style: normal; font-size: 14px; color: rgba(235,235,245,.6); white-space: nowrap; }
+.cal-arr svg { display: block; width: 15px; height: 15px; }
+.cal-chg-ths { display: flex; align-items: center; gap: 6px; }
+.cal-chg-th { flex: none; width: 33px; height: 33px; border-radius: 4px; }
+.cal-chg-more { flex: none; min-width: 34px; height: 24px; margin-left: 3px; padding: 0 7px; box-sizing: border-box; border-radius: 8px; display: grid; place-items: center;
+  font-style: normal; font-size: 13px; font-weight: 600; color: #fff; background: rgba(255,255,255,.07); box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); }
+.cal-wkasks { margin-top: 12px; }
+.cal-wkask-ic { color: var(--cal-gold); background: rgba(255,179,64,.13); }
+.cal-wkask-ic svg { width: 15px; height: 15px; }
+.cal-wkask > svg { width: 14px; height: 14px; color: rgba(235,235,245,.35); }
+.cal-wkask .cal-chg-th { width: 33px; height: 33px; }
+@media (max-width: 400px) { .cal-chg { gap: 11px; } .cal-chg-th { width: 28px; height: 28px; } .cal-chg-ths { gap: 5px; } .cal-chg-more { min-width: 30px; } }
+
+/* This Week */
+.cal-wts { display: grid; grid-template-columns: repeat(7, minmax(0,1fr)); gap: 7px; }
+.cal-wt { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; padding: 0; border: 0; background: none; cursor: pointer; }
+.cal-wt .cal-wt-sl { position: relative; display: block; width: 100%; aspect-ratio: 1; height: auto; border-radius: 10px; }
+span.cal-wt-sl { display: grid !important; place-items: center; background: rgba(255,255,255,.025); box-shadow: inset 0 0 0 1px rgba(255,255,255,.13); color: rgba(235,235,245,.6); }
+span.cal-wt-sl svg { width: 19px; height: 19px; }
+.cal-wt-on .cal-sl:not(.cal-gl) { box-shadow: 0 0 0 1px rgba(255,255,255,.16); }
+.cal-wt-today span.cal-wt-sl { box-shadow: inset 0 0 0 1.5px var(--cal-gold), 0 0 14px -4px color-mix(in srgb, var(--cal-gold) 80%, transparent); color: var(--cal-gold); }
+.cal-wt small { font-size: 13.5px; color: rgba(235,235,245,.66); white-space: nowrap; }
+.cal-wt .cal-c-star { top: 3px; right: 3px; }
+@media (max-width: 400px) { .cal-wts { gap: 6px; } .cal-wt small { font-size: 12px; } }
+
+/* the ••• menu */
+.cal-menu { position: absolute; z-index: 6; top: calc(var(--cal-st) + 56px); right: 58px; min-width: 236px; padding: 0; border-radius: 14px; overflow: hidden;
+  background: rgba(40,40,44,.9); -webkit-backdrop-filter: blur(30px) saturate(1.6); backdrop-filter: blur(30px) saturate(1.6);
+  box-shadow: 0 22px 60px rgba(0,0,0,.6), inset 0 0 0 .5px rgba(255,255,255,.12);
+  opacity: 0; transform: scale(.9); transform-origin: top right; transition: opacity .16s ease, transform .22s cubic-bezier(.2,.9,.25,1); }
+.cal-menu.in { opacity: 1; transform: none; }
+.cal-menu button { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; min-height: 46px; padding: 0 16px; border: 0; background: none; color: #fff; font-size: 16px; text-align: left; cursor: pointer; }
+.cal-menu button + button { box-shadow: inset 0 .5px 0 rgba(255,255,255,.12); }
+.cal-menu svg { flex: none; width: 18px; height: 18px; color: rgba(235,235,245,.85); }
+@media (hover: none) { .cal-menu button:active { background: rgba(255,255,255,.08); } }
+@media (hover: hover) { .cal-menu button:hover { background: rgba(255,255,255,.06); } }
+
+.cal-empty { text-align: center; padding: 34px 18px; }
+.cal-empty b { display: block; font-size: 20px; letter-spacing: -.01em; margin-bottom: 6px; }
+.cal-empty p { margin: 0 auto 18px; max-width: 22em; color: var(--cal-dim); font-size: 15px; line-height: 1.45; }
+.cal-empty-m { margin-top: 14px; padding: 20px; border-radius: 20px; background: var(--cal-card); }
+.cal-empty-m p { margin-bottom: 0; }
+
+/* ---------------- day ---------------- */
+.cal-dh { padding: 6px 2px 0; }
+.cal-dh-c { text-align: center; }
+.cal-rec { width: min(64vw, 260px); aspect-ratio: 1; margin: 28px auto 0; }
+.cal-rec-sl { width: 100%; height: 100%; border-radius: 16px !important; box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 24px 60px rgba(0,0,0,.6); animation: cal-rise .5s ease both; }
+.cal-rec-sl.cal-gl { box-shadow: 0 0 0 2.5px var(--c), 0 0 26px -2px color-mix(in srgb, var(--c) 70%, transparent), 0 0 70px -12px color-mix(in srgb, var(--c) 60%, transparent); }
+.cal-dt { text-align: center; margin: 26px 0 0; padding: 0 8px; }
+.cal-dt h2 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -.02em; line-height: 1.12; }
+.cal-dt p { margin: 6px 0 0; color: var(--cal-dim); font-size: 16px; }
+.cal-dt p span { color: var(--cal-faint); }
+.cal-tags { display: flex; justify-content: center; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.cal-tags:empty { display: none; }
+.cal-tag { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 13px; background: rgba(255,255,255,.08); color: var(--cal-dim); font-size: 13px; font-weight: 600; }
+.cal-tag svg { width: 13px; height: 13px; }
+.cal-tag-gold { background: rgba(255,179,64,.16); color: var(--cal-gold); }
+.cal-sec { margin-top: 24px; }
+.cal-sec h3 { margin: 0 2px 10px; font-size: 13px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--cal-faint); }
+/* the emotion picker: two columns of eight */
+.cal-moods { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; margin-bottom: 16px; }
+.cal-mood { display: flex; align-items: center; gap: 11px; min-height: 46px; padding: 0 14px; border: 0; border-radius: 14px; background: #1a1a1c; box-shadow: inset 0 0 0 1px rgba(255,255,255,.06);
+  color: #fff; font-weight: 600; font-size: 15px; text-align: left; cursor: pointer; transition: background .2s ease, box-shadow .2s ease; }
+.cal-mood i { flex: none; width: 12px; height: 12px; border-radius: 6px; background: var(--c); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 16%, transparent); transition: box-shadow .2s ease; }
+.cal-mood[aria-checked="true"] { background: color-mix(in srgb, var(--c) 15%, #141416); box-shadow: inset 0 0 0 1.5px var(--c), 0 0 18px -8px var(--c); }
+.cal-mood[aria-checked="true"] i { box-shadow: 0 0 10px 1px var(--c); }
+.cal-note { display: block; width: 100%; box-sizing: border-box; height: 88px; padding: 13px 15px; border: 0; border-radius: 14px; background: #1a1a1c; box-shadow: inset 0 0 0 1px rgba(255,255,255,.06);
+  color: #fff; font: 400 16px/1.4 var(--font-display, system-ui); resize: none; outline: none; -webkit-appearance: none; appearance: none; scroll-margin: 24px; }
+.cal-note:focus { box-shadow: inset 0 0 0 1.5px rgba(255,179,64,.7); }
+.cal-note::placeholder { color: var(--cal-faint); }
+.cal-note-n { display: block; text-align: right; color: var(--cal-faint); font-size: 12px; margin-top: 4px; min-height: 14px; }
+/* the memory, read */
+.cal-tag-m { color: #fff; background: color-mix(in srgb, var(--c) 16%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 55%, transparent); }
+.cal-tag-m i { width: 8px; height: 8px; border-radius: 4px; background: var(--c); box-shadow: 0 0 8px var(--c); }
+.cal-memo { display: block; width: 100%; box-sizing: border-box; margin: 24px 0 0; padding: 16px 18px; border: 0; border-radius: 16px; background: #141416; box-shadow: inset 0 0 0 1px rgba(255,255,255,.07);
+  font: 500 17px/1.45 var(--font-display, system-ui); color: rgba(255,255,255,.92); white-space: pre-wrap; overflow-wrap: anywhere; text-align: left; }
+blockquote.cal-memo::before { content: none; display: block; margin-bottom: 6px; font-size: 11px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: rgba(235,235,245,.4); }
+.cal-memo-add { color: rgba(235,235,245,.4) !important; cursor: pointer; }
+.cal-acts-2 { grid-template-columns: repeat(2, minmax(0,1fr)); }
+.cal-acts-2 .cal-btn { min-height: 46px; padding: 0 14px; font-size: 15px; font-weight: 600; }
+.cal-btn-wide { grid-column: 1 / -1; }
+.cal-btn.is-playing { background: rgba(255,255,255,.16); }
+.cal-del { display: block; margin: 10px auto 0; }
+.cal-empty-sl { display: block; width: 96px; height: 96px; margin: 0 auto 18px; border-radius: 14px; background: rgba(255,255,255,.03); box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); }
+.cal-h2 small { font-size: .7em; font-weight: 500; color: var(--cal-faint); }
+.cal-rk-before { margin-top: 10px; }
+.cal-acts { display: grid; gap: 8px; margin-top: 26px; }
+.cal-dnav { display: grid; grid-template-columns: 38px minmax(0,1fr) 38px; align-items: center; margin-top: 26px; padding-top: 16px; border-top: 1px solid var(--cal-line); }
+.cal-dnav .cal-link { text-align: center; }
+
+/* ---------------- week ---------------- */
+.cal-crown { position: relative; display: grid; grid-template-columns: 116px minmax(0,1fr); gap: 16px; align-items: center; margin-top: 20px; padding: 16px; border-radius: 24px;
+  background: radial-gradient(120% 120% at 0% 0%, color-mix(in srgb, var(--c, #FFB340) 26%, transparent), transparent 65%), var(--cal-card); box-shadow: inset 0 0 0 1px rgba(255,179,64,.2); animation: cal-rise .5s ease both; }
+.cal-crown-sl, .cal-crown-disc { width: 116px; height: 116px; border-radius: 10px; box-shadow: 0 14px 34px rgba(0,0,0,.6); }
+.cal-crown-disc { border-radius: 50%; }
+.cal-crown small { display: flex; align-items: center; gap: 6px; color: var(--cal-gold); font-weight: 700; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; }
+.cal-crown small svg { width: 13px; height: 13px; }
+.cal-crown b { display: block; margin: 7px 0 3px; font-size: 21px; line-height: 1.15; letter-spacing: -.015em; }
+.cal-crown em { display: block; font-style: normal; color: var(--cal-dim); font-size: 15px; }
+.cal-crown .cal-link { padding: 8px 0 0; color: var(--cal-gold); }
+.cal-crown-ask { display: block; padding: 20px; }
+.cal-crown-ask b { font-size: 23px; }
+.cal-crown-ask .cal-btn { width: 100%; margin-top: 16px; }
+.cal-wrs { display: grid; gap: 6px; margin-top: 18px; }
+.cal-wr { display: grid; grid-template-columns: 44px 48px minmax(0,1fr) 22px; gap: 12px; align-items: center; width: 100%; min-height: 64px; padding: 8px 12px 8px 10px; border: 0; border-radius: 16px; background: var(--cal-card); text-align: left; cursor: pointer; box-sizing: border-box; }
+.cal-wr .cal-sl { width: 48px; height: 48px; border-radius: 7px; }
+.cal-wr-d { text-align: center; }
+.cal-wr-d b { display: block; font-size: 12px; color: var(--cal-faint); text-transform: uppercase; letter-spacing: .06em; }
+.cal-wr-d em { display: block; font-style: normal; font-size: 19px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.cal-wr-t { min-width: 0; }
+.cal-wr-t b, .cal-wr-t em { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cal-wr-t b { font-size: 15px; }
+.cal-wr-t em { font-style: normal; color: var(--cal-dim); font-size: 13px; }
+.cal-wr-fut, .cal-wr-miss, .cal-wr-open { grid-template-columns: 44px minmax(0,1fr) 22px; cursor: default; background: none; box-shadow: inset 0 0 0 1px var(--cal-line); }
+.cal-wr-open { cursor: pointer; }
+.cal-wr-fut .cal-wr-t em, .cal-wr-miss .cal-wr-t em { color: var(--cal-faint); }
+.cal-wr-dot { width: 8px; height: 8px; border-radius: 4px; background: var(--c); justify-self: center; }
+.cal-wr-crown, .cal-wr-add { width: 18px; height: 18px; color: var(--cal-gold); }
+.cal-wr-add { color: var(--cal-faint); }
+.cal-wr-crown svg, .cal-wr-add svg { width: 100%; height: 100%; display: block; }
+.cal-wr-star { box-shadow: inset 0 0 0 1.5px rgba(255,179,64,.55); background: radial-gradient(100% 140% at 0% 50%, color-mix(in srgb, var(--c) 18%, transparent), transparent 70%), var(--cal-card); }
+
+/* ---------------- recap + year ---------------- */
+.cal-mos { display: grid; grid-template-columns: repeat(7, minmax(0,1fr)); gap: 6px; margin-top: 20px; }
+.cal-mos i { position: relative; aspect-ratio: 1; border-radius: 10px; background: var(--c, rgba(255,255,255,.05)); animation: cal-pop .5s cubic-bezier(.2,.8,.2,1) backwards; }
+.cal-mos i[style] { background: linear-gradient(145deg, var(--c), color-mix(in srgb, var(--c) 55%, #000)); box-shadow: 0 0 14px color-mix(in srgb, var(--c) 30%, transparent); }
+.cal-mos i.pad { background: none; box-shadow: none; }
+.cal-mos i b { position: absolute; left: 5px; top: 3px; font-size: 11px; color: rgba(255,255,255,.3); }
+.cal-mos i[style] b { color: rgba(0,0,0,.55); }
+.cal-big { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; margin-top: 18px; }
+.cal-big span { color: var(--cal-dim); font-size: 12px; line-height: 1.3; }
+.cal-big b { display: block; color: #fff; font-size: 34px; font-weight: 800; letter-spacing: -.03em; }
+.cal-bar-m { display: flex; height: 14px; border-radius: 7px; overflow: hidden; gap: 2px; }
+.cal-bar-m i { background: var(--c); }
+.cal-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 12px; }
+.cal-legend span { display: inline-flex; align-items: center; gap: 6px; color: var(--cal-dim); font-size: 14px; }
+.cal-legend i { width: 9px; height: 9px; border-radius: 5px; background: var(--c); }
+.cal-legend b { color: #fff; }
+.cal-rep { margin: 0; font-size: 17px; color: var(--cal-dim); }
+.cal-rep b { color: #fff; }
+.cal-ynav { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+.cal-year { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 12px 10px; margin-top: 22px; }
+/* a column from the top: a block <button> centres its content vertically, so a five-week month sat 8px lower than a six-week one beside it */
+.cal-ym { display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; padding: 10px 8px 10px; border: 0; border-radius: 16px; background: var(--cal-card); text-align: left; cursor: pointer; }
+.cal-ym-fut { opacity: .45; cursor: default; }
+.cal-ym b { display: block; font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--cal-dim); margin: 0 0 8px 2px; }
+.cal-ym span { display: grid; grid-template-columns: repeat(7, minmax(0,1fr)); gap: 3px; }
+.cal-ym i { aspect-ratio: 1; border-radius: 50%; background: rgba(255,255,255,.07); }
+.cal-ym i.pad { background: none; }
+.cal-ym i[style] { background: var(--c); box-shadow: 0 0 6px color-mix(in srgb, var(--c) 50%, transparent); }
+
+/* ---------------- sheet (prompt + pick + share preview) ---------------- */
+.cal-sheet { position: fixed; inset: 0; z-index: 215; pointer-events: none; font-family: var(--font-display, -apple-system, system-ui, sans-serif); color: #fff; -webkit-font-smoothing: antialiased; }
+.cal-sheet.open { pointer-events: auto; }
+.cal-sheet button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent; }
+.cal-sheet-bg { position: absolute; inset: 0; background: rgba(0,0,0,.6); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); opacity: 0; transition: opacity .3s ease; }
+.cal-sheet.open .cal-sheet-bg { opacity: 1; }
+/* The sheet stands on the keyboard: --kb (index.html, one source: keyboardWillShow in the
+   app, visualViewport on the web) lifts it and shortens it over the keyboard's own 0.25s,
+   so the memory box never sits under the keys and nothing scrolls the page to find it. */
+.cal-sheet-p { position: absolute; left: 0; right: 0; bottom: var(--kb, 0px); max-height: calc(100% - var(--u2-safe-t, env(safe-area-inset-top, 0px)) - 24px - var(--kb, 0px)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; box-sizing: border-box;
+  padding: 10px 20px calc(var(--u2-safe-b, env(safe-area-inset-bottom, 0px)) + 18px); border-radius: 30px 30px 0 0; background: #101012; box-shadow: 0 -1px 0 rgba(255,255,255,.08), 0 -30px 80px rgba(0,0,0,.6);
+  transform: translateY(104%); transition: transform .42s cubic-bezier(.2,.9,.25,1), bottom .25s cubic-bezier(.2,.8,.25,1), max-height .25s cubic-bezier(.2,.8,.25,1); }
+body.kb-up .cal-sheet-p { padding-bottom: 14px; }
+.cal-sheet-p::-webkit-scrollbar { display: none; }
+.cal-sheet.open .cal-sheet-p { transform: none; }
+.cal-grab { display: block; width: 38px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.2); margin: 0 auto 16px; }
+.cal-sheet-c { display: flex; flex-direction: column; }
+.cal-sheet-c > * { animation: cal-fade .3s ease both; }
+.cal-sh-h { margin: 2px 0 6px; font-size: 30px; line-height: 1.06; font-weight: 800; letter-spacing: -.03em; }
+.cal-sh-sub { margin: 0 0 18px; color: var(--cal-dim, rgba(235,235,245,.6)); font-size: 15px; }
+.cal-sh-lbl { margin: 18px 2px 10px; font-size: 13px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: rgba(235,235,245,.36); }
+.cal-sh-lbl span { text-transform: none; letter-spacing: 0; font-weight: 500; }
+.cal-srch { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 0 16px; border: 0; border-radius: 16px; background: #1c1c1e; color: rgba(235,235,245,.6) !important; font-size: 16px; cursor: pointer; box-sizing: border-box; }
+.cal-srch svg { width: 19px; height: 19px; }
+.cal-chs { display: grid; gap: 4px; }
+.cal-chs-wk { margin-bottom: 14px; }
+.cal-ch { display: grid; grid-template-columns: 52px minmax(0,1fr) auto; gap: 12px; align-items: center; width: 100%; padding: 6px; border: 0; border-radius: 14px; background: none; text-align: left; cursor: pointer; transition: background .15s ease; }
+.cal-ch:active, .cal-ch.on { background: rgba(255,255,255,.08); }
+.cal-ch .cal-sl { width: 52px; height: 52px; border-radius: 7px; }
+.cal-ch > span { min-width: 0; }
+.cal-ch b, .cal-ch em { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cal-ch b { font-size: 16px; }
+.cal-ch em { font-style: normal; color: rgba(235,235,245,.6); font-size: 14px; }
+.cal-ch-star { width: 20px; height: 20px; color: rgba(255,179,64,.7); margin-right: 6px; }
+.cal-ch-star svg { width: 100%; height: 100%; display: block; }
+.cal-sh-later { align-self: center; margin-top: 8px; }
+/* the editor's head: the sleeve (in its emotion's glow) beside the song */
+.cal-press { display: grid; grid-template-columns: 84px minmax(0,1fr); gap: 16px; align-items: center; margin: 4px 0 2px; }
+.cal-press-sl { width: 84px; height: 84px; border-radius: 12px !important; box-shadow: 0 0 0 1px rgba(255,255,255,.08); transition: box-shadow .35s ease; }
+.cal-press-sl.cal-gl { box-shadow: 0 0 0 2px var(--c), 0 0 16px -2px color-mix(in srgb, var(--c) 80%, transparent), 0 0 34px -8px color-mix(in srgb, var(--c) 60%, transparent); }
+.cal-press.kept .cal-press-sl { animation: cal-kept .8s ease both; }
+@keyframes cal-kept { 40% { transform: scale(1.05); } }
+.cal-press-t { min-width: 0; }
+.cal-press-t b { display: -webkit-box; font-size: 20px; font-weight: 700; line-height: 1.15; letter-spacing: -.015em; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.cal-press-t em { display: block; margin-top: 3px; font-style: normal; font-size: 15px; color: rgba(235,235,245,.6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cal-press-back { display: inline-block; padding: 8px 0 0; font-size: 14px; color: var(--cal-gold) !important; }
+.cal-sheet .cal-btn { width: 100%; font-weight: 700; font-size: 16px; }
+.cal .cal-link, .cal-sheet .cal-link { color: var(--cal-dim); }
+.cal-sheet .cal-press-go { margin-top: 10px; }
+.cal-card { margin: 6px auto 16px; width: min(64vw, 290px); aspect-ratio: 9 / 16; border-radius: 18px; overflow: hidden; background: #000; box-shadow: 0 24px 60px rgba(0,0,0,.7), 0 0 0 1px rgba(255,255,255,.08); }
+.cal-card img { display: block; width: 100%; height: 100%; }
+.cal-sheet-card .cal-kick { text-align: center; }
+.cal-card-save { align-self: center; }
+
+/* ---------------- entry points ---------------- */
+/* Home day pill (owner 2026-12-11): a quiet plate beside the wordmark, the day widely
+   spaced, a 1px rim in the equipped theme's accent (--gold is themed, so a theme change
+   repaints it with no script). No bindings, no halo, no motion. While today is blank the rim
+   is at full strength; once kept it settles to a faint line. Nothing sits outside the plate. Letters are
+   flex items on a fixed track, so every day fills the same optical width on any font. */
+.cal-hb { --hb-w: 98px; --hb-h: 22px; position: relative; flex: none; display: grid; place-items: center; width: var(--hb-w); height: 44px;
+  margin: 0 auto 0 11px; padding: 0; border: 0; background: none; color: #fff; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  transition: transform .2s cubic-bezier(.2,.8,.2,1); }
+.cal-hb-p { position: relative; display: block; width: 100%; height: var(--hb-h); }
+.cal-hb-f { position: absolute; inset: 0; border-radius: 7px; display: grid; place-items: center; background: rgba(255,255,255,.045);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold, #FFB340) 34%, transparent); transition: box-shadow .4s ease; }
+.cal-hb.due .cal-hb-f { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold, #FFB340) 85%, transparent); }
+.cal-hb-d { position: relative; display: flex; justify-content: space-between; width: min(calc(var(--hb-w) - 18px), calc(var(--n, 6) * 1.2em));
+  font: 600 clamp(9px, 2.5vw, 10.5px)/1 var(--font-display, system-ui); color: rgba(255,255,255,.92); }
+@media (hover: none) { .cal-hb:active { transform: scale(.95); transition-duration: .08s; } }
+@media (hover: hover) { .cal-hb:hover .cal-hb-f { background: rgba(255,255,255,.08); } }
+.cal-hb:focus-visible { outline: none; }
+.cal-hb:focus-visible .cal-hb-f { box-shadow: 0 0 0 2px #000, 0 0 0 3.5px var(--gold, #FFB340); }
+@media (prefers-reduced-motion: reduce) { .cal-hb, .cal-hb * { transition: none !important; } }
+/* You page: the Calendar, with today's and this week's song one tap away */
+.cal-you { box-sizing: border-box; width: calc(100% - 32px); margin: 12px 16px; padding: 4px 6px 6px; border-radius: 20px; background: #111113; color: #fff; font-family: var(--font-display, system-ui); }
+.cal-you button { font: inherit; color: inherit; border: 0; background: none; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.cal-you-h { display: grid; grid-template-columns: 40px minmax(0,1fr) 16px; gap: 12px; align-items: center; width: 100%; padding: 8px 8px 10px; }
+.cal-you-ic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: rgba(255,179,64,.14); color: var(--gold, #FFB340); }
+.cal-you-ic svg { width: 22px; height: 22px; }
+.cal-you-t { min-width: 0; }
+.cal-you-t b { display: block; font-size: 16px; }
+.cal-you-t em { display: block; font-style: normal; color: rgba(235,235,245,.6); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cal-you-h > svg { width: 16px; height: 16px; color: rgba(235,235,245,.3); }
+/* today and this week as full-width rows under the strip, divided by hairlines (owner reference 1.0.2) */
+.cal-you-qs { display: grid; grid-template-columns: minmax(0,1fr); gap: 0; margin: 0 8px; border-top: 1px solid rgba(255,255,255,.07); }
+.cal-you .cal-you-q { display: grid; grid-template-columns: 44px minmax(0,1fr); gap: 12px; align-items: center; min-width: 0; padding: 10px 0; border-radius: 0; background: none; }
+.cal-you .cal-you-q + .cal-you-q { border-top: 1px solid rgba(255,255,255,.07); }
+.cal-you-sl { width: 44px; height: 44px; border-radius: 8px; }
+.cal-you-add { display: grid !important; place-items: center; color: var(--gold, #FFB340); background: rgba(255,179,64,.08) !important; box-shadow: inset 0 0 0 1px rgba(255,179,64,.35); }
+.cal-you-add svg { width: 18px; height: 18px; }
+.cal-you-qt { min-width: 0; }
+.cal-you-qt small { display: block; font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: rgba(235,235,245,.45); }
+.cal-you-qt b { display: block; margin-top: 1px; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cal-you-qt em { display: block; font-style: normal; font-size: 12px; color: rgba(235,235,245,.6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (hover: hover) { .cal-wr:hover, .cal-chg:hover, .cal-you-h:hover, .cal-you-q:hover { filter: brightness(1.12); } }
+@media (hover: none) { .cal-wr:active, .cal-chg:active, .cal-you-h:active, .cal-you-q:active, .cal-c:active, .cal-wt:active { filter: brightness(1.2); } }
+/* Apple's courtesy credit for a playing preview stays above the Calendar */
+html.cal-on .am-pill { z-index: 210; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cal, .cal *, .cal-sheet, .cal-sheet * { animation: none !important; transition: none !important; }
+}
+/* the ∞ chip keeps its own size wherever it sits (card titles style every <b>) */
+.cal .cal-inf b, .cal-pcard-t .cal-inf b { display: inline; margin: 0; font-size: 11px; font-weight: 800; letter-spacing: .02em; line-height: 1; }
+.cal-pcard-t small .cal-inf { vertical-align: middle; }
+
+/* ---------------- your charts: Top 5 / Top 10 history (cal.js noteTops) ---------------- */
+.cal-rk { margin-top: 10px; padding: 14px 14px 10px; border-radius: 18px; background: var(--cal-card); }
+.cal-rk + .cal-rk { margin-top: 10px; }
+.cal-rk-h { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 0 2px 6px; }
+.cal-rk-h b { font-size: 15px; }
+.cal-rk-h em { font-style: normal; font-size: 13px; color: var(--cal-dim); white-space: nowrap; }
+.cal-rk ol, .cal-pl-l { list-style: none; margin: 0; padding: 0; }
+.cal-rk-r { display: grid; grid-template-columns: 22px 40px minmax(0,1fr) auto; gap: 10px; align-items: center; min-height: 52px; }
+.cal-rk-r + .cal-rk-r { border-top: .5px solid var(--cal-line); }
+.cal-rk-n { text-align: center; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--cal-dim); }
+.cal-rk-r .cal-sl { width: 40px; height: 40px; border-radius: 6px; }
+.cal-rk-t { min-width: 0; }
+.cal-rk-t b, .cal-rk-t em { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cal-rk-t b { font-size: 15px; font-weight: 600; }
+.cal-rk-t em { font-style: normal; font-size: 13px; color: var(--cal-dim); }
+.cal-rk-mv { min-width: 30px; text-align: right; font-style: normal; font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; color: var(--cal-faint); }
+.cal-rk-up { color: #30d158; }
+.cal-rk-dn { color: rgba(235,235,245,.6); }
+.cal-rk-new { color: var(--cal-gold); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
+.cal-rk-out { margin: 6px 2px 2px; padding-top: 10px; border-top: .5px solid var(--cal-line); font-size: 13px; color: var(--cal-dim); line-height: 1.45; }
+.cal-rk-out span { display: block; font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--cal-faint); margin-bottom: 2px; }
+.cal-rk-out b { font-weight: 600; color: rgba(235,235,245,.8); }
+.cal-rk-link { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; margin-top: 10px; padding: 14px; border: 0; border-radius: 16px; background: var(--cal-card); text-align: left; font-size: 15px; font-weight: 600; cursor: pointer; }
+.cal-rk-link svg, .cal-rkd > svg { flex: none; width: 16px; height: 16px; color: var(--cal-faint); }
+.cal-rkd .cal-wk-l { min-width: 0; }
+.cal-rkd .cal-wk-l em { display: block; }
+.cal-dh .cal-sub { margin: 6px 0 0; color: var(--cal-dim); font-size: 14px; }
+.cal-crown-acts { display: flex; flex-wrap: wrap; gap: 0 18px; }
+/* the place sheet */
+.cal-pl-song { display: grid; grid-template-columns: 52px minmax(0,1fr); gap: 12px; align-items: center; margin: 4px 0 16px; }
+.cal-pl-song .cal-sl { width: 52px; height: 52px; border-radius: 7px; }
+.cal-pl-song > span { min-width: 0; }
+.cal-pl-song b, .cal-pl-song em { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cal-pl-song b { font-size: 18px; }
+.cal-pl-song em { font-style: normal; color: rgba(235,235,245,.6); font-size: 14px; }
+.cal-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 2px; border-radius: 10px; background: rgba(118,118,128,.24); }
+.cal-seg button { min-height: 34px; border: 0; border-radius: 8px; background: none; color: #fff; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.cal-seg button[aria-selected="true"] { background: #636366; box-shadow: 0 2px 6px rgba(0,0,0,.25); }
+.cal-pl-b { display: flex; flex-direction: column; min-height: 120px; }
+.cal-pl-wait { padding: 24px 0; text-align: center; }
+.cal-pl-pos { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+.cal-pl-pos .cal-chip { min-width: 44px; min-height: 36px; color: #fff; font-variant-numeric: tabular-nums; }
+.cal-pl-pos .cal-chip.on { background: var(--cal-gold); color: #000; }
+.cal-pl-l { padding: 2px 12px; border-radius: 16px; background: var(--cal-card, #111113); }
+.cal-pl-l .cal-rk-r { grid-template-columns: 22px 40px minmax(0,1fr); min-height: 48px; }
+.cal-pl-me .cal-rk-n, .cal-pl-me .cal-rk-t b { color: var(--cal-gold); }
+.cal-pl-out { opacity: .5; }
+.cal-pl-out .cal-rk-t b { text-decoration: line-through; text-decoration-thickness: 1px; }
+.cal-pl-note { margin: 14px 2px 12px; font-size: 14px; color: rgba(235,235,245,.6); min-height: 1.4em; }
+.cal-pl-note b { color: #fff; font-weight: 600; }
+.cal-pl-go:disabled { opacity: .45; }
+.cal-pl-x { align-self: center; }
+/* the decision stays in reach on a ten-song list: note, button and Cancel pinned to the sheet foot */
+.cal-pl-f { position: sticky; bottom: calc(-1 * (var(--cal-sb) + 18px)); z-index: 2; display: flex; flex-direction: column; margin: 0 -20px calc(-1 * (var(--cal-sb) + 18px)); padding: 6px 20px calc(var(--cal-sb) + 10px);
+  background: linear-gradient(rgba(16,16,18,0), #101012 22px); }
+/* The root month has no bar: a black band under the status bar keeps scrolled tiles off the clock and island. */
+.cal[data-s="month"].cal-root::before { content: ''; position: absolute; z-index: 4; left: 0; right: 0; top: 0; height: var(--cal-st); pointer-events: none; background: linear-gradient(#000 55%, rgba(0,0,0,.85) 80%, rgba(0,0,0,0)); }
+/* This week strip on the You card (2026-12-11): seven equal columns, a kept day is its sleeve */
+.cal-you-wk { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; padding: 2px 8px 12px; }
+.cal-you .cal-you-d { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; padding: 0; text-align: center; }
+.cal-you-d small { font-size: 11px; font-weight: 600; letter-spacing: .02em; color: rgba(235,235,245,.4); }
+.cal-you-d.is-today small { color: var(--gold, #FFB340); }
+.cal-you-d .cal-you-ds, .cal-you-de { display: grid; place-items: center; width: 100%; aspect-ratio: 1; border-radius: 9px; box-sizing: border-box; }
+.cal-you-de { background: rgba(255,255,255,.05); color: rgba(235,235,245,.4); }
+.cal-you-de svg { width: 14px; height: 14px; }
+.cal-you-d.is-today:not(.is-kept) .cal-you-de { background: rgba(255,179,64,.1); color: var(--gold, #FFB340); box-shadow: inset 0 0 0 1.5px rgba(255,179,64,.55); }
+.cal-you-d.is-future .cal-you-de, .cal-you-d.is-closed .cal-you-de { background: rgba(255,255,255,.025); }
+.cal-you-d[disabled] { cursor: default; }
+/* the day's emotion as a quiet rim outside the frame (never over the sleeve); the strip is small, so no bloom */
+.cal-you-wk .cal-gl { box-shadow: 0 0 0 1.5px var(--c); }

@@ -19,7 +19,7 @@
   var pending = new Map(), closeTimer;
   var _cache = Object.create(null);            // skey -> { at, rows, profs, liked }
   var _active = null;         // { card, item }
-  var _sheet = null, _sort = 'top', _sending = false;
+  var _sheet = null, _sort = 'new', _sending = false;   // private notes: newest first
   var _off = false;           // migration missing → stay quiet
 
   function $(s, r) { return (r || document).querySelector(s); }
@@ -94,10 +94,12 @@
   }
   async function fetchThread(key) {
     var client = sb(), u = me();
-    if (!client || _off) return { at: Date.now(), rows: [], profs: {}, liked: {} };
+    // Private notes (1.0.2): only your own rows. RLS enforces it
+    // (20261210180000_song_notes_private); the filter keeps an admin's view personal too.
+    if (!client || _off || !u) return { at: Date.now(), rows: [], profs: {}, liked: {} };
     var [res] = await Promise.all([
       client.from('song_comments').select('id,user_id,body,likes,created_at,hidden')
-      .eq('song_key', key).order('created_at', { ascending: false }).limit(200),
+      .eq('song_key', key).eq('user_id', u.id).order('created_at', { ascending: false }).limit(200),
       window.loadBlocks ? loadBlocks() : null
     ]);
     if (res.error) {
@@ -136,9 +138,9 @@
     var pr = data.profs[r.user_id], name = pr ? pr.username : 'someone';
     peek.innerHTML = (pr && window.Avatar ? Avatar.html({ id: r.user_id, username: pr.username, avatar_url: pr.avatar_url }) : (pr && pr.avatar_url ? '<img src="' + e(pr.avatar_url) + '" alt="" loading="lazy" onerror="this.remove()">' : '')) +
       '<b></b><span></span>' + (n > 1 ? '<em>+' + (n - 1) + '</em>' : '');
-    peek.querySelector('b').textContent = name;
+    peek.querySelector('b').textContent = 'Your note';
     peek.querySelector('span').textContent = soften(r.body);
-    peek.setAttribute('aria-label', n + (n === 1 ? ' comment' : ' comments') + '. Open comments');
+    peek.setAttribute('aria-label', n + (n === 1 ? ' private note' : ' private notes') + '. Open your notes');
     if (peek.hidden) { peek.hidden = false; requestAnimationFrame(function () { peek.classList.add('on'); }); }
   }
 
@@ -161,15 +163,15 @@
         '<div class="sc-grab" aria-hidden="true"></div>' +
         '<div class="sc-top">' +
           '<img class="sc-art" alt="">' +
-          '<div class="sc-ttl"><h2 id="sc-h">Comments</h2><p class="sc-song"></p></div>' +
-          '<button class="modal-close sc-x" type="button" aria-label="Close comments">&times;</button>' +
+          '<div class="sc-ttl"><h2 id="sc-h">Your notes</h2><p class="sc-song"></p></div>' +
+          '<button class="modal-close sc-x" type="button" aria-label="Close notes">&times;</button>' +
         '</div>' +
-        '<div class="sc-sort" role="tablist">' +
+        '<div class="sc-sort" role="tablist" style="display:none">' +
           '<button data-sort="top" role="tab">Top</button><button data-sort="new" role="tab">Newest</button>' +
         '</div>' +
         '<div class="sc-list" aria-live="polite"></div>' +
         '<form class="sc-form" autocomplete="off">' +
-          '<div class="sc-field"><textarea rows="1" maxlength="' + MAX + '" placeholder="Add a comment…" aria-label="Write a comment"></textarea><span class="sc-left"></span></div>' +
+          '<div class="sc-field"><textarea rows="1" maxlength="' + MAX + '" placeholder="Add a private note…" aria-label="Write a private note"></textarea><span class="sc-left"></span></div>' +
           '<button type="submit" class="sc-send" aria-label="Post comment"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12.6 2-12.6 2z" fill="currentColor"/></svg></button>' +
         '</form>' +
         '<div class="sc-err" role="status"></div>' +
@@ -216,7 +218,7 @@
     var art = m.querySelector('.sc-art'); if (item.art) { art.src = item.art; art.hidden = false; } else art.hidden = true;
     m.querySelector('.sc-song').textContent = (item.title || '') + (item.artist ? ' · ' + item.artist : '');
     m.querySelector('.sc-err').textContent = '';
-    var ta = m.querySelector('textarea'); ta.placeholder = me() ? 'Add a comment…' : 'Log in to comment';
+    var ta = m.querySelector('textarea'); ta.placeholder = me() ? 'Add a private note…' : 'Log in to keep notes';
     if (_cache[item.skey]) renderList();
     else m.querySelector('.sc-list').innerHTML = '<div class="sc-loading"><i></i><i></i><i></i></div>';
     // Escape and the back button close modals by removing `open` alone, so
@@ -253,12 +255,12 @@
     _sheet.querySelectorAll('[data-sort]').forEach(function (b) { b.classList.toggle('on', b.dataset.sort === _sort); b.setAttribute('aria-selected', String(b.dataset.sort === _sort)); });
     var d = _cache[_openItem.skey] || { rows: [], profs: {}, liked: {} };
     var h = _sheet.querySelector('#sc-h');
-    h.textContent = d.rows.length ? 'Comments · ' + d.rows.length : 'Comments';
+    h.textContent = 'Your notes';
     var list = _sheet.querySelector('.sc-list'), u = me();
     if (_off) { list.innerHTML = '<div class="sc-empty"><b>Not switched on yet</b><span>Comments are coming soon.</span></div>'; return; }
     if (!d.rows.length) {
-      list.innerHTML = '<div class="sc-empty"><span class="sc-empty-mark" aria-hidden="true"></span><b>No comments yet</b><span>' +
-        'No comments yet.</span></div>';
+      list.innerHTML = '<div class="sc-empty"><span class="sc-empty-mark" aria-hidden="true"></span><b>Your notes on this song</b><span>' +
+        'Only you can see them.</span></div>';
       return;
     }
     list.innerHTML = sorted(d).map(function (r, k) {
@@ -272,7 +274,7 @@
           '<p>' + e(soften(r.body)) + '</p>' +
         '</div>' +
         '<div class="sc-acts">' +
-          '<button class="sc-like' + (d.liked[r.id] ? ' on' : '') + '" data-clike="' + r.id + '"' + (mine ? ' disabled' : '') + ' aria-label="Like comment">' +
+          '<button class="sc-like' + (d.liked[r.id] ? ' on' : '') + '" data-clike="' + r.id + '"' + (mine ? ' disabled style="display:none"' : '') + ' aria-label="Like comment">' +
             '<svg viewBox="0 0 24 24" width="15" height="15"><path d="M12 20.6s-7.6-4.5-10.2-9C.3 8.6 1 5.4 3.7 4.1c2-.9 4.3-.3 5.7 1.4l2.6 3.1 2.6-3.1c1.4-1.7 3.7-2.3 5.7-1.4 2.7 1.3 3.4 4.5 1.9 7.5-2.6 4.5-10.2 9-10.2 9Z"/></svg>' +
             '<span>' + (r.likes || '') + '</span></button>' +
           '<button class="sc-more" data-cmore="' + r.id + '" aria-label="More">•••</button>' +
@@ -339,7 +341,7 @@
     var u = me(), mine = u && u.id === row.user_id, pr = d.profs[row.user_id];
     if (!window.ask) return;
     if (mine) {
-      var yes = await ask({ title: 'Delete comment?', body: '“' + e(row.body.slice(0, 80)) + '”', confirm: 'Delete comment', danger: true });
+      var yes = await ask({ title: 'Delete note?', body: '“' + e(row.body.slice(0, 80)) + '”', confirm: 'Delete note', danger: true });
       if (!yes) return;
       var r = await sb().from('song_comments').delete().eq('id', id);
       if (!r.error) { d.rows = d.rows.filter(function (x) { return x.id !== id; }); renderList(); }

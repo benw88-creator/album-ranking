@@ -330,5 +330,35 @@
   /* addSongToTop and anything else that changed the profile behind our back */
   function adopt(prof) { if (prof && P && prof.id === P.id) { P = prof; if (host && host.isConnected && host.offsetParent !== null) paint(); } }
 
-  window.Fav = { render: render, edit: edit, pickArtist: function () { ensure().then(function (ok) { if (ok) pickArtist(); }); }, adopt: adopt, same: same };
+  /* Replay 1.0.2: add one item to a list from outside the page (signed in, real profile).
+     Resolves true when saved, 'dupe' when already there, 'full' at the cap, false otherwise. */
+  function addTo(k, item) {
+    var c = COLS[k]; if (!c || !item) return Promise.resolve(false);
+    return ensure().then(function (ok) {
+      if (!ok) return false;
+      var arr = list(k);
+      if (arr.some(function (x) { return same(x, item); })) return 'dupe';
+      if (arr.length >= c.max) return 'full';
+      arr.push(slim(item, c.kind));
+      return setCol(k, arr).then(function (r) { return r === false ? false : true; });
+    }).catch(function () { return false; });
+  }
+  /* Calendar 1.0.2: put a song at a chosen place (0-based). Insert-and-shift: a song
+     already in the list moves; in a full list the last one drops out. place() is pure so
+     the calendar's preview and the save are the same sum. */
+  function place(arr, item, pos, max) {
+    var a = (arr || []).filter(function (x) { return !same(x, item); });
+    a.splice(Math.max(0, Math.min(pos, a.length)), 0, item);
+    return { arr: a.slice(0, max), out: a[max] || null };
+  }
+  function placeAt(k, item, pos) {
+    var c = COLS[k]; if (!c || !item) return Promise.resolve(false);
+    return ensure().then(function (ok) {
+      if (!ok) return false;
+      var r = place(list(k), slim(item, c.kind), pos, c.max);
+      return setCol(k, r.arr).then(function (saved) { return saved === false ? false : r; });
+    }).catch(function () { return false; });
+  }
+  function get(k) { return ensure().then(function (ok) { return ok ? list(k) : null; }).catch(function () { return null; }); }
+  window.Fav = { addTo: addTo, place: place, placeAt: placeAt, get: get, render: render, edit: edit, pickArtist: function () { ensure().then(function (ok) { if (ok) pickArtist(); }); }, adopt: adopt, same: same };
 })();

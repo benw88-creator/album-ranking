@@ -108,7 +108,7 @@
     'S N C G': ['The Insider', 'Deep in what is happening now, hearing more in it than others do.'],
     'S N N E': ['The Purist', 'Today\'s music, a tight circle, and very little gets full marks.'],
     'S N N G': ['The Superfan', 'Your artists, right now, and you are all in.'],
-    'E P C E': ['The Crate Digger', 'Everywhere, mostly old, judged your own way and harshly.'],
+    'E P C E': ['The Record Digger', 'Everywhere, mostly old, judged your own way and harshly.'],
     'E P C G': ['The Treasure Hunter', 'Always digging back, and finding gold others walk past.'],
     'E P N E': ['The Historian', 'A wide sweep of the past, weighed carefully.'],
     'E P N G': ['The Time Traveller', 'You go anywhere in the last sixty years and enjoy the trip.'],

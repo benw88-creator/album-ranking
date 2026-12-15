@@ -100,7 +100,7 @@ test('a duplicate callback joins the hand-off already running (one onAuthed, scr
   await emailLogin(page);
   await page.evaluate(() => { window.__authed = 0; addEventListener('vinall-viewer-change', () => window.__authed++); });
   await page.locator('#auth-submit').click();
-  await page.evaluate(async () => { const r = await Cloud.client().auth.getSession(); if (r.data.session && window.__vxAuthCallback) await window.__vxAuthCallback('xyz.wildcrate.vinall://auth#error=used'); });
+  await page.evaluate(async () => { const r = await Cloud.client().auth.getSession(); if (r.data.session && window.__vxAuthCallback) await window.__vxAuthCallback('xyz.wildcrate.vinall.lab://auth#error=used'); });
   await expect(page.locator('#auth-modal')).toBeHidden({ timeout: 6000 });
   expect(await page.evaluate(() => window.__authed)).toBe(1);
 });

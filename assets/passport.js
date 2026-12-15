@@ -377,7 +377,7 @@
     if (fav.loved.length || fav.played.length) {
       cards.push('<article class="pp-card pp-fav"><span class="pp-kick">Favourite countries</span><h3>' + (fav.loved[0] ? flag(fav.loved[0].cc) + ' ' + esc(fav.loved[0].n) + ' rates highest' : flag(fav.played[0].cc) + ' ' + esc(fav.played[0].n) + ' plays most') + '</h3>' +
         '<div class="pp-fav-cols">' + favCol('Loved', fav.loved, function (c) { return '<em style="color:' + scoreCol(c.avg) + '">' + Math.round(c.avg) + '</em> avg'; }) +
-        favCol('Played', fav.played, function (c) { return n(c.plays) + ' plays'; }) + favCol('Deepest', fav.deepest, function (c) { return c.artists.length + ' artists'; }) + '</div>' +
+        favCol('Played', fav.played, function (c) { return n(c.plays) + ' plays'; }) + favCol('Deepest', fav.deepest, function (c) { return c.artists.length + (c.artists.length === 1 ? ' artist' : ' artists'); }) + '</div>' +
         '<p class="pp-note">Loved is your average there, pulled towards your overall ' + Math.round(w.myMean) + ' until it has a few records behind it.</p></article>');
     }
     if (genres.length) {

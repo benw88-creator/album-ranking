@@ -31,9 +31,9 @@ function spill() {
   return out;
 }
 
-const OLD_VIEWS = ['home', 'crate', 'albums', 'songs', 'foryou', 'games', 'collection', 'rewards', 'profile'];
+const OLD_VIEWS = ['home', 'crate', 'albums', 'songs', 'foryou', 'games', 'rewards', 'profile'];
 // UI2 (default on the Lab host, so what Lab users see) gets every place and pushed page.
-const U2_VIEWS = [...OLD_VIEWS, 'liked', 'choice', 'people', 'rate', 'wars', 'achievements', 'grooves', 'replay', 'about', 'yourmusic', 'passport'];
+const U2_VIEWS = [...OLD_VIEWS, 'liked', 'choice', 'people', 'rate', 'wars', 'achievements', 'about', 'yourmusic', 'passport'];
 const ui2 = page => page.addInitScript(() => localStorage.setItem('vinall_ui2', '1'));
 
 for (const [label, views, pre] of [['', OLD_VIEWS, null], [' (UI2)', U2_VIEWS, ui2]]) {
@@ -51,7 +51,7 @@ for (const [label, views, pre] of [['', OLD_VIEWS, null], [' (UI2)', U2_VIEWS, u
   test('no game sheet spills sideways at 375px' + label, async ({ page }) => {
     if (pre) await pre(page);
     await start(page, { seeded: true });
-    for (const open of ['openEarworm', 'openDailyDrop', 'openAlbumBlitz', 'openHigherLower']) {
+    for (const open of ['openEarworm', 'openAlbumBlitz', 'openHigherLower']) {
       await page.evaluate(fn => window[fn] && window[fn](), open);
       await page.waitForTimeout(500);
       expect(await page.evaluate(spill), open).toEqual([]);

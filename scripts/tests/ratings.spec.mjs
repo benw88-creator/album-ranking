@@ -4,10 +4,12 @@ test('rating edits preserve history, and deletion requires confirmation', async 
   await page.evaluate(() => goToView('albums'));
   await page.locator('.card[data-id="100"]').click();
   await page.locator('#rate-album-btn').click();
-  await page.locator('#rate-slider').fill('90');
-  await page.locator('#rate-note').fill('Local regression test');
-  await page.locator('#rate-save-btn').click();
-  await expect(page.locator('#rate-view')).not.toHaveClass(/open/);
+  // the album page opens the one rating sheet (RateSheet), the same as search and the Rate tab
+  await expect(page.locator('#rs-modal')).toHaveClass(/open/);
+  await page.locator('#rs-range').fill('90');
+  await page.locator('#rs-note').fill('Local regression test');
+  await page.locator('#rs-save').click();
+  await expect(page.locator('#rs-modal')).not.toHaveClass(/open/);
   expect(await page.evaluate(() => loadAlbums()['100'].score)).toBe(90);
   expect(await page.evaluate(() => loadAlbums()['100'].note)).toBe('Local regression test');
   expect(await page.evaluate(() => loadAlbums()['100'].history.length)).toBeGreaterThan(0);

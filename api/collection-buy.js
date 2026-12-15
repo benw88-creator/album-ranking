@@ -156,6 +156,10 @@ export default async function handler(req, res) {
   // would 405 an OPTIONS, and three of these routes have one.
   if (cors(req, res)) return;
   if (req.method !== 'POST') { res.status(405).json({ error: 'POST only' }); return; }
+  // COLLECTION_RETIRED (owner, 1.0.2): records are no longer bought, with Discs or picks. Refused before
+  // anything is read or priced. The pricing exports stay (collection-prices.js, the games). COLLECTION_BUY_OPEN=1
+  // reopens the till for the selfcheck only; never set it in Vercel.
+  if (process.env.COLLECTION_BUY_OPEN !== '1') { res.status(410).json({ error: 'Buying records has been retired.', retired: true }); return; }
 
   const SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!SERVICE) { res.status(500).json({ error: 'Server not configured' }); return; }
@@ -180,8 +184,8 @@ export default async function handler(req, res) {
   if (!albumId) { res.status(400).json({ error: 'No album given' }); return; }
 
   const sealed = await isSealed(jwt, albumId);
-  if (sealed === null) { res.status(503).json({ error: 'Could not check your live Bid Wars — nothing was charged. Try again in a moment.' }); return; }
-  if (sealed) { res.status(409).json({ error: 'That record is on one of your live Bid Wars. It can be bought once the war is over.', reason: 'sealed' }); return; }
+  if (sealed === null) { res.status(503).json({ error: 'Could not check your live Search Snipes — nothing was charged. Try again in a moment.' }); return; }
+  if (sealed) { res.status(409).json({ error: 'That record is in one of your live Search Snipes. It can be bought once that game is over.', reason: 'sealed' }); return; }
 
   try {
     const pr = await priceAlbum(albumId, SERVICE, { hint: { name: body.name, artist: body.artist } });

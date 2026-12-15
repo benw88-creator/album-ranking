@@ -121,7 +121,9 @@
       responseType: 'json', connectTimeout: 12000, readTimeout: 12000
     }).then(function (r) {
       var st = +(r && r.status) || 0, d = r && r.data;
-      return { ok: st >= 200 && st < 300, status: st, json: function () { return Promise.resolve(typeof d === 'string' ? JSON.parse(d) : d); } };
+      var hd = (r && r.headers) || {};
+      return { ok: st >= 200 && st < 300, status: st, headers: { get: function (k) { k = String(k).toLowerCase(); for (var x in hd) if (x.toLowerCase() === k) return hd[x]; return null; } },
+        json: function () { return Promise.resolve(typeof d === 'string' ? JSON.parse(d) : d); } };
     }, function (e) { throw new TypeError('native: ' + ((e && e.message) || e)); });
   }
   var COUNTRY = 'gb';
@@ -142,7 +144,22 @@
      places in a minute, and a tap always finds room unless taps used it.
      Callers name the lane with fetch's own `priority` field ('high' | 'low'),
      which the shim below reads; legacy booleans: false = low. */
-  var WINDOW = 60000, MAX = 20, stamps = [], pauseUntil = 0;
+  var WINDOW = 60000, MAX = 20, stamps = [], pauseUntil = 0, refusals = 0;
+  /* A REFUSAL (403/429) PAUSES SHORT, THEN LONGER (1.0.2 final). It paused 30 s flat:
+     one refusal left every search with no rows for 25-30 s ("in rainbows", live
+     benchmark). Measured from one IP on 2026-12-15: 40 calls at 1.2 s spacing never
+     refused; back-to-back bursts were refused after 6-29 calls (the allowance is
+     per IP and shared, so a phone behind carrier NAT can be refused having sent
+     few) and answered again 1.3-5.3 s later. So: Apple's Retry-After when it is
+     readable (capped 15 s), else 2, 4, 8, 15 s for refusals in a row; the first
+     answer resets it. MAX stays at Apple's documented ~20 a minute. */
+  function refused(r) {
+    var ra = 0; try { ra = parseFloat(r && r.headers && r.headers.get && r.headers.get('retry-after')) || 0; } catch (e) {}
+    if (!(ra > 0) && Date.now() < pauseUntil) return;   // calls refused together are one refusal, not a streak
+    refusals++;
+    var ms = ra > 0 ? Math.min(ra, 15) * 1000 : Math.min(2000 * Math.pow(2, refusals - 1), 15000);
+    pauseUntil = Math.max(pauseUntil, Date.now() + ms);
+  }
   // build 6: background keeps fewer places (14 / 10) so a typed search finds room; sleeves now cost one call per 40.
   var RANK = { high: 2, normal: 1, low: 0 }, CAP = { high: MAX, normal: MAX - 6, low: MAX - 10 };
   var slots = [], slotTimer = 0;
@@ -166,7 +183,7 @@
     });
     var gone = [];
     for (var k = 0; k < order.length; k++) {
-      var i = order[k], ticket = slots[i], cap = ticket.lane === 'low' ? lowCap() : CAP[ticket.lane];
+      var i = order[k], ticket = slots[i], cap = ticket.lane === 'low' ? lowCap() : ticket.upc && ticket.lane === 'normal' ? MAX - 2 : CAP[ticket.lane];
       // A search the person has typed past: dropped before it spends a place in the minute.
       if (ticket.dead && ticket.dead()) { gone.push(i); if (ticket.reject) ticket.reject(Object.assign(new Error('stale'), { stale: true })); continue; }
       var wait = Math.max(pauseUntil - now, stamps.length >= cap ? WINDOW - (now - stamps[stamps.length - cap]) + 50 : 0);
@@ -264,9 +281,14 @@
   function idbPut(k, o) {
     idb().then(function (d) { if (d) try { d.transaction('c', 'readwrite').objectStore('c').put(o, k); } catch (e) {} });
   }
+  /* A FOUND SLEEVE STAYS FOUND (1.0.2 artwork). art2 entries kept 30 days, and a
+     library is resolved in one sitting, so every sleeve would have expired on the
+     same day and the whole library re-resolved at 20 Apple calls a minute (blank
+     grids for minutes). An Apple artwork url does not move: art2 is read past its date. */
+  function live(k, o) { return !!o && (o.x > Date.now() || k.lastIndexOf('art2:', 0) === 0); }
   function cacheGet(k) {
-    var h = mem[k]; if (h && h.x > Date.now()) return h.d;
-    try { var o = JSON.parse(localStorage.getItem(CK + k)); if (o && o.x > Date.now()) { mem[k] = o; return o.d; } } catch (e) {}
+    var h = mem[k]; if (live(k, h)) return h.d;
+    try { var o = JSON.parse(localStorage.getItem(CK + k)); if (live(k, o)) { mem[k] = o; return o.d; } } catch (e) {}
     return null;
   }
   // The asynchronous half: memory and localStorage first, then IndexedDB.
@@ -274,7 +296,23 @@
     var h = cacheGet(k); if (h || !big(k)) return Promise.resolve(h);
     return idbGet(k).then(function (o) { if (o && o.x > Date.now()) { mem[k] = o; _st.idb++; return o.d; } return null; });
   }
+  /* ARTIST IDS ARE FREE (1.0.2 perf). Every collection Apple returns names its
+     artist's id. For You's seeds are the crate's own artists, and it used to
+     resolve each by a separate artist SEARCH at launch (unbatchable, 7-8 of the
+     minute's 20, measured), right as the barcode lookups that had just named the
+     same artists were waiting for room. A solo artist name seen on a collection
+     or track answers resolveArtist without a search; joint credits are skipped
+     (Apple files them under the first artist). */
+  var artistIds = Object.create(null), firstPassDone, firstPass = new Promise(function (r) { firstPassDone = r; setTimeout(r, 8000); });
+  function learnArtists(d) {
+    try { ((d && d.results) || []).forEach(function (r) {
+      var n = r.wrapperType === 'artist' ? null : r.artistName, id = r.artistId;
+      if (!n || !id || /[&,]| (x|feat\.?|ft\.?|with|and) /i.test(n)) return;
+      var k = mk(n); if (k && !artistIds[k]) artistIds[k] = String(id);
+    }); } catch (e) {}
+  }
   function cacheSet(k, d, ttl) {
+    if (big(k)) learnArtists(d);
     var o = { d: big(k) ? trim(d) : d, x: Date.now() + (ttl || ttlFor(k)) }; mem[k] = o;
     if (big(k)) { idbPut(k, o); return; }
     try { localStorage.setItem(CK + k, JSON.stringify(o)); } catch (e) {
@@ -385,7 +423,7 @@
     var bt0 = Date.now();
     _fetch(burl, { signal: ctrl.signal }).finally(function () { clearTimeout(to); }).then(function (r) {
       rlog(burl, bt0, r.status);
-      if (r.status === 403 || r.status === 429) pauseUntil = Date.now() + 30000;
+      if (r.status === 403 || r.status === 429) refused(r); else if (r.ok) refusals = 0;
       if (!r.ok) { var e = new Error('apple ' + r.status); e.status = r.status; throw e; }
       return r.json();
     }).then(function (j) {
@@ -471,7 +509,10 @@
       return ip;
     }
     if (alone === 'netb' && batchable(kind, params)) { var bp = viaBatch(url, params, l, tag); inflight[url] = bp; return bp; }
-    var ticket = { lane: l, tag: tag, dead: deadOf(priority) };
+    /* A barcode lookup holding an on-screen sleeve fills up to forty in one call: it may use the
+       taps' reserve down to the last two places (1.0.2 perf; measured: on-screen
+       sleeves sat blank for a minute while six reserved places went unused). */
+    var ticket = { lane: l, tag: tag, dead: deadOf(priority), upc: kind === 'lookup' && !!params.upc && !!(priority && priority.v) };
     var p = (function attempt(n) {
       return slot(ticket).then(function () {
         var ctrl = new AbortController(), to = setTimeout(function () { ctrl.abort(); }, 12000);
@@ -479,7 +520,8 @@
         return _fetch(url, { signal: ctrl.signal }).finally(function () { clearTimeout(to); }).then(function (r) { rlog(url, st0, r.status); return r; }, function (e) { rlog(url, st0, 'E:' + String(e && (e.name || e.message) || e).slice(0, 18)); throw e; });
       }).then(function (r) {
         // Apple answers an exceeded limit with 403 (sometimes 429).
-        if ((r.status === 403 || r.status === 429) && n < 2) { pauseUntil = Date.now() + 30000; return attempt(n + 1); }
+        if (r.status === 403 || r.status === 429) { refused(r); if (n < 2) return attempt(n + 1); }
+        else if (r.ok) refusals = 0;
         if (r.status >= 500 && n < 2) return new Promise(function (ok) { setTimeout(ok, 800 * (n + 1)); }).then(function () { return attempt(n + 1); });
         if (!r.ok) { var e = new Error('apple ' + r.status); e.status = r.status; throw e; }
         return r.json();
@@ -652,7 +694,10 @@
      so records are matched back by folded title + artist, never by position. */
   function byBarcode(want, song, pr) {
     var codes = [];
-    want.forEach(function (w) { (w.h.upcs || []).forEach(function (u) { if (/^\d{8,14}$/.test(u) && codes.indexOf(u) < 0) codes.push(u); }); });
+    /* Songs: the first barcode of each suggestion only (1.0.2 final). Every barcode returns
+       every track of that edition; measured cold at Apple, one per suggestion resolved the same
+       songs in 7/7 queries in about half the time ("blinding lig" 5.8 s -> 3.0 s). */
+    want.forEach(function (w) { (w.h.upcs || []).slice(0, song ? 1 : 3).forEach(function (u) { if (/^\d{8,14}$/.test(u) && codes.indexOf(u) < 0) codes.push(u); }); });
     if (!codes.length) return Promise.resolve([]);
     var params = song ? { upc: codes.slice(0, 30).join(','), entity: 'song', limit: '200' } : { upc: codes.slice(0, 40).join(',') };
     return itunes('lookup', params, pr).then(function (j) {
@@ -681,6 +726,8 @@
     });
     return { direct: direct, more: byBarcode(want, song, pr) };
   }
+  // title|lead artist (match keys) -> the suggestion's popularity prior
+  function hintKeys(hs) { var k = {}; hs.forEach(function (h, j) { var key = mk(h.name) + '|' + mk(String(h.artist).split(/\s*,\s*/)[0]); if (k[key] == null) k[key] = popPrior(h.pop, j); if (!j) k._top = key; }); return k; }
   function partial(type, term, o) {
     try { if (Rights.onSearch) { o.partial = true; Rights.onSearch(term, type, o); } } catch (e) {}
   }
@@ -779,7 +826,10 @@
       var rs = (j && j.results) || [];
       var c = rs.filter(function (r) { return r.wrapperType === 'collection'; })[0];
       if (!c) return null;
-      var tracks = rs.filter(function (r) { return r.wrapperType === 'track' && r.kind === 'song'; })
+      /* Only this album's own songs. A batched lookup is cut back into albums
+         by position (split()), and a song filed under the wrong wrapper would
+         play under another record's sleeve: its own collectionId decides. */
+      var tracks = rs.filter(function (r) { return r.wrapperType === 'track' && r.kind === 'song' && String(r.collectionId) === String(c.collectionId); })
         .sort(function (a, b) { return (a.discNumber - b.discNumber) || (a.trackNumber - b.trackNumber); });
       return { c: c, tracks: tracks };
     });
@@ -806,6 +856,9 @@
   function resolveArtist(id, name, pr) {
     var n = amId(id); if (n) return Promise.resolve(n);
     if (!name) return Promise.resolve(null);
+    var seen = artistIds[mk(name)]; if (seen) return Promise.resolve(seen);
+    // Background callers (For You's warm-up) wait for the crate's first barcode pass, which names most of their artists.
+    if (lane(pr) === 'low' && !resolveArtist.waited) return firstPass.then(function () { resolveArtist.waited = 1; return resolveArtist(id, name, pr); });
     return itunes('search', { media: 'music', entity: 'musicArtist', attribute: 'artistTerm', limit: '10', term: name }, pr).then(function (j) {
       var want = mk(name), rs = (j && j.results) || [];
       var hit = want ? rs.filter(function (r) { return mk(r.artistName) === want; })[0] || null : null;
@@ -891,7 +944,16 @@
       if (!hs || !hs.length) return alone(ap || albumSearch(term, pr));
       var r = hintRecords(hs, false, pr);
       if (r.direct.length) partial(type, term, { albums: albumsOut(r.direct, term, limit) });
+      // Apple's own search, when it is already running (searchSongs), paints first if the barcode lookup is slow.
+      // No extra call for albums: their barcode lookup is small (24 KB) and Apple's album search costs two.
+      var hk = hintKeys(hs), moreIn = false, early = function (rs) {
+        if (moreIn || !rs) return;
+        var m = appleAlbums(rs).filter(function (x) { var p = hk[mk(x.c.collectionName) + '|' + mk(x.c.artistName)]; if (p == null) return false; x.p = p; return true; });
+        if (m.length && m.some(function (x) { return mk(x.c.collectionName) + '|' + mk(x.c.artistName) === hk._top; })) partial(type, term, { albums: albumsOut(r.direct.concat(m), term, limit) });
+      };
+      if (ap) ap.then(early);
       return r.more.then(function (more) {
+        moreIn = true;
         var hl = r.direct.concat(more);
         if (!ap && hl.length < 4 && freeSlots() >= 4) ap = albumSearch(term, pr).catch(function () { return null; });   // thin: Apple's own search after all
         if (!ap) { if (hl.length) { out.albums = albumsOut(hl, term, limit); return; } return alone(albumSearch(term, pr)); }
@@ -925,7 +987,24 @@
       if (!hs || !hs.length) return alone(ap || ask());
       var r = hintRecords(hs, true, pr);
       if (r.direct.length) partial(type, term, { tracks: songsOut(r.direct, term, limit) });
+      /* 1.0.2 QA: the barcode lookup for songs returns every track of every
+         candidate album (355 KB for "blinding lig"), 5.6 s when Apple's edge
+         is cold. It no longer holds the first rows: Apple's own search paints
+         as soon as it lands, and is asked after 1.5 s if it was not and eight
+         places of the minute are free (a 700 ms / six-place trial spent the
+         minute and starved later searches: measured live). */
+      /* Only rows the suggestions name, at the suggestions' popularity: Apple matches whole words, so with
+         a half-typed last word ("bohemian rh") its own order would put a cover first until the full list. */
+      var hk = hintKeys(hs), moreIn = false, early = function (j) {
+        if (moreIn || !j) return;
+        var m = appleSongs(j).filter(function (t) { var p = hk[mk(t.trackName) + '|' + mk(t.artistName)]; if (p == null) return false; t._prior = p; return true; });
+        // ...and only when the suggestions' own #1 is among them: never a list that reshuffles under the finger.
+        if (m.length && m.some(function (t) { return mk(t.trackName) + '|' + mk(t.artistName) === hk._top; })) partial(type, term, { tracks: songsOut(r.direct.concat(m), term, limit) });
+      };
+      if (ap) ap.then(early);
+      else setTimeout(function () { if (!moreIn && !ap && freeSlots() >= 8) { ap = ask().catch(function () { return null; }); ap.then(early); } }, 1500);
       return r.more.then(function (more) {
+        moreIn = true;
         var hl = r.direct.concat(more);
         if (!ap && hl.length < 4 && freeSlots() >= 3) ap = ask().catch(function () { return null; });
         if (!ap) { if (hl.length) { out.tracks = songsOut(hl, term, limit); return; } return alone(ask()); }
@@ -1050,11 +1129,15 @@
     if (!artist || (!album && !track)) return Promise.resolve([400, { error: 'artist plus album or track is required' }]);
     if (track) {
       return itunes('search', { media: 'music', entity: 'song', limit: '25', term: artist + ' ' + track }, pr).then(function (j) {
-        var wt = loose(track), wa = loose(artist), best = null, bs = -1;
+        /* A non-Latin name folds to '' under loose(), and '' matched every
+           other non-Latin song and was inside every artist: such names
+           compare by their own letters, and an empty want matches nothing. */
+        var lu = function (x) { return loose(x) || String(x || '').normalize('NFKC').toLowerCase().replace(/\([^)]*\)|\[[^\]]*\]/g, '').replace(/[\s\p{P}]+/gu, ''); };
+        var wt = lu(track), wa = lu(artist), best = null, bs = -1;
         ((j && j.results) || []).forEach(function (t) {
-          if (!t.previewUrl || loose(t.trackName) !== wt) return;
-          var ta = loose(t.artistName);
-          if (ta !== wa && ta.indexOf(wa) < 0 && wa.indexOf(ta) < 0) return;
+          if (!wt || !wa || !t.previewUrl || lu(t.trackName) !== wt) return;
+          var ta = lu(t.artistName);
+          if (!ta || (ta !== wa && ta.indexOf(wa) < 0 && wa.indexOf(ta) < 0)) return;
           if (BAD.test(t.trackName) || BAD.test(t.collectionName || '') || BAD.test(t.artistName)) return;
           var s = (ta === wa ? 4 : 0) + (/[([]/.test(t.trackName) ? 0 : 3) + (/\b(live|remix|sped up|slowed|acoustic|demo)\b/i.test(t.trackName + ' ' + t.collectionName) ? 0 : 3);
           if (s > bs) { bs = s; best = t; }
@@ -1062,7 +1145,7 @@
         if (best) note(best.previewUrl, best.trackViewUrl);
         return [200, best ? { source: 'apple', mode: 'track', album: cleanName(best.collectionName), artist: best.artistName,
           cover: art(best.artworkUrl100, 1000), link: best.trackViewUrl,
-          tracks: [{ title: best.trackName, preview: best.previewUrl, ms: best.trackTimeMillis || 0, link: best.trackViewUrl }] }
+          tracks: [{ id: best.trackId ? 'am' + best.trackId : '', title: best.trackName, preview: best.previewUrl, ms: best.trackTimeMillis || 0, link: best.trackViewUrl }] }
           : { source: 'apple', mode: 'track', album: null, tracks: [] }];
       });
     }
@@ -1076,7 +1159,7 @@
       if (!x) return [200, { source: 'apple', album: null, tracks: [] }];
       return [200, { source: 'apple', album: cleanName(x.c.collectionName), artist: x.c.artistName, artistId: x.c.artistId ? 'am' + x.c.artistId : '', link: x.c.collectionViewUrl,
         cover: art(x.c.artworkUrl100, 1000),
-        tracks: x.tracks.filter(function (t) { return t.previewUrl; }).map(function (t) { note(t.previewUrl, t.trackViewUrl); return { title: t.trackName, preview: t.previewUrl, ms: t.trackTimeMillis || 0, link: t.trackViewUrl, n: t.trackNumber || 0 }; }) }];
+        tracks: x.tracks.filter(function (t) { return t.previewUrl; }).map(function (t) { note(t.previewUrl, t.trackViewUrl); return { id: t.trackId ? 'am' + t.trackId : '', title: t.trackName, preview: t.previewUrl, ms: t.trackTimeMillis || 0, link: t.trackViewUrl, n: t.trackNumber || 0 }; }) }];
     });
   }
 
@@ -1095,6 +1178,11 @@
   window.Rights.pickCached = function (name, artist) { var k = cacheGet('pick:' + loose(artist) + '|' + loose(name)); return !!(k && k.c); };
   window.Rights.resolve = function (name, artist) { return pickAlbum(name, artist, { l: 'low', t: 'fyr' }).then(function (c) { return !!c; }, function () { return false; }); };
   // Read-only state of the Apple window, for the Lab readout (lab-diag `perf`).
+  // How long a tap's Apple call would wait now (a refusal's pause, or a full minute): search says "busy" instead of nothing.
+  window.Rights.busyMs = function () {
+    var now = Date.now(); while (stamps.length && now - stamps[0] >= WINDOW) stamps.shift();
+    return Math.max(0, pauseUntil - now, stamps.length >= MAX ? WINDOW - (now - stamps[stamps.length - MAX]) : 0);
+  };
   window.Rights._q = function () {
     var now = Date.now(), c = { high: 0, normal: 0, low: 0 };
     slots.forEach(function (t) { c[t.lane]++; });
@@ -1229,7 +1317,19 @@
       // Index only public catalogue fields from records the UI already reads.
       // Neither the response nor the saved records are rewritten.
       if ((method === 'GET' || /\/rest\/v1\/rpc\//.test(u.pathname)) && /\/rest\/v1\//.test(u.pathname) && response.ok) {
-        return response.clone().json().then(function (data) { rememberTree(data, 0); return response; }, function () { return response; });
+        return response.clone().json().then(function (data) {
+          /* A SERVER ANSWER'S RECORDS, AS ONE GROUP (1.0.2 perf). Somebody's
+             profile or a feed names thirty records at once; they were resolved
+             a screenful at a time as they scrolled in, each screen its own
+             small Apple lookup (measured: eight calls of 1-4 barcodes, then a
+             blank minute). Every legacy record an answer names is now asked as
+             one barcode group, on-screen priority, before it is drawn. */
+          rememberArtwork.fresh = [];
+          rememberTree(data, 0);
+          var fresh = rememberArtwork.fresh.slice(0, 80); rememberArtwork.fresh = null;
+          fresh.forEach(function (item) { if (!cachedArtwork(item)) resolveArtwork(item, GROUP, true).catch(function () {}); });
+          soonRetry(); return response;
+        }, function () { rememberArtwork.fresh = null; return response; });
       }
       return response;
     });
@@ -1314,7 +1414,10 @@
     var s0 = String(src || ''), at = s0.indexOf('#dz=');
     if (at >= 0) { try { s0 = decodeURIComponent(s0.slice(at + 4)); } catch (e) {} }
     var hash = s0.match(/\/cover\/([^/]+)/);
-    return hash ? hash[1] : String(src || '');
+    if (hash) return hash[1];
+    // A Spotify image id is a size code (16) + the image: thumb() changes the size, never the image.
+    var sp = s0.match(/i\.scdn\.co\/image\/ab67616d[0-9a-f]{8}([0-9a-f]{16,})/);
+    return sp ? 'sp:' + sp[1] : String(src || '');
   }
   function rememberArtwork(r, kind) {
     if (!r || typeof r !== 'object') return;
@@ -1322,7 +1425,8 @@
     var name = album || r.name, artist = r.album_artist || r.artist;
     var src = r.album_art || r.art;
     if (!name || typeof name !== 'string' || typeof artist !== 'string' || !artist) return;
-    if (r.custom || /^cs_/.test(String(r.albumId || r.id || ''))) return;   // an unreleased song you added: no catalogue sleeve to look up
+    // An unreleased song or album (cs_, us-, ua-, ut-; gradient sleeve): no catalogue sleeve to look up.
+    if (r.custom || /^(cs_|ua-|ut-|us-)/.test(String(r.albumId || r.album_id || r.id || '')) || /^data:/.test(String(src || ''))) return;
     var item = { name: name, artist: artist, kind: album ? 'album' : (kind || 'album') };
     // The record's Deezer album id, when it has one: its barcode is one cached server call (viaBarcode).
     var dzid = String((album ? (r.albumId || r.album_id) : (r.id || r.album_id)) || '');
@@ -1332,6 +1436,7 @@
     named[artworkKey(artist, name)] = item;
     if (src && isForeignArt(src)) {
       var key = sourceKey(src);
+      if (!records[key] && rememberArtwork.fresh) rememberArtwork.fresh.push(item);
       if (!records[key] || item.kind === 'album') records[key] = item;
     }
   }
@@ -1362,19 +1467,31 @@
      Spotify-era ratings; edge-cached) and Apple answers 40 barcodes in ONE
      lookup. Records are matched back by title + artist. A record with no
      barcode match falls back to the name search, on screen only. */
-  var UPC_N = 40, UPC_CONC = 6, upcWait = [], upcActive = 0, upcMem = {};
+  /* 100 A CALL (1.0.2 artwork, 2026-12-15). Measured live: Apple answers a
+     lookup of 40 / 80 / 120 barcodes with ~1.4 collections each and stops at 200
+     results (199 codes -> exactly 200). At 40 a 587-record library needed ~25 of
+     the minute's 20 calls and sat at 21-46% of its sleeves after a minute; 100
+     codes (~145 results) is the same library in ~10 calls. A batch that comes
+     back at the cap leaves its unmatched records "could not ask" (retried), not misses.
+     A tap or a game's deal (high lane, waited on behind a 0.9-1.5 s cap) stays at
+     40 (UPC_HIGH): Apple takes ~0.6 s for 40 codes, ~1.1 s for 100. On-screen
+     sleeves take 100 too: they are what spends the minute (measured: at 40 another
+     user's profile stayed at 7% behind the Ratings grid; at 100, 88%). */
+  var UPC_N = 100, UPC_HIGH = 40, UPC_CAP = 200, UPC_CONC = 6, upcWait = [], upcActive = 0, upcMem = {};
   function chunks(a, n) { var o = []; for (var i = 0; i < a.length; i += n) o.push(a.slice(i, i + n)); return o; }
   /* One record's barcodes from our server: one small GET per record, so the
      edge cache is shared by every device that holds the same record. Three in
      flight (the server's Deezer allowance is per IP); on-screen records first.
      -> [upc...] ([] = genuinely none), or null = could not ask (not remembered). */
+  var upcDown = Object.create(null);
   function barcodesOf(item, pr) {
     var k = item.dz ? 'dz:' + item.dz : 'na:' + artworkKey(item.artist, item.name);
     if (upcMem[k]) return upcMem[k];
+    if (upcDown[k] > Date.now()) return Promise.resolve(null);   // asked twice just now and not answered
     upcMem[k] = new Promise(function (res) {
       upcWait.push({ k: k, item: item, res: res, r: RANK[lane(pr)] || 0, at: upcWait.length });
       pumpUpc();
-    }).then(function (v) { if (v === null) delete upcMem[k]; return v; });
+    }).then(function (v) { if (v === null) { delete upcMem[k]; upcDown[k] = Date.now() + 8000; } return v; });
     return upcMem[k];
   }
   function pumpUpc() {
@@ -1382,18 +1499,20 @@
       upcWait.sort(function (x, y) { return (y.r - x.r) || (x.at - y.at); });
       var w = upcWait.shift(); upcActive++;
       (function (w) {
+        // Could not ask (our route met Deezer's quota): once more after 2.5 s, before any caller hears null.
+        function again(v) { if (v === null && !w.retried) { w.retried = 1; setTimeout(function () { upcWait.push(w); pumpUpc(); }, 2500); } else w.res(v); }
         var it = w.item, qs = it.dz ? 'dz=' + it.dz : 'na=' + encodeURIComponent(JSON.stringify([[it.name, String(it.artist).split(/\s*,\s*/)[0]]]));
         var u = ((window.Native && Native.api) || '') + '/api/catalogue?path=upc&' + qs;
         var ctl = typeof AbortController === 'function' ? new AbortController() : null, t = ctl && setTimeout(function () { ctl.abort(); }, 10000);
         _fetch0(u, ctl ? { signal: ctl.signal } : {}).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
           var v = !j ? null : it.dz ? (j.dz && j.dz[it.dz]) : (j.na && j.na[0]);
-          w.res(Array.isArray(v) ? v : null);
-        }, function () { w.res(null); }).then(function () { clearTimeout(t); upcActive--; pumpUpc(); });
+          again(Array.isArray(v) ? v : null);
+        }, function () { again(null); }).then(function () { clearTimeout(t); upcActive--; pumpUpc(); });
       })(w);
     }
   }
   // Barcodes -> Apple records, 40 to one lookup. Visible work leaves after a frame or two; background gathers longer.
-  var appleQ = [], appleTimer = 0;
+  var appleQ = [], appleTimer = 0, appleDue = 0, GROUP = { l: 'normal', t: 'art' };   // a server answer's records: on-screen lane, gathered 0.8 s
   function viaBarcode(item, pr) {
     return barcodesOf(item, pr).then(function (upcs) {
       if (!upcs) return undefined;            // could not ask: try again later
@@ -1402,50 +1521,73 @@
         appleQ.push({ item: item, upcs: upcs, res: res, pr: pr });
         var codes = 0; appleQ.forEach(function (b) { codes += b.upcs.length; });
         if (codes >= UPC_N) { clearTimeout(appleTimer); appleTimer = 0; flushApple(); }
-        else if (!appleTimer) appleTimer = setTimeout(flushApple, RANK[lane(pr)] >= 1 ? 120 : 600);
+        // Background gathers 1.5 s: barcodes trickle in six at a time, and a fuller batch is one fewer of Apple's twenty.
+        else { var due = Date.now() + (pr === GROUP ? 800 : RANK[lane(pr)] >= 1 ? 120 : 1500);   // an on-screen sleeve shortens a background wait
+          if (!appleTimer || due < appleDue) { clearTimeout(appleTimer); appleDue = due; appleTimer = setTimeout(flushApple, due - Date.now()); } }
       });
     });
   }
+  /* TWO OUT AT A TIME (1.0.2 perf). A fast scroll hydrated a screenful every
+     120 ms and each became its own lookup of a few barcodes: a minute's
+     twenty went on small batches (measured: 14 calls in 5 s) and the rest of
+     the crate waited for the next minute. Now at most two barcode lookups are
+     waiting or in flight; everything else gathers into the next one, up to
+     forty codes, on-screen records first. */
+  // Counted apart: background batches parked on the limiter must never hold an on-screen one behind them.
+  var appleOut = { v: 0, b: 0 };
   function flushApple() {
     appleTimer = 0;
-    var batch = [], codes = [];
-    while (appleQ.length && codes.length + appleQ[0].upcs.length <= UPC_N) {
+    appleQ.sort(function (x, y) { return RANK[lane(y.pr)] - RANK[lane(x.pr)]; });
+    var vis = appleQ.length && RANK[lane(appleQ[0].pr)] >= 1;
+    if (appleOut[vis ? 'v' : 'b'] >= 2) return;
+    var batch = [], codes = [], room = appleQ.length && lane(appleQ[0].pr) === 'high' ? UPC_HIGH : UPC_N;
+    while (appleQ.length && codes.length + appleQ[0].upcs.length <= room) {
       var b0 = appleQ.shift(); batch.push(b0);
       b0.upcs.forEach(function (u) { if (/^\d{8,14}$/.test(u) && codes.indexOf(u) < 0) codes.push(u); });
     }
-    if (!batch.length && appleQ.length) { batch.push(appleQ.shift()); codes = batch[0].upcs.slice(0, UPC_N); }
+    if (!batch.length && appleQ.length) { batch.push(appleQ.shift()); codes = batch[0].upcs.slice(0, room); }
     if (appleQ.length) appleTimer = setTimeout(flushApple, 120);
     if (!batch.length) return;
     if (!codes.length) { batch.forEach(function (b) { b.res(null); }); return; }
     // The batch goes in the most urgent lane any of its records asked for.
     // At least the normal lane: one call fills up to forty sleeves, worth more than any other background request.
-    var best = 'normal'; batch.forEach(function (b) { var l = lane(b.pr); if (RANK[l] > RANK[best]) best = l; });
-    itunes('lookup', { upc: codes.join(',') }, { l: best, t: 'art' }).then(function (j) {
+    var best = 'normal', seen = false; batch.forEach(function (b) { var l = lane(b.pr); if (RANK[l] > RANK[best]) best = l; if (RANK[l] >= 1) seen = true; });
+    var side = seen ? 'v' : 'b'; appleOut[side]++;
+    var done = function () { appleOut[side]--; if (appleQ.length && !appleTimer) flushApple(); };
+    itunes('lookup', { upc: codes.join(',') }, { l: best, t: 'art', v: seen }).then(function (j) {
+      done();
+      var full = !!j && (j.resultCount || 0) >= UPC_CAP;
       var rs = ((j && j.results) || []).filter(function (r) { return r.wrapperType === 'collection' && r.artworkUrl100; });
       var same = function (x, y) { return !!x && !!y && (x === y || x.indexOf(y) >= 0 || y.indexOf(x) >= 0); };
       batch.forEach(function (b) {
         var t = mk(b.item.name), a = mk(String(b.item.artist).split(/\s*,\s*/)[0]);
         if (!t) { b.res(null); return; }
         var cs = rs.filter(function (r) { var n = mk(r.collectionName); return n === t || n.indexOf(t) === 0 || t.indexOf(n) === 0; });
+        /* A lone title match with a different artist is accepted only when the
+           title is exact and not short: forty barcodes share one answer, and
+           "AM" or "Ctrl" as a mere prefix of another record is somebody else's sleeve. */
         var hit = cs.filter(function (r) { return mk(r.collectionName) === t && same(mk(r.artistName), a); })[0] ||
-          cs.filter(function (r) { return same(mk(r.artistName), a); })[0] || (cs.length === 1 ? cs[0] : null);
-        b.res(hit || null);
+          cs.filter(function (r) { return same(mk(r.artistName), a); })[0] ||
+          (cs.length === 1 && mk(cs[0].collectionName) === t && t.length >= 6 ? cs[0] : null);
+        b.res(hit || (full ? undefined : null));
       });
-    }, function () { batch.forEach(function (b) { b.res(undefined); }); });
+    }, function () { done(); batch.forEach(function (b) { b.res(undefined); }); });
   }
   function cachedArtwork(item) { var hit = cacheGet('art2:' + item.kind + ':' + artworkKey(item.artist, item.name)); return hit && hit.url; }
   function resolveArtwork(item, priority, barcodeOnly) {
     var key = item.kind + ':' + artworkKey(item.artist, item.name), hit = cachedArtwork(item);
     if (hit) return Promise.resolve(hit);
-    if (artworkJobs[key]) return artworkJobs[key];
+    // A barcode-only warm-up in flight: if it could not ask, an on-screen caller goes on (a genuine miss is held 10 s by retryAfter).
+    if (artworkJobs[key]) return artworkJobs[key].bo && !barcodeOnly ? artworkJobs[key].then(function (u) { return u || resolveArtwork(item, priority); }) : artworkJobs[key];
     if (retryAfter[key] > Date.now()) return Promise.resolve(null);
     // Barcode first (a share of one batched call); the name search only for what is on screen and had no barcode match.
     var noCode = cacheGet('bm:' + key);
     if (noCode && barcodeOnly) return Promise.resolve(null);
+    // pumpUpc already asks an unanswered barcode twice before undefined reaches here.
     var job = item.kind === 'album' ? (noCode ? Promise.resolve(null) : viaBarcode(item, priority)).then(function (c) {
       if (c) return c;
       if (c === null && !noCode) cacheSet('bm:' + key, 1, TTL);   // undefined = could not ask: not remembered
-      return barcodeOnly ? null : pickAlbum(item.name, item.artist, priority || false);
+      return barcodeOnly ? c : pickAlbum(item.name, item.artist, priority || false);
     }) :
       itunes('search', { media: 'music', entity: 'song', limit: '50', term: termOf(item.artist, item.name) }, priority || false).then(function (j) {
         /* Featured artists are joined into the stored artist ("A, B") where
@@ -1457,14 +1599,18 @@
     artworkJobs[key] = job.then(function (c) {
       var url = c && c.artworkUrl100;
       if (isApple(url)) { cacheSet('art2:' + key, { url: url }); return url; }
-      retryAfter[key] = Date.now() + 10000; return null;
+      if (c !== undefined) retryAfter[key] = Date.now() + 10000;   // could not ask: the next pass may ask at once
+      return null;
     }, function () { retryAfter[key] = Date.now() + 10000; return null; }).then(function (url) { delete artworkJobs[key]; return url; });
+    artworkJobs[key].bo = !!barcodeOnly;
     return artworkJobs[key];
   }
   Rights.rememberArtwork = rememberArtwork;
   /* Games know their whole deal up front: name every record now so its Apple
      sleeve is looked up before the round that shows it. */
+  /* Returns a promise of the lookups (Kit.ready waits on it; others ignore it). */
   Rights.warmArtwork = function (list, priority) {
+    var jobs = [];
     (list || []).forEach(function (r) {
       if (!r) return;
       // A song with no album named is looked up as the song (its sleeve is its album's).
@@ -1472,8 +1618,9 @@
       if (!name || !r.artist) return;
       var item = { name: name, artist: r.artist, art: r.art, kind: song ? 'song' : 'album' };
       rememberArtwork(item, item.kind);
-      resolveArtwork(item, priority).catch(function () {});
+      jobs.push(resolveArtwork(item, priority).catch(function () { return null; }));
     });
+    return Promise.all(jobs);
   };
   Rights.cachedArtwork = function (artist, name) { return cachedArtwork({artist: artist, name: name, kind: 'album'}); };
   var pendingImages = new Set(), activeImages = new WeakMap();
@@ -1513,7 +1660,7 @@
   }
   var visibility = typeof IntersectionObserver === 'function' ? new IntersectionObserver(function (entries) {
     entries.forEach(function (entry) { if (entry.isIntersecting) hydrate(entry.target); });
-  }, { rootMargin: '200px' }) : null;
+  }, { rootMargin: '900px 0px' }) : null;   // a screen ahead: the next sleeves are asked before the thumb gets there
   function scheduleImage(img) {
     pendingImages.add(img);
     if (visibility) visibility.observe(img); else hydrate(img);
@@ -1522,9 +1669,13 @@
     pendingImages.forEach(function (img) {
       if (!img.isConnected) { pendingImages.delete(img); if (visibility) visibility.unobserve(img); return; }
       var box = img.getBoundingClientRect();
-      if (box.width && box.height && box.bottom > -200 && box.top < innerHeight + 200) hydrate(img);
+      if (box.width && box.height && box.bottom > -900 && box.top < innerHeight + 900) hydrate(img);
     });
   }
+  /* Records named by a server answer (somebody's profile, a feed) after their
+     sleeves were drawn: on-screen blanks are asked again on the next frame, not 10 s later. */
+  var soonT = 0;
+  function soonRetry() { if (!soonT && pendingImages.size) soonT = setTimeout(function () { soonT = 0; retryImages(); }, 60); }
   // 1.0.1: every 10 s, not 30: a cover missed in the first minute came back a minute later.
   // Only on-screen pending sleeves are asked again, and a repeat search is a URL-cache hit.
   setInterval(function () { if (pendingImages.size && !document.hidden) retryImages(); }, 10000);
@@ -1533,13 +1684,22 @@
      batches in the background lane: a few hundred records is a handful of
      Apple calls, so Ratings, Records, Home and Favourites draw from the cache.
      Barcode only: the name searches stay for sleeves actually on screen. */
-  setTimeout(function () {
+  /* 1.0.2 perf: the warm-up now starts at 1.2 s (it waited 3 s, behind For
+     You's own warm-up, which then had the minute), goes best-scored first (the
+     Ratings grid's first screen) then newest, and comes back: a pass whose
+     barcode route could not answer (a cold edge under Deezer's quota) is asked
+     again 3 s later, then passes follow 12, 28 and 60 s apart; records with no barcode at all get Apple's name
+     search in the background lane, a few at a time, so a sleeve scrolled to
+     later is already there. While it runs, background work keeps out of the
+     way (lowCap): one barcode lookup fills forty sleeves. */
+  var warming = 0, namedOnce = Object.create(null);
+  function crateItems() {
+    var all = [], seen = {};
     try {
-      var all = [], seen = {};
       ['crate_albums_v1', 'crate_songs_v1', 'crate_liked_songs_v1'].forEach(function (k, i) {
         var saved = JSON.parse(localStorage.getItem(k) || '{}');
         Object.keys(saved).forEach(function (id) {
-          var r = saved[id]; if (!r || r.custom || isApple(r.art) || /^cs_/.test(String(r.albumId || id))) return;
+          var r = saved[id]; if (!r || r.custom || isApple(r.art) || /^data:/.test(String(r.art || '')) || /^(cs_|ua-|ut-|us-)/.test(String(r.albumId || id))) return;
           var name = i ? (r.albumName || r.album_name || (typeof r.album === 'string' ? r.album : '') || (r.album && r.album.name)) : r.name;
           var artist = String(r.album_artist || r.artist || '');
           if (!name || !artist) return;
@@ -1547,15 +1707,44 @@
           if (/^\d{1,12}$/.test(dzid)) item.dz = dzid;
           var k2 = artworkKey(artist, name); if (seen[k2]) return; seen[k2] = 1;
           var t = r.ratedAt || r.savedAt || r.date; item.t = typeof t === 'number' ? t : (Date.parse(t) || 0);
+          item.s = i ? 0 : +r.score || 0;
           all.push(item);
         });
       });
-      all.sort(function (a, b) { return b.t - a.t; }).forEach(function (item) {
-        if (!cachedArtwork(item)) resolveArtwork(item, 'low', true);
-      });
     } catch (e) {}
-  }, 3000);
-  lowCap = function () { return pendingImages.size ? MAX - 12 : CAP.low; };
+    all.sort(function (a, b) { return b.t - a.t; });
+    // The 24 best-scored first (what the Ratings grid opens on), then newest first.
+    var top = all.slice().sort(function (a, b) { return b.s - a.s; }).slice(0, 24);
+    return top.concat(all.filter(function (x) { return top.indexOf(x) < 0; }));
+  }
+  function warmCrate(pass) {
+    var left = crateItems().filter(function (item) { return !cachedArtwork(item); });
+    if (!left.length) { if (pass === 1) firstPassDone(); return; }
+    var named = 0;
+    warming++;
+    var asked = 0;
+    Promise.all(left.map(function (item) {
+      var noCode = cacheGet('bm:album:' + artworkKey(item.artist, item.name));
+      // From the second pass, records with no barcode: Apple's name search, background lane, eight a pass.
+      /* Once per record per launch (1.0.2 artwork): the passes went on only to 4 (~100 s), so a
+         record whose barcode Apple files under another edition (38 of 65 still blank at 60 s in a
+         587-record library; Apple has them by name) stayed blank until scrolled to. Passes now go on
+         a minute apart while they still name something: at most one search per such record. */
+      var nk = artworkKey(item.artist, item.name);
+      if (noCode && pass >= 2 && named < 8 && !namedOnce[nk]) { namedOnce[nk] = 1; named++; return resolveArtwork(item, 'low', false); }
+      return resolveArtwork(item, 'low', true).then(function (u) { if (!u && !cacheGet('bm:album:' + artworkKey(item.artist, item.name))) asked++; return u; });
+    }).map(function (p) { return p.catch(function () {}); })).then(function () {
+      warming--;
+      // Barcodes our route could not answer (a cold edge): the next pass in 3 s, not 12.
+      if (pass === 1 && asked) { firstPassDone(); setTimeout(function () { warmCrate(2); }, 3000); return; }
+      if (pass === 1) firstPassDone();
+      if (pass < 4) setTimeout(function () { warmCrate(pass + 1); }, [0, 12000, 28000, 60000][pass]);
+      else if (named) setTimeout(function () { warmCrate(pass + 1); }, 60000);
+    });
+  }
+  setTimeout(function () { warmCrate(1); }, 1200);
+  // While sleeves wait on screen or the crate warm-up is out, background work gets 6 (not 10) of the minute.
+  lowCap = function () { return pendingImages.size || warming ? MAX - 14 : CAP.low; };
   window.addEventListener('online', retryImages);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) retryImages(); });
 
@@ -1570,9 +1759,28 @@
      "…&quot;,…}') the url ended at &quot; and the match ate the fields after
      it, so the row's JSON no longer parsed (taps did nothing) or lost its artist. */
   var DZ_IMG = /https?:\/\/(?:[a-z0-9-]+\.)?dzcdn\.net\/[^"'\s)<>&\\]*|https?:\/\/cdn-images\.deezer\.com\/[^"'\s)<>&\\]*|https?:\/\/i\.scdn\.co\/image\/[^"'\s)<>&\\]*/g;
-  function scrub(v) {
+  /* A SLEEVE ALREADY FOUND IS DRAWN AT ONCE (1.0.2 perf). Every legacy sleeve
+     went in as the blank, waited for the IntersectionObserver, then swapped:
+     a warm start showed blank tiles for a beat even with every Apple url in
+     the cache (measured: 0-56% of the Ratings grid at 1.5 s). Now a Deezer or
+     Spotify url whose record's Apple sleeve is known goes in as that sleeve,
+     at the size the caller asked for. Only as an image source (src=, img.src,
+     setAttribute src): a url inside data-rate JSON is the record's own data
+     and is left to the blank-and-fragment path. */
+  var lastLocal = 0;
+  function appleFor(u) {
+    var now = Date.now(); if (now - lastLocal > 1000) { lastLocal = now; rememberLocal(); }
+    var item = records[sourceKey(u)], a = item && cachedArtwork(item);
+    if (!a) return null;
+    var m = u.match(/\/(\d+)x\1-/), px = m ? +m[1] : /ab67616d00001e02/.test(u) ? 300 : /ab67616d00004851/.test(u) ? 64 : /ab67616d0000b273/.test(u) ? 640 : 320;
+    return art(a, Math.max(64, Math.min(px, 1000)));
+  }
+  function scrub(v, direct) {
     if (typeof v !== 'string' || (v.indexOf('dzcdn') < 0 && v.indexOf('cdn-images.deezer') < 0 && v.indexOf('i.scdn.co') < 0)) return v;
-    return v.replace(DZ_IMG, function (u) { return BLANK + '#dz=' + encodeURIComponent(u); });
+    return v.replace(DZ_IMG, function (u, at, all) {
+      var asSrc = direct || /\bsrc=["']$/.test(all.slice(Math.max(0, at - 6), at));
+      return (asSrc && appleFor(u)) || BLANK + '#dz=' + encodeURIComponent(u);
+    });
   }
   (function patch() {
     function wrapSetter(proto, prop) {
@@ -1583,12 +1791,14 @@
     }
     wrapSetter(Element.prototype, 'innerHTML');
     wrapSetter(Element.prototype, 'outerHTML');
-    wrapSetter(HTMLImageElement.prototype, 'src');
+    var d0 = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
+    if (d0 && d0.set) Object.defineProperty(HTMLImageElement.prototype, 'src', { configurable: true, enumerable: d0.enumerable, get: d0.get,
+      set: function (v) { d0.set.call(this, scrub(v, true)); } });
     var iah = Element.prototype.insertAdjacentHTML;
     Element.prototype.insertAdjacentHTML = function (pos, html) { return iah.call(this, pos, scrub(html)); };
     var sa = Element.prototype.setAttribute;
     Element.prototype.setAttribute = function (name, value) {
-      return sa.call(this, name, (name === 'src' || name === 'style' || name === 'srcset') ? scrub(String(value)) : value);
+      return sa.call(this, name, (name === 'src' || name === 'style' || name === 'srcset') ? scrub(String(value), name === 'src') : value);
     };
   })();
 
@@ -1616,7 +1826,7 @@
   function sweep(root) {
     if (!root || root.nodeType !== 1) return;
     if (root.tagName === 'IMG') fixImg(root);
-    var list = root.querySelectorAll ? root.querySelectorAll('img[src*="dzcdn"],img[src*="deezer"],img[data-cover-key]') : [];
+    var list = root.querySelectorAll ? root.querySelectorAll('img[src*="dzcdn"],img[src*="deezer"],img[src*="sleeve-blank"],img[data-cover-key]') : [];
     for (var i = 0; i < list.length; i++) fixImg(list[i]);
     if (root.style && isDeezerArt(root.style.backgroundImage)) root.style.backgroundImage = 'url("' + BLANK + '")';
   }

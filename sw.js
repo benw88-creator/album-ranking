@@ -83,9 +83,9 @@ self.addEventListener('fetch', (event) => {
   // Never the API. /api/app-token mints a short-lived credential; a cached one
   // is a broken one.
   if (url.pathname.startsWith('/api/')) return;
-  // Share pages (/u/, /r/, /a/) are rendered per request from live data;
+  // Share pages (/u/, /r/, /a/, /s/) are rendered per request from live data;
   // a cached one is somebody's old score.
-  if (/^\/(u|r|a)\//.test(url.pathname)) return;
+  if (/^\/(u|r|a|s)\//.test(url.pathname)) return;
   // The reset page must always be the live one: a cached copy is how a reset
   // link ends up running last week's code.
   if (url.pathname === '/reset.html') return;
@@ -203,7 +203,8 @@ self.addEventListener('push', (event) => {
   event.waitUntil(self.registration.showNotification(d.title || 'VINALL', {
     body: d.body || '',
     tag: d.tag || undefined,
-    renotify: !!d.tag,
+    renotify: !!d.tag && !d.silent,
+    silent: !!d.silent,   // quiet hours (api/push.js isQuiet): lands without a sound
     icon: '/assets/icons/browser-192.png?v=2',
     badge: '/assets/icons/browser-192.png?v=2',
     image: d.image || undefined,

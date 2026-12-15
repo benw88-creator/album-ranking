@@ -75,9 +75,8 @@ async function storeTotals(vals) {
 }
 
 // The ids this caller may not price, because they are live on a board of
-// theirs. Fails closed: if the lookup errors we refuse nothing rather than
-// silently unsealing, so the caller still needs a valid session to get here
-// at all — but a Supabase outage does not take the diagnostic down with it.
+// theirs. Returns null when the lookup errors; the handler then refuses (503)
+// rather than answer with every war unsealed.
 async function sealedFor(jwt) {
   try {
     const r = await fetch(SUPABASE_URL + '/rest/v1/rpc/my_sealed_albums', {
@@ -122,6 +121,8 @@ export default async function handler(req, res) {
   if (!userId) { res.status(401).json({ error: 'Not signed in' }); return; }
 
   const sealed = await sealedFor(jwt);
+  // Security audit 2026-12-15: unknown seals refuse rather than unseal a live war.
+  if (sealed === null) { res.status(503).json({ error: 'Valuations are unavailable right now' }); return; }
 
   const token = await spotifyToken();
   if (!token) { res.status(502).json({ error: 'Could not reach Spotify' }); return; }
@@ -191,7 +192,7 @@ export default async function handler(req, res) {
   if (albumId && sealed && sealed.has(albumId)) {
     res.status(403).json({
       ok: false, reason: 'sealed', album_id: albumId,
-      error: 'That record is on one of your live Bid War boards. Resolve the war first.',
+      error: 'That record is in one of your live Search Snipes. Finish it first.',
     });
     return;
   }

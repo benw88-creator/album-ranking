@@ -2,6 +2,7 @@ import UIKit
 import Capacitor
 import AVFoundation
 import AuthenticationServices
+import StoreKit
 
 @UIApplicationMain
 class AppDelegate: UIResponder, UIApplicationDelegate {
@@ -26,6 +27,19 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         // already playing just because the app opened.
         VinallAudio.apply("ambient")
         return true
+    }
+
+    // APNs (1.0.2, @capacitor/push-notifications). iOS hands the device token to
+    // the app delegate only; Capacitor's push plugin listens for these two
+    // notifications and passes the token (or the failure) to the page, which
+    // registers it with push_device_register(). Without these two methods
+    // `registration` never fires. No UIBackgroundModes: alert pushes need none.
+    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        NotificationCenter.default.post(name: .capacitorDidRegisterForRemoteNotifications, object: deviceToken)
+    }
+
+    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
+        NotificationCenter.default.post(name: .capacitorDidFailToRegisterForRemoteNotifications, object: error)
     }
 
     func applicationWillResignActive(_ application: UIApplication) {
@@ -107,7 +121,13 @@ public class VinallNativePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "haptic", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "audioMode", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "webAuth", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "appleSignIn", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "appleSignIn", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "appIcon", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "setAppIcon", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "alert", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "review", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "openStore", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "pushEnv", returnType: CAPPluginReturnPromise)
     ]
 
     private lazy var selection = UISelectionFeedbackGenerator()
@@ -254,10 +274,121 @@ extension VinallNativePlugin: ASWebAuthenticationPresentationContextProviding {
     }
 }
 
+// MARK: Alternate app icons (VINALL Unlimited, assets/appicon/appicon.js)
+// Icon sets AppIcon-<Name> in Assets.xcassets (scripts/make-app-icons.mjs), listed in
+// ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES. Only these names are accepted; nil = the
+// primary icon. iOS shows its own "You have changed the icon" alert: that is the required
+// confirmation and is never suppressed. The page re-reads appIcon after every change.
+extension VinallNativePlugin {
+    private static let altIcons: Set<String> = ["AppIcon-Amethyst", "AppIcon-Bauhaus",
+                                                "AppIcon-Sleeve", "AppIcon-Blueprint", "AppIcon-Acid", "AppIcon-Prism",
+                                                "AppIcon-Slate", "AppIcon-Glitch", "AppIcon-Denim", "AppIcon-Optic",
+                                                "AppIcon-Porcelain"]
+
+    @objc func appIcon(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            let app = UIApplication.shared
+            call.resolve(["supported": app.supportsAlternateIcons, "name": app.alternateIconName ?? NSNull()])
+        }
+    }
+
+    @objc func setAppIcon(_ call: CAPPluginCall) {
+        let name = call.getString("name")
+        if let n = name, !VinallNativePlugin.altIcons.contains(n) { call.reject("Unknown icon"); return }
+        DispatchQueue.main.async {
+            let app = UIApplication.shared
+            guard app.supportsAlternateIcons else { call.reject("Alternate icons not supported"); return }
+            if app.alternateIconName == name { call.resolve(["name": name ?? NSNull()]); return }
+            app.setAlternateIconName(name) { error in
+                if let error = error { call.reject(error.localizedDescription) }
+                else { call.resolve(["name": name ?? NSNull()]) }
+            }
+        }
+    }
+}
+
+// MARK: App Store: update alert, review request, push environment (1.0.2, assets/appstore.js, assets/notify.js)
+extension VinallNativePlugin {
+    /// Apple's standard alert (UIAlertController), two buttons. Resolves
+    /// {value: true} for the confirm button, {value: false} for cancel. Used by
+    /// the optional update prompt, which must look like the system's own.
+    @objc func alert(_ call: CAPPluginCall) {
+        let title = call.getString("title") ?? ""
+        let message = call.getString("message") ?? ""
+        let ok = call.getString("ok") ?? "OK"
+        let cancel = call.getString("cancel")
+        DispatchQueue.main.async {
+            guard let vc = self.bridge?.viewController else { call.resolve(["value": false, "shown": false]); return }
+            var top: UIViewController = vc
+            while let p = top.presentedViewController { top = p }
+            if top is UIAlertController { call.resolve(["value": false, "shown": false]); return }
+            let a = UIAlertController(title: title, message: message, preferredStyle: .alert)
+            if let c = cancel { a.addAction(UIAlertAction(title: c, style: .cancel) { _ in call.resolve(["value": false, "shown": true]) }) }
+            let yes = UIAlertAction(title: ok, style: .default) { _ in call.resolve(["value": true, "shown": true]) }
+            a.addAction(yes)
+            a.preferredAction = yes
+            top.present(a, animated: true)
+        }
+    }
+
+    /// StoreKit's review request. Apple decides whether anything appears (at
+    /// most three times in 365 days, never in TestFlight, always in an Xcode
+    /// debug build), so this reports only that it ASKED, never that a prompt
+    /// was shown.
+    @objc func review(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            guard let scene = self.bridge?.viewController?.view.window?.windowScene else { call.resolve(["asked": false]); return }
+            if #available(iOS 16.0, *) {
+                AppStore.requestReview(in: scene)
+            } else {
+                SKStoreReviewController.requestReview(in: scene)
+            }
+            call.resolve(["asked": true])
+        }
+    }
+
+    /// VINALL's own App Store page, in the App Store app. Digits only: the id
+    /// comes from Apple's lookup answer, never from a link.
+    @objc func openStore(_ call: CAPPluginCall) {
+        guard let id = call.getString("id"), !id.isEmpty, id.allSatisfy({ $0.isNumber }),
+              let url = URL(string: "itms-apps://apps.apple.com/app/id\(id)") else { call.reject("bad id"); return }
+        DispatchQueue.main.async {
+            UIApplication.shared.open(url, options: [:]) { ok in call.resolve(["opened": ok]) }
+        }
+    }
+
+    /// Which APNs gateway this binary's token belongs to. An App Store build
+    /// has no embedded.mobileprovision and is production; a development or
+    /// ad hoc build says so in its profile. Read from the profile rather than
+    /// `#if DEBUG`, because a Release build signed for development still gets
+    /// sandbox tokens. A token sent to the wrong gateway is BadDeviceToken.
+    @objc func pushEnv(_ call: CAPPluginCall) {
+        var env = "production"
+        if let path = Bundle.main.path(forResource: "embedded", ofType: "mobileprovision"),
+           let data = FileManager.default.contents(atPath: path),
+           let text = String(data: data, encoding: .isoLatin1),
+           let r = text.range(of: "<key>aps-environment</key>") {
+            let tail = text[r.upperBound...].prefix(80)
+            env = tail.contains("development") ? "sandbox" : "production"
+        } else if Bundle.main.path(forResource: "embedded", ofType: "mobileprovision") != nil {
+            env = "sandbox"
+        }
+        call.resolve(["env": env, "bundle": Bundle.main.bundleIdentifier ?? ""])
+    }
+}
+
 /// The app's root view controller (Main.storyboard). It exists only to
 /// register the plugin above, which is local code rather than an npm package.
 class VinallViewController: CAPBridgeViewController {
     override open func capacitorDidLoad() {
         bridge?.registerPluginInstance(VinallNativePlugin())
+        // 1.0.2 device fix 3 (owner: the tab bar still moved up and down on scroll): the web view's own
+        // scroll view rubber-banded the whole page, and the fixed bar rode every bounce. CSS
+        // overscroll-behavior on the root did not stop it in the app. Inner scrollers keep theirs.
+        if let sv = webView?.scrollView {
+            sv.bounces = false
+            sv.alwaysBounceVertical = false
+            sv.alwaysBounceHorizontal = false
+        }
     }
 }

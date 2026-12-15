@@ -1,0 +1,84 @@
+/* VINALL ∞ app icons (1.0.2, Lab): the App Icon page and its Settings row.
+   Injected by assets/appicon/appicon.js (its ?v= lives there). Theme tokens
+   only (--bg, --text, --text-dim, --accent), so every theme repaints it. */
+html.aic-scroll-lock, html.aic-scroll-lock body { overflow: hidden !important; }
+
+.aic {
+  --aic-st: var(--u2-safe-t, env(safe-area-inset-top, 0px)); --aic-sb: var(--u2-safe-b, env(safe-area-inset-bottom, 0px));
+  --aic-ease: cubic-bezier(.2, .8, .2, 1);
+  position: fixed; inset: 0; z-index: 10040; display: none;
+  background: var(--bg, #000); color: var(--text, #fff);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
+  opacity: 0; transition: opacity .28s var(--aic-ease);
+}
+.aic.is-open { display: block; }
+.aic.is-in { opacity: 1; }
+.aic.is-out { opacity: 0; transition-duration: .22s; }
+.aic.is-rm, .aic.is-rm * { transition: none !important; animation: none !important; }
+.aic *, .aic *::before, .aic *::after { box-sizing: border-box; }
+.aic:focus, .aic :focus:not(:focus-visible) { outline: none; }
+.aic :focus-visible { outline: 2px solid var(--accent, #FFB340); outline-offset: 4px; }
+
+/* ---------- header: back, title, nothing else ---------- */
+.aic-bar { position: absolute; z-index: 2; left: 0; right: 0; top: 0; height: calc(var(--aic-st) + 52px);
+  padding-top: var(--aic-st); display: flex; align-items: center; justify-content: center; background: var(--bg, #000); }
+.aic-h { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -.2px; }
+.aic-back { position: absolute; left: 6px; bottom: 4px; width: 44px; height: 44px; display: grid; place-items: center;
+  font: inherit; color: var(--text, #fff); background: none; border: 0; padding: 0; cursor: pointer; border-radius: 50%; }
+.aic-back svg { width: 11px; height: 19px; }
+.aic-back:active { opacity: .5; }
+
+/* ---------- the grid ---------- */
+/* Twelve icons, four rows of three on one screen: the tile is the smaller of
+   a third of the width and a quarter of the height left under the header and
+   the note, so it never scrolls; equal row and column gaps, centred both ways. */
+.aic-scroll { --aic-g: clamp(22px, 6.4vw, 34px); --aic-px: clamp(20px, 6.4vw, 28px);
+  --aic-vh: 100vh; --aic-top: calc(var(--aic-st) + 52px + 12px); --aic-bot: calc(var(--aic-sb) + 16px);
+  --aic-sz: min(calc((min(100vw, 440px) - 2 * var(--aic-px) - 2 * var(--aic-g)) / 3),
+                calc((var(--aic-vh) - var(--aic-top) - var(--aic-bot) - 48px - 3 * var(--aic-g)) / 4));
+  position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain; scrollbar-width: none; padding: var(--aic-top) 0 var(--aic-bot);
+  display: flex; flex-direction: column; justify-content: center; }
+@supports (height: 100dvh) { .aic-scroll { --aic-vh: 100dvh; } }
+.aic-scroll::-webkit-scrollbar { display: none; }
+.aic-grid { flex: 0 0 auto; display: grid; justify-content: center;
+  grid-template-columns: repeat(3, var(--aic-sz)); grid-auto-rows: var(--aic-sz); gap: var(--aic-g); }
+
+.aic-ic { position: relative; display: block; width: 100%; aspect-ratio: 1; padding: 0; border: 0; background: none;
+  cursor: pointer; -webkit-user-select: none; user-select: none; touch-action: manipulation;
+  transition: transform .32s cubic-bezier(.3, 1.4, .5, 1);
+  animation: aic-in .42s var(--aic-ease) backwards; animation-delay: calc(var(--i) * 28ms + 60ms); }
+@keyframes aic-in { from { opacity: 0; } }
+.aic-ic img { display: block; width: 100%; height: 100%; border-radius: 22.37%; object-fit: cover;
+  -webkit-user-drag: none; pointer-events: none;
+  /* the selection ring: a gap in the page colour, then the theme accent, following the icon's own corners */
+  box-shadow: 0 0 0 0 var(--bg, #000), 0 0 0 0 transparent, 0 0 0 .5px rgba(127, 127, 127, .18);
+  transition: box-shadow .3s var(--aic-ease); }
+.aic-ic.is-on img { box-shadow: 0 0 0 3px var(--bg, #000), 0 0 0 5.5px var(--accent, #FFB340), 0 0 0 .5px rgba(127, 127, 127, .18); }
+.aic-ic:active { transform: scale(.92); transition-duration: .12s; }
+.aic-ic.is-busy img { animation: aic-wait 1.1s ease-in-out infinite alternate; }
+@keyframes aic-wait { to { box-shadow: 0 0 0 3px var(--bg, #000), 0 0 0 5.5px color-mix(in srgb, var(--accent, #FFB340) 35%, transparent), 0 0 0 .5px rgba(127, 127, 127, .18); } }
+
+/* exclusive, not yet yours: one small mark, no veil over the artwork */
+.aic-badge { position: absolute; right: -5px; top: -5px; width: 22px; height: 22px; border-radius: 50%; display: none;
+  place-items: center; background: var(--bg, #000); color: var(--text, #fff); box-shadow: 0 0 0 .5px rgba(127, 127, 127, .3); }
+.aic-ic.is-locked .aic-badge { display: grid; }
+.aic-badge .aic-mk { width: 15px; height: auto; }
+
+.aic-note { margin: 30px auto 0; max-width: 440px; padding: 0 24px; text-align: center; font-size: 13px; line-height: 1.35;
+  color: var(--text-dim, rgba(235, 235, 245, .6)); min-height: 18px; }
+
+/* ---------- Settings row ---------- */
+.aic-row { width: 100%; font: inherit; color: inherit; text-align: left; background: none; border: 0; cursor: pointer;
+  align-items: center; gap: 12px; -webkit-tap-highlight-color: transparent; }
+.aic-row .set-copy { display: block; flex: 1 1 auto; min-width: 0; }
+.aic-row .set-name, .aic-row .set-note { display: block; }
+.aic-row-ic { flex: 0 0 auto; width: 30px; height: 30px; border-radius: 22.37%; box-shadow: 0 0 0 .5px rgba(127, 127, 127, .25); }
+.aic-row-chev { flex: 0 0 auto; width: 14px; height: 14px; color: var(--text-faint, #636366); }
+.aic-row-chev svg { display: block; width: 100%; height: 100%; }
+.aic-row:active { opacity: .6; }
+.set-row.aic-row { flex-direction: row; }
+/* the paywall's member list: "Exclusive app icons" opens the page */
+.inf-pw .inf-own-r.aic-own { display: flex; width: 100%; align-items: center; justify-content: space-between; text-align: left; }
+.inf-pw .aic-own .aic-row-chev { color: rgba(255, 255, 255, .4); }

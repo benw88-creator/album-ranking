@@ -7,22 +7,21 @@
    translate and opacity only; nothing here delays a tap or the audio.
    ================================================================ */
 
-/* ---- depth between songs ----------------------------------------------
-   A scroll-driven timeline on each card, run by the compositor: the sleeve
-   comes up out of the dark as its card arrives and sinks as it leaves, the
-   words travel a little further than the art, and the bed fades so two
-   records' colours never meet at a hard line mid-swipe. No JS, no scroll
-   listener. Browsers without view timelines get the old hard snap. */
+/* ---- between songs: the card moves as ONE piece (1.0.2) ------------------
+   The sleeve used to scale .84 -> 1 and the words to slide 56px and fade
+   in on scroll-driven timelines. On the phone that read as the text arriving
+   late under the art and parts jumping into place, and it was not free:
+   WebKit resolves those timelines on the main thread, for every card in the
+   feed (3 x ~50 elements restyled on each scroll frame, on screen or not),
+   so they stepped whenever the main thread was busy while the scroll itself
+   ran smoothly on the compositor. Now nothing on a card moves against the
+   scroll. Only the bed still fades between two records (their colours never
+   meet at a hard line), and only on the cards beside the one in view
+   (.fy-near, set by settle()), so its cost does not grow with the feed. */
 @supports (animation-timeline: view()) {
-  .fy-card { view-timeline: --fy block; }
-  .fy-art-wrap { animation: fyDepthArt linear both; animation-timeline: --fy; }
-  .fy-meta     { animation: fyDepthMeta linear both; animation-timeline: --fy; }
-  .fy-bed-wrap { animation: fyDepthBed linear both; animation-timeline: --fy; }
+  .fy-card.fy-near { view-timeline: --fy block; }
+  .fy-card.fy-near .fy-bed-wrap { animation: fyDepthBed linear both; animation-timeline: --fy; }
 }
-/* `scale`/`translate`, never `transform`: these hold for ever, and the press
-   and the drag below own `transform` on the sleeve itself. */
-@keyframes fyDepthArt  { 0% { scale: .84; opacity: .3; } 50% { scale: 1; opacity: 1; } 100% { scale: .84; opacity: .3; } }
-@keyframes fyDepthMeta { 0% { translate: 0 56px; opacity: 0; } 50% { translate: 0 0; opacity: 1; } 100% { translate: 0 -56px; opacity: 0; } }
 @keyframes fyDepthBed  { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
 
 /* No blank square while a sleeve decodes. */

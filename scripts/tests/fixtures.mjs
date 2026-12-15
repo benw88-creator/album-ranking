@@ -69,6 +69,8 @@ export const openForYou = (page, how) => openPlace(page, 'foryou', how);
 export const settled = page => page.evaluate(() => Promise.race([
   Promise.all(document.getAnimations().filter(a => a.playState === 'running' && isFinite(a.effect?.getComputedTiming().endTime)).map(a => a.finished.catch(() => {}))),
   new Promise(r => setTimeout(r, 1500))]));
+// The dormant VINALL ∞ tier (assets/inf/inf.js MONETISATION false): its specs opt in to the Lab preview.
+export const infLive = page => page.addInitScript(() => localStorage.setItem('vinall_inf_live', '1'));
 export async function start(page, { seeded = false } = {}) {
   await page.addInitScript(({ seeded }) => {
     window.__vinallTest = true;

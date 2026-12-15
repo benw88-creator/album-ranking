@@ -55,8 +55,8 @@ test('the removed games are gone, Deezer art is never requested, the album page 
   await page.goto('/?rights=apple');
   await page.waitForFunction(() => window.Rights && Rights.ON);
   // The iOS Arcade: every surviving game is shown; the removed ones have no card at all.
-  const shown = await page.evaluate(() => ['year-card', 'tracklist-card', 'war-card', 'drop-card', 'ew-card', 'blitz-card', 'hl-card'].map(id => getComputedStyle(document.getElementById(id)).display !== 'none'));
-  expect(shown).toEqual([true, true, true, true, true, true, true]);
+  const shown = await page.evaluate(() => ['year-card', 'tracklist-card', 'war-card', 'ew-card', 'blitz-card', 'hl-card'].map(id => getComputedStyle(document.getElementById(id)).display !== 'none'));
+  expect(shown).toEqual([true, true, true, true, true, true]);
   expect(await page.evaluate(() => !!document.getElementById('charades-card'))).toBe(false); // temporarily retired
   expect(await page.evaluate(() => ['recall-card', 'cover-card', 'coverx-card', 'rocketrun-card'].map(id => !!document.getElementById(id)))).toEqual([false, false, false, false]);
   expect(await page.evaluate(() => [typeof window.openRecall, typeof window.Recall, typeof window.RocketRunHost, typeof Rights.gameOff].join())).toBe('undefined,undefined,undefined,undefined');

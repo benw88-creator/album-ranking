@@ -149,13 +149,18 @@
                `end`, before the file's own hard cut
      preload   'idle' = fetched shortly after load; otherwise on request
      Gains, offsets and EQ were set from the analysis in scripts/sfx/. */
+  /* 1.0.2 device fix (owner, 2026-12-15: "enabled, not on silent, inaudible"):
+     every gain raised 5-12 dB. The 1.01 calibration put like at -40 LUFS and
+     the rest at -30/-31, below the old bells the owner had accepted (-27.8),
+     which an iPhone speaker at normal volume does not carry. Now like ~-28,
+     rate/discs/mission ~-24, fire momentary ~-26; loudest peak ~-7 dBFS. */
   var V = '1', BASE = '/assets/sfx/', PREROLL = 0.003, GROUP_MS = 900, OVER_DB = -3;
   var SOUNDS = {
-    like:    { file: 'like.mp3',    gainDb: -24.2, over: { gainDb: -1.5 },              offset: 'auto', fadeIn: 0.002, cooldown: 110, preload: 'idle' },
-    rate:    { file: 'rate.wav',    gainDb: -19.6, over: { gainDb: OVER_DB, hp: 140 }, hp: 40, offset: 0.034, fadeIn: 0.004, cooldown: 220, preload: 'idle' },
-    discs:   { file: 'discs.mp3',   gainDb: -19.3, shelf: { f: 8000, db: -4 },            offset: 'auto', fadeIn: 0.002, cooldown: 900, group: 'reward', preload: 'idle' },
-    mission: { file: 'mission.mp3', gainDb: -10.0, shelf: { f: 6500, db: -5 },            offset: 'auto', fadeIn: 0.002, cooldown: 500, group: 'reward', preload: 'idle' },
-    fire:    { file: 'fire.mp3',    gainDb: -11.8, hp: 35,                                offset: 'auto', fadeIn: 0.012, cooldown: 0,
+    like:    { file: 'like.mp3',    gainDb: -12.2, over: { gainDb: -1.5 },              offset: 'auto', fadeIn: 0.002, cooldown: 110, preload: 'idle' },
+    rate:    { file: 'rate.wav',    gainDb: -12.6, over: { gainDb: OVER_DB, hp: 140 }, hp: 40, offset: 0.034, fadeIn: 0.004, cooldown: 220, preload: 'idle' },
+    discs:   { file: 'discs.mp3',   gainDb: -11.8, shelf: { f: 8000, db: -4 },            offset: 'auto', fadeIn: 0.002, cooldown: 900, group: 'reward', preload: 'idle' },
+    mission: { file: 'mission.mp3', gainDb: -4.0,  shelf: { f: 6500, db: -5 },            offset: 'auto', fadeIn: 0.002, cooldown: 500, group: 'reward', preload: 'idle' },
+    fire:    { file: 'fire.mp3',    gainDb: -6.8,  hp: 35,                                offset: 'auto', fadeIn: 0.012, cooldown: 0,
                env: { hold: 1.3, end: 4.40, curve: 2.2 }, preload: 'request' }
   };
 
@@ -298,12 +303,17 @@
     if (!ctx || ctx.state !== 'running' || !bufs[name]) {
       // Only a context that has run before (a gesture unlocked it): at a cold
       // open nothing may play late.
-      if (s.group === 'reward' && ctx && everRan && !arguments[1]) {
+      /* 1.0.2 device fix: a tap's own sound (like, rate) also waits, 150 ms:
+         iOS resumes the context on touchend, and the click that plays the
+         sound arrives while resume() is still pending, so the first sound
+         after a launch or a return from the background was always dropped. */
+      var waitMs = s.group === 'reward' ? (everRan ? 600 : 0) : 150;
+      if (waitMs && ctx && !arguments[1]) {
         decode(name);
         var t0 = performance.now();
         (function wait() {
           if (ctx.state === 'running' && bufs[name]) { play(name, true); return; }
-          if (performance.now() - t0 > 600) { note(name, false, ctx.state !== 'running' ? 'ctx' : 'loading'); return; }
+          if (performance.now() - t0 > waitMs) { note(name, false, ctx.state !== 'running' ? 'ctx' : 'loading'); return; }
           try { if (ctx.state !== 'running') ctx.resume().catch(function () {}); } catch (e) {}
           setTimeout(wait, 40);
         })();

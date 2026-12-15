@@ -11,7 +11,7 @@ test('every minigame entry opens its menu or destination without errors', async 
     goToView('games');
   });
   const entries = [
-    ['#drop-card', '#drop-modal'], ['#ew-card', '#ew-modal'],
+    ['#ew-card', '#ew-modal'],
     ['.game-card[data-game="tracklist"]', '#game'], ['.game-card[data-game="year"]', '#game'],
     ['#blitz-card', '#blitz-modal'], ['#hl-card', '#hl-modal']
   ];
@@ -22,6 +22,6 @@ test('every minigame entry opens its menu or destination without errors', async 
     await expect(page.locator(modal)).not.toHaveClass(/open/);
   }
   await page.locator('#war-card').click();
-  await expect(page).toHaveTitle('VINALL — Bid Wars');
+  await expect(page).toHaveTitle('VINALL — Search Snipe');
   expect(errors).toEqual([]);
 });

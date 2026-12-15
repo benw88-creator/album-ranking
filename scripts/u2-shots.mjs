@@ -74,7 +74,7 @@ await page.addInitScript(([u, albums, apple, old]) => {
   const t = Math.floor(Date.now() / 1000);
   localStorage.setItem('vinall_rights', apple ? 'apple' : 'deezer');
   localStorage.setItem('vinall_ui2', old ? '0' : '1');
-  localStorage.setItem('sb-cqfxyebejpkyhswolrwi-auth-token', JSON.stringify({ access_token: 'test.' + btoa(JSON.stringify({ sub: u.id, exp: t + 3600 })) + '.x', token_type: 'bearer', expires_in: 3600, expires_at: t + 3600, refresh_token: 'test', user: u }));
+  localStorage.setItem('sb-obqwjntjlyuawmybkddm-auth-token', JSON.stringify({ access_token: 'test.' + btoa(JSON.stringify({ sub: u.id, exp: t + 3600 })) + '.x', token_type: 'bearer', expires_in: 3600, expires_at: t + 3600, refresh_token: 'test', user: u }));
   localStorage.setItem('vinall_local_owner', u.id);
   localStorage.setItem('crate_onboard_v1', JSON.stringify({ done: true, at: Date.now(), step: 99, v: 3 }));
   localStorage.setItem('crate_albums_v1', JSON.stringify(albums));

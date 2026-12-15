@@ -10,6 +10,11 @@
 //   /r/<crate_feed id>  somebody's rating + review of one record
 //   /a/<album id>       a record, with the room's score and its best review
 //   /u/<username>       a person: their top three and how much they've rated
+//   /s/<track id>       a song (Social 1.0.2): ?n=&ar=&al= carry it when the id
+//                       is not Deezer's; opens its album with the song lit
+//
+// ?ref=<code> on any of these rides through to the button, so a referral
+// survives the hop from the web card into the app (Reach captures it at load).
 //
 // Each carries Open Graph tags whose IMAGE IS THE ALBUM SLEEVE at 1000px, which
 // is the thing that makes a link in a group chat worth tapping — and the page
@@ -22,12 +27,13 @@
 // nothing it would otherwise reveal.
 
 import { cors } from './_cors.js';
+import { limited, clientIp } from './_limit.js';
 
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://cqfxyebejpkyhswolrwi.supabase.co';
 // The anon key is public by design — it is inlined in index.html for every
 // visitor. RLS is what protects the data, not this string.
 const ANON = process.env.SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNxZnh5ZWJlanBreWhzd29scndpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODEyMDI0MTYsImV4cCI6MjA5Njc3ODQxNn0.x9zL_qKAt465D-5Vw6bu8IIn-RxgUdfVbUoe1i4rsZs';
-const SITE = 'https://vinall.xyz';
+const SITE = 'https://www.vinall.xyz';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -115,10 +121,49 @@ function notFound(res) {
 
 export default async function handler(req, res) {
   if (cors(req, res)) return;
+  if (limited(res, 'shr:' + clientIp(req), 120, 60000)) return;
   const q = req.query || {};
   const t = String(q.t || ''), k = String(q.k || '').slice(0, 80);
-  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  const ref = /^[A-Za-z0-9]{3,16}$/.test(String(q.ref || '')) ? String(q.ref).toUpperCase() : '';
+  const withRef = (href) => ref ? href.replace(/(#.*)?$/, (h) => (href.indexOf('?') === -1 ? '?' : '&') + 'ref=' + ref + (h || '')) : href;
+  // ?go=1: the app (appUrlOpen) asks where a share link lands and gets the
+  // button's in-app target instead of the page.
+  const P = q.go ? (o) => JSON.stringify({ href: o.cta.href }) : page;
+  res.setHeader('Content-Type', q.go ? 'application/json' : 'text/html; charset=utf-8');
   try {
+    // /i/<code>: a Reach invite (v2). With VINALL installed iOS opens the app
+    // (AASA claims /i/*); this page is for everyone else. The App Store passes
+    // nothing through an install, so the code is big with a copy button and
+    // is redeemed by hand under People › Reach.
+    if (t === 'i' && /^[A-Za-z0-9]{3,16}$/.test(k)) {
+      const code = k.toUpperCase();
+      let store = '', award = 0;
+      try {
+        const [v, sp] = await Promise.all([
+          fetch(SITE + '/app-version.json', { signal: AbortSignal.timeout(4000) }).then((r) => (r.ok ? r.json() : {})),
+          sb('rpc/referral_spec'),
+        ]);
+        if (/^https:\/\/(apps|testflight)\.apple\.com\//.test(String((v && v.ios) || ''))) store = v.ios;
+        award = Number(sp && sp.award) || 0;
+      } catch (e) {}
+      const web = '/?ref=' + code;
+      const say = 'Use code ' + code + (award ? ' and you both get ' + award.toLocaleString('en-GB') + ' Discs.' : ' when you join.');
+      const tiles = code.split('').map((c) => '<span>' + c + '</span>').join('');
+      res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=3600');
+      return res.status(200).send(P({
+        title: 'Join me on VINALL', image: '', url: '/i/' + code, desc: say,
+        body: `<div class="meta">YOU'RE INVITED</div>
+<h1>Join me on VINALL</h1><div class="artist">${esc(say)}</div>
+<button class="code" id="c" type="button" data-code="${code}" aria-label="Copy code ${code}">${tiles}</button>
+<div class="meta" id="m">TAP TO COPY</div>
+<div class="artist" style="margin-top:14px">Already have VINALL? Open it and enter the code under People › Reach.</div>
+${store ? `<div class="meta" style="margin-top:18px"><a href="${esc(web)}" style="color:inherit">OR USE VINALL ON THE WEB</a></div>` : ''}
+<style>.code{display:inline-flex;gap:10px;margin:22px 0 8px;padding:0;border:0;background:none;cursor:pointer}.code span{display:grid;place-items:center;width:64px;height:76px;border-radius:14px;font:700 40px/1 'IBM Plex Mono',monospace;color:#FFB340;background:#1c1c1e;border:1px solid rgba(255,179,64,.3)}</style>
+<script>(function(){var b=document.getElementById('c'),m=document.getElementById('m'),c=b.getAttribute('data-code');b.onclick=function(){if(!navigator.clipboard){m.textContent=c;return;}navigator.clipboard.writeText(c).then(function(){m.textContent='COPIED';}).catch(function(){m.textContent=c;});};})();</script>`,
+        cta: store && !q.go ? { href: store, label: 'Get VINALL on the App Store' } : { href: web, label: 'Open VINALL' },
+      }));
+    }
+
     if (t === 'r' && /^[0-9a-f-]{36}$/i.test(k)) {
       const [row] = await sb('crate_feed?select=*&id=eq.' + k);
       if (!row || row.score == null) return notFound(res);
@@ -127,7 +172,7 @@ export default async function handler(req, res) {
       const note = String(row.note || '').trim();
       const title = row.username + ' gave ' + row.album_name + ' ' + row.score;
       res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=3600');
-      return res.status(200).send(page({
+      return res.status(200).send(P({
         title, image: art, url: '/r/' + k,
         desc: note ? '“' + words(note, 180) + '”' : row.album_artist + ' · rated on VINALL',
         body: `<img class="cover" src="${esc(safeArt(art))}" alt="">
@@ -135,7 +180,7 @@ export default async function handler(req, res) {
 <h1>${esc(row.album_name)}</h1><div class="artist">${esc(row.album_artist)}</div>
 <div class="score" style="color:${col}">${row.score}<small>/100</small></div>
 ${note ? `<blockquote style="--c:${col}">${esc(words(note, 600))}</blockquote>` : ''}`,
-        cta: { href: appLinkAlbum(a, '&review=' + k + '#reviews'), label: 'What would you give it?' },
+        cta: { href: withRef(appLinkAlbum(a, '&review=' + k + '#reviews')), label: 'What would you give it?' },
       }));
     }
 
@@ -156,20 +201,23 @@ ${note ? `<blockquote style="--c:${col}">${esc(words(note, 600))}</blockquote>` 
         const top = Object.values(votes).sort((x, y) => y.n - x.n)[0].r;
         a = { id: k, name: top.album_name, artist: top.album_artist, art: top.album_art };
       }
+      /* 1.0.2: an Apple-only record nobody has posted yet (am<digits>, never sent to Deezer) still
+         opens: the link carries its name (?n=&ar=), the card is text only (no Apple sleeve in a preview). */
+      if (!a && q.n && /^(am)?\d{1,20}$/.test(k)) a = { id: k, name: words(q.n, 160), artist: words(q.ar || '', 160), art: '' };
       if (!a) return notFound(res);
       const scored = rows.filter((r) => r.score != null);
       const avg = scored.length ? Math.round(scored.reduce((n, r) => n + r.score, 0) / scored.length) : null;
       const best = scored.filter((r) => String(r.note || '').trim().length > 20).sort((x, y) => y.note.length - x.note.length)[0];
       const art = bigArt(a.art);
       res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=3600');
-      return res.status(200).send(page({
+      return res.status(200).send(P({
         title: a.name + ' — ' + a.artist, image: art, url: '/a/' + k,
         desc: avg != null ? 'Scored ' + avg + '/100 across ' + scored.length + ' rating' + (scored.length === 1 ? '' : 's') + ' on VINALL' : 'Be the first to rate it on VINALL',
-        body: `<img class="cover" src="${esc(safeArt(art))}" alt="">
+        body: `${safeArt(art) ? `<img class="cover" src="${esc(safeArt(art))}" alt="">` : ''}
 <h1 style="margin-top:22px">${esc(a.name)}</h1><div class="artist">${esc(a.artist)}</div>
 ${avg != null ? `<div class="score" style="color:${scoreColor(avg)}">${avg}<small>/100</small></div><div class="meta">${scored.length} RATING${scored.length === 1 ? '' : 'S'}</div>` : ''}
 ${best ? `<blockquote style="--c:${scoreColor(best.score)}">${esc(words(best.note, 400))}<div class="meta" style="margin-top:8px">— ${esc(best.username)}, ${best.score}</div></blockquote>` : ''}`,
-        cta: { href: appLinkAlbum(a, '#reviews'), label: avg != null ? 'Add your score' : 'Be the first' },
+        cta: { href: withRef(appLinkAlbum(a, '#reviews')), label: avg != null ? 'Add your score' : 'Be the first' },
       }));
     }
 
@@ -185,7 +233,7 @@ ${best ? `<blockquote style="--c:${scoreColor(best.score)}">${esc(words(best.not
       }
       const image = top[0] ? bigArt(top[0].art) : (p.avatar_url || '');
       res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=3600');
-      return res.status(200).send(page({
+      return res.status(200).send(P({
         title: p.username + ' on VINALL', image, url: '/u/' + p.username,
         desc: top.length ? 'Top 3: ' + top.map((x) => x.name).join(' · ') + (n ? ' — ' + n + ' records rated' : '') : (p.bio || 'Their taste, scored out of 100.'),
         body: `${safeArt(p.avatar_url) ? `<img class="av" src="${esc(safeArt(p.avatar_url))}" alt="">` : ''}
@@ -193,7 +241,32 @@ ${best ? `<blockquote style="--c:${scoreColor(best.score)}">${esc(words(best.not
 ${p.bio ? `<div class="artist">${esc(words(p.bio, 160))}</div>` : ''}
 ${n ? `<div class="meta" style="margin-top:10px">${n} RECORDS RATED</div>` : ''}
 ${top.length ? `<div class="tops">${top.filter((x) => safeArt(bigArt(x.art))).map((x) => `<img src="${esc(bigArt(x.art))}" alt="${esc(x.name)}">`).join('')}</div>` : ''}`,
-        cta: { href: '/?u=' + encodeURIComponent(p.id), label: 'How close is your taste?' },
+        cta: { href: withRef('/?u=' + encodeURIComponent(p.id)), label: 'How close is your taste?' },
+      }));
+    }
+
+    if (t === 's' && k) {
+      // A Deezer id is looked up; anything else (an Apple am<digits> id) is
+      // never sent to Deezer, and the card is text only: Apple sleeves never
+      // go in a link preview.
+      let s = null;
+      if (/^\d+$/.test(k)) {
+        const d = await dz('/track/' + k);
+        if (d && d.title) s = { name: d.title, artist: d.artist && d.artist.name, album: d.album && d.album.title, albumId: d.album && String(d.album.id), art: d.album && d.album.cover_xl };
+      }
+      if (!s && q.n) s = { name: words(q.n, 160), artist: words(q.ar, 160), album: '', albumId: /^(am)?\d{1,20}$/.test(String(q.al || '')) ? String(q.al) : '', art: '' };
+      if (!s || !s.name) return notFound(res);
+      const art = bigArt(s.art);
+      const href = s.albumId ? appLinkAlbum({ id: s.albumId, name: s.album || '', artist: s.artist }, '&song=' + encodeURIComponent(s.name)) : '/';
+      res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=3600');
+      return res.status(200).send(P({
+        title: s.name + ' — ' + (s.artist || ''), image: art, url: '/s/' + k,
+        desc: (s.album ? 'From ' + s.album + ' · ' : '') + 'Rate it on VINALL',
+        body: `${safeArt(art) ? `<img class="cover" src="${esc(safeArt(art))}" alt="">` : ''}
+<div class="meta" style="margin-top:22px">SONG</div>
+<h1>${esc(s.name)}</h1><div class="artist">${esc(s.artist || '')}</div>
+${s.album ? `<div class="meta" style="margin-top:10px">FROM ${esc(String(s.album).toUpperCase())}</div>` : ''}`,
+        cta: { href: withRef(href), label: 'Rate it out of 10' },
       }));
     }
   } catch (e) { /* fall through */ }

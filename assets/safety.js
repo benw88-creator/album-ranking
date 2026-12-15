@@ -134,7 +134,7 @@
      admin_resolve() removes / suspends / dismisses, closes every report on that
      target and notifies reporters and the author. The server checks is_admin,
      so this panel is convenience, not the boundary. */
-  var KIND = { feed: 'Review / post', comment: 'Comment', moment: 'Choice pick', list: 'List', groove: 'Groove', lore: 'Lore note', user: 'Profile' };
+  var KIND = { feed: 'Review / post', comment: 'Comment', moment: 'Choice pick', list: 'List', groove: 'Groove', lore: 'Lore note', user: 'Profile', unreleased_album: 'Unreleased album', unreleased_single: 'Unreleased song' };
   // Child-safety, danger and illegal-content reports go first and are due in
   // 24 hours; everything else is due in the 48 the terms promise.
   var URGENT = /child safety|meet up|personal details|threats|self-harm|illegal|sexual/i;

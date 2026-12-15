@@ -1,5 +1,5 @@
 import { test, expect, start, settled } from './fixtures.mjs';
-const views = { home: 'VINALL', albums: 'Albums', songs: 'Songs', crate: 'Community', choice: 'Moments', foryou: 'Discover', rate: 'Rate', games: 'Arcade', wars: 'Bid Wars', collection: 'Collection', rewards: 'Shop', achievements: 'Achievements', profile: 'Profile', people: 'Discover', grooves: 'Grooves' };
+const views = { home: 'VINALL', albums: 'Albums', songs: 'Songs', crate: 'Community', choice: 'Moments', foryou: 'Discover', rate: 'Rate', games: 'Arcade', wars: 'Search Snipe', rewards: 'Shop', achievements: 'Achievements', profile: 'Profile', people: 'Discover' } // grooves retired 1.0.2 (GROOVES_RETIRED); collection retired 1.0.2 (COLLECTION_RETIRED, ad89478)
 for (const [width, height] of [[320, 568], [375, 812], [768, 1024], [1024, 768], [1440, 900], [2560, 1440]]) {
   test(`all views at ${width}×${height}`, async ({ page }, info) => {
     await page.setViewportSize({ width, height });
@@ -26,6 +26,9 @@ for (const [width, height] of [[320, 568], [375, 812], [768, 1024], [1024, 768],
       expect(overflow, `${mode} controls should fit ${width}px`).toEqual([]);
       if (width === 375 && ['home', 'games', 'albums', 'foryou'].includes(mode)) await page.screenshot({ path: info.outputPath(`${mode}.png`) });
     }
+    // Retired Collection: the old route lands on Ratings, never a blank page.
+    await page.evaluate(() => goToView('collection'));
+    await expect(page.locator('#view-albums')).toBeVisible();
     expect(errors).toEqual([]);
   });
 }

@@ -395,7 +395,7 @@
     if (c.artists >= Math.max(5, 8 * scale) && c.discoveryCount) {
       var ds = c.discoveryCount / c.artists;
       if (ds >= 0.5) out.push({ id: 'explorer', score: clamp(ds * 0.7 + clamp(c.artists / Math.max(1, items)) * 0.3),
-        evidence: [c.discoveryCount + ' of ' + c.artists + ' artists were new to your crate', c.discoveries[0] ? 'Best new name: ' + c.discoveries[0].name : ''] });
+        evidence: [c.discoveryCount + ' of ' + c.artists + ' artists were new to your ratings', c.discoveries[0] ? 'Best new name: ' + c.discoveries[0].name : ''] });
     }
     if (c.albums >= Math.max(4, 6 * scale) && c.avg != null && (c.avg <= 65 || c.sd >= 18)) {
       out.push({ id: 'critic', score: clamp(Math.max((72 - c.avg) / 25, (c.sd - 12) / 16)),

@@ -74,7 +74,7 @@ test('Ratings: changing size keeps the record at the top of the screen where it 
 });
 
 for (const [w, h] of [[375, 667], [390, 844], [440, 956]]) {
-  test(`Arcade (UI2): every game on one still screen at ${w}x${h}, nothing under the nav`, async ({ page }) => {
+  test(`Arcade (UI2): every game readable at ${w}x${h}, none left under the nav`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
     await page.addInitScript(() => localStorage.setItem('vinall_ui2', '1'));
     await start(page);
@@ -87,11 +87,14 @@ for (const [w, h] of [[375, 667], [390, 844], [440, 956]]) {
         below: cards.filter(c => c.getBoundingClientRect().bottom > nav.top - 4).map(c => c.id),
         clipped: cards.flatMap(c => [...c.querySelectorAll(':scope > h3, :scope > .ax-tag, :scope > .gc-best')].filter(t => t.offsetParent && t.getBoundingClientRect().bottom > c.getBoundingClientRect().bottom)).length };
     });
-    expect(r.over).toBeLessThanOrEqual(0);
     expect(r.ids).not.toContain('charades-card');
-    expect(r.n).toBe(7);
-    expect(r.below).toEqual([]);
+    expect(r.n).toBe(10);   // 1.0.2: Daily Drop and Music Millionaire removed; + Imposter, Time Machine, Music Crossword, Song Rush (Chain Reaction retired)
     expect(r.clipped).toBe(0);
+    // Thirteen games (1.0.2): the board keeps a readable bubble height and the page
+    // scrolls just far enough that the last row comes clear of the nav.
+    const end = await page.evaluate(() => { scrollTo({ top: 1e5, behavior: 'instant' }); const nav = document.querySelector('nav.modes').getBoundingClientRect();
+      return [...document.querySelectorAll('#games-grid > .game-card')].filter(c => c.offsetParent !== null && c.getBoundingClientRect().bottom > nav.top - 4).map(c => c.id); });
+    expect(end).toEqual([]);
   });
 }
 

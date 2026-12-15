@@ -72,7 +72,7 @@ test('the liked-songs reminder is offered only with likes and opens the list', a
     const list = LikedSongs.reminder();
     return list.length && { id: list[0].id, title: list[0].title, kicker: list[0].kicker, inSources: Discover.sources.some(f => f === LikedSongs.reminder) };
   });
-  expect(r.title).toBe('Your liked songs are waiting in Crate.');
+  expect(r.title).toBe('Your liked songs are waiting in Your Ratings.');
   expect(r.kicker).toBe('Found something good?');
   expect(r.inSources).toBe(true);
   await page.evaluate(() => LikedSongs.reminder()[0].act());
@@ -86,34 +86,6 @@ test('the liked-songs reminder is offered only with likes and opens the list', a
     return LikedSongs.reminder().length;
   });
   expect(after).toBe(0);
-});
-
-test('Daily Drop gives a clue after each wrong guess, building towards the title', async ({ page }) => {
-  await start(page);
-  await page.evaluate(() => {
-    Object.keys(localStorage).filter(k => k.startsWith('vinal_drop2_')).forEach(k => localStorage.removeItem(k));
-    openDailyDrop();
-  });
-  await expect(page.locator('#drop-modal')).toHaveClass(/open/);
-  await expect(page.locator('#drop-hint .drop-clue')).toHaveCount(0);
-  const input = page.locator('#drop-input');
-  for (let n = 1; n <= 5; n++) {
-    const pick = await page.evaluate(() => {
-      // Any album that is not today's answer and not yet guessed.
-      const rows = [...document.querySelectorAll('.drop-row-name')].map(e => e.textContent);
-      const ans = window.__dropAnswer && window.__dropAnswer();
-      const r = VinalPool.albums.find(r => r[0] !== ans && !rows.includes(r[0]));
-      return r[0] + ' by ' + r[1];
-    });
-    // Typed and submitted; there is no suggestion list any more.
-    await expect(page.locator('#drop-sugg')).toHaveCount(0);
-    await input.fill(pick);
-    await input.press('Enter');
-    await expect(page.locator('#drop-hint .drop-clue')).toHaveCount(n);
-  }
-  await expect(page.locator('#drop-hint .drop-clue').last()).toContainText('The title starts with');
-  // Scoring is untouched: five guesses spent, one left.
-  await expect(page.locator('#drop-left')).toContainText('1');
 });
 
 test('Earworm: three guesses a round, a skip ends the Endless run, and streaks show', async ({ page }) => {

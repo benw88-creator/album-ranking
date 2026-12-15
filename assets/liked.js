@@ -118,7 +118,7 @@
     if (no >= 2) return [];
     return [{ id: 'liked:' + Math.floor(Date.now() / BUCKET), ctx: 1, hue: 'var(--c-pink)', ico: 'heart',
       where: ['home', 'crate', 'albums', 'songs', 'profile', 'collection'],
-      kicker: 'Found something good?', title: 'Your liked songs are waiting in Crate.',
+      kicker: 'Found something good?', title: 'Your liked songs are waiting in Your Ratings.',
       cta: 'Open', act: function () { if (window.goToView) goToView('liked'); } }];
   }
   function hook() {
