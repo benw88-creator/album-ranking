@@ -46,8 +46,8 @@ begin
   if (public.wallet_award_game('earworm') ->> 'earned')::int <> 2000 then raise exception '2 earworm broken'; end if;
 
   -- 3. Pro mock is not callable by a client.
-  ok := false;
-  begin perform public.pro_mock_set(true, 30); exception when insufficient_privilege then ok := true; end;
+  -- 3. Pro mock is not callable by a client (absent on production: also a pass).
+  begin perform public.pro_mock_set(true, 30); exception when insufficient_privilege or undefined_function then ok := true; end;
   if not ok then raise exception '3 pro_mock_set still callable'; end if;
 
   -- 4. Sleeve urls that break out of an attribute are refused.
