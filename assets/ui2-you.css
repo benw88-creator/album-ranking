@@ -191,13 +191,24 @@ html.u2 #view-profile.has-yd > #inf-profile { order: 10; }
 html.u2 #view-profile.has-yd > :not(.prof-tools):not(#profile-body) { flex: none; }
 
 /* ---- identity ---- */
-html.u2 #view-profile .yd .yd-head { position: relative; isolation: isolate; display: flex; align-items: center; gap: 18px; margin: 10px 0 0; padding: 0; background: none; border-radius: 0; min-width: 0; }
+/* 1.0.2 final (banner layering): the wash below is the head's ::before at z-index -1, and the head must NOT
+   isolate. An isolated, positioned head painted as one layer over every non-positioned block around it, so a
+   worn banner (460px tall, reaching 220px up and well below) lay over the favourite-artist strip above and the
+   statistics card below. Without isolation the wash joins #view-profile's own stacking context (isolated at
+   every width here), where z-index -1 paints under every block of the page: behind, never over. */
+html.u2 #view-profile { position: relative; isolation: isolate; }
+html.u2 #view-profile .yd .yd-head { position: relative; display: flex; align-items: center; gap: 18px; margin: 10px 0 0; padding: 0; background: none; border-radius: 0; min-width: 0; }
 /* the person's own colours (or a worn Shop banner), a low light behind the photo: the only wash on the page */
 html.u2 .yd .yd-head::before { content: ""; position: absolute; z-index: -1; pointer-events: none; left: calc(var(--gutter) * -1 - 20px); right: calc(var(--gutter) * -1 - 20px); top: -220px; height: 460px;
   background: radial-gradient(55% 50% at 20% 58%, color-mix(in srgb, var(--yd-tone, #5b4bd6) 30%, transparent), transparent 72%),
               radial-gradient(42% 42% at 78% 36%, color-mix(in srgb, var(--yd-tone2, #2a1f78) 22%, transparent), transparent 72%); }
-html.u2 .yd.yd-has-banner .yd-head::before { background: var(--yd-banner); opacity: .6; /* the banner's full colours (BANNER_SWATCH); the Shop previews this exact wash (shop.css .sw-bn-wash) */
-  -webkit-mask-image: radial-gradient(60% 55% at 28% 58%, #000, transparent 76%); mask-image: radial-gradient(60% 55% at 28% 58%, #000, transparent 76%); }
+html.u2 .yd.yd-has-banner .yd-head::before { background: var(--yd-banner); opacity: .6; /* the banner's colours (Wallet.BANNER_WASH); the Shop previews this exact wash (shop.css .sw-bn-wash) */
+  /* a light behind the photo and name that has gone by the bottom of the header: two masks multiplied, the
+     radial glow and a vertical fade, so no edge or band of it reaches the statistics below */
+  -webkit-mask-image: radial-gradient(62% 52% at 28% 56%, #000, transparent 76%), linear-gradient(180deg, transparent, #000 28%, #000 52%, transparent 72%);
+  -webkit-mask-composite: source-in;
+  mask-image: radial-gradient(62% 52% at 28% 56%, #000, transparent 76%), linear-gradient(180deg, transparent, #000 28%, #000 52%, transparent 72%);
+  mask-composite: intersect; }
 html.u2 #view-profile .yd .yd-head .pa-wrap { flex: none; margin: 0; display: block; width: 96px; height: 96px; border-radius: 50%; }
 html.u2 #view-profile .yd .yd-head .prof-avatar { width: 100%; height: 100%; display: block; border-radius: 50%; object-fit: cover; border: 0; background: #2a2a2f; box-shadow: 0 14px 34px -14px rgba(0,0,0,.9); }
 html.u2 .yd .yd-id { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
@@ -441,3 +452,36 @@ html.u2 .yd .yd-friends.is-empty, html.u2 .yd .yd-friends.is-empty:active { opac
 /* About You: Music Passport and Achievements are two bubbles, with no outlined box around them. */
 html.u2 #view-about .about-links { background: none; border: 0; border-radius: 0; overflow: visible; display: flex; flex-direction: column; gap: 10px; }
 html.u2 #view-about .about-links .rx-row + .rx-row { box-shadow: none; }
+
+/* ---- 1.0.2 final: somebody else's profile (#view-profile.pv-other, set by renderProfile) ---- */
+/* the Calendar is yours alone: never under another person's profile, whichever way you arrived */
+#view-profile.pv-other > .cal-you { display: none !important; }
+/* your Shop chip, menu, settings and the Profile bar: shell.js marks them [hidden] here, but their display:flex
+   rules beat the attribute, so somebody else's page showed your own controls above their name */
+#view-profile.pv-other > :is(.prof-tools, .seg) { display: none !important; }
+/* the way back: a back circle (shell.js profileChrome), the same one every pushed page has */
+#view-profile:not(.pv-other) > .pv-back { display: none; }
+html.u2 #view-profile > .back-bar.pv-back { padding-top: 8px; margin-bottom: 0; }
+/* their ranked albums: a filter, then sort + artwork size on one line (the Ratings controls, compact) */
+#view-profile .pr-ctl { display: grid; gap: 10px; margin: 0 0 16px; }
+#view-profile .pr-find { position: relative; display: block; min-width: 0; }
+#view-profile .pr-find svg, #view-profile .pr-sort svg { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: var(--u2-t2, var(--text-dim)); pointer-events: none; }
+#view-profile .pr-find input { width: 100%; box-sizing: border-box; height: 42px; padding: 0 14px 0 40px; border-radius: 999px; font: 400 16px/1 var(--font-body);
+  color: var(--text); background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.09); -webkit-appearance: none; appearance: none; text-overflow: ellipsis; }
+#view-profile .pr-find input::-webkit-search-decoration { -webkit-appearance: none; }
+#view-profile .pr-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
+#view-profile .pr-sort { position: relative; flex: 0 1 auto; min-width: 0; }
+#view-profile .pr-sort select { max-width: 100%; height: 36px; padding: 0 16px 0 38px; border-radius: 999px; font: 600 14px/1 var(--font-body); color: var(--text);
+  background: rgba(40,40,44,.62); border: 1px solid rgba(255,255,255,.12); -webkit-appearance: none; appearance: none; text-overflow: ellipsis; cursor: pointer; }
+#view-profile .pr-size { flex: none; }
+#view-profile .pr-none[hidden] { display: none; }
+
+/* ---- Achievements › Your listening (Spotify export; index.html paintAchListening, About You's .as-* pieces) ---- */
+#view-achievements .ach-ls[hidden] { display: none; }
+#view-achievements .ach-ls-top { display: grid; gap: 6px; }
+#view-achievements .ach-ls-k { font: 500 12px/1.2 var(--font-body); color: rgba(235,235,245,.55); }
+#view-achievements .ach-ls-a { font: 700 26px/1.1 var(--font-display); letter-spacing: -.03em; color: var(--gold, #FFB340); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#view-achievements .ach-ls-s { font: 400 13px/1.3 var(--font-body); color: rgba(235,235,245,.6); font-variant-numeric: tabular-nums; }
+#view-achievements .ach-ls .as-fig b { font-size: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#view-achievements .ach-ls-empty p { margin: 0 0 12px; }
+#view-achievements .ach-ls .as-art li > span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

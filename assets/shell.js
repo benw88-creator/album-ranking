@@ -204,6 +204,21 @@
     }
     var other = viewingOther();
     tb.hidden = other;
+    /* 1.0.2 final: somebody else's profile has a way back. navBack is the previous screen (the search,
+       feed, album page or other profile you came from, which keeps its place) and the People page only
+       when there is nothing of ours behind (a shared link, a reload). */
+    var vb = sec.querySelector(':scope > .pv-back');
+    if (other && !vb) {
+      vb = document.createElement('div');
+      vb.className = 'back-bar pv-back';
+      vb.innerHTML = '<button type="button" class="back-btn" aria-label="Back"><svg viewBox="0 0 16 16" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg></button>';
+      sec.insertBefore(vb, sec.firstChild);
+      vb.querySelector('.back-btn').addEventListener('click', function () {
+        if (window.buzz) buzz('tap');
+        if (window.navBack) navBack('people'); else history.back();
+      });
+    }
+    if (vb) vb.hidden = !other;
     // Logged out, the page is one invitation; the lore heading under it was
     // a second empty state saying the same thing.
     sec.classList.toggle('is-guest', !signedIn() && !other);
