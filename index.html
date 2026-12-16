@@ -8441,7 +8441,7 @@ input, textarea, select, [contenteditable="true"],
 <link rel="stylesheet" href="/assets/listened.css?v=1">
 <link rel="stylesheet" href="/assets/customsong.css?v=us1212a">
 <link rel="stylesheet" href="/assets/ualbum.css?v=ua1212a">
-<link rel="stylesheet" href="/assets/shop.css?v=prf1216a">
+<link rel="stylesheet" href="/assets/shop.css?v=shp1216x">
 <link rel="stylesheet" href="/assets/nudge.css?v=ndg1212b">
 <script>
 /* VX_QUIET (1.0.2, early community): hides crowd counts while the community is
@@ -9866,11 +9866,13 @@ window.discAmt = function (n) {
        Draw, then the Shop. The view id stays `rewards` — renaming it buys
        nothing and walks into the `views` map trap in setMode. -->
   <section id="view-rewards" class="view" style="display:none;">
-    <!-- SHOP 1.0.2: one continuous page. The title rides in the back bar
-         (renderRewards moves it there) and the section nav sticks under it;
-         both stay while the page scrolls (1.0.2 final: the nav comes before the balance in the markup
-         too, so it never jumps on the first paint). Every section carries
-         data-shp-sec, which is what the nav scrolls to and tracks. -->
+    <!-- SHOP 1.0.2 final (layout): two fixed boxes, never sticky. .shp-head is ONE opaque, fixed,
+         constant-height header (status-bar strip, VINALL Shop, the section nav); the shell's back
+         button (.back-bar, inserted first by shell.js) sits fixed on its title row. .shp-scroll is
+         the only thing that scrolls. Nothing in the header is inside a scroller or depends on the
+         document's scroll, so iOS rubber-band and momentum can't move it (shop.css, ShopNav).
+         Every section carries data-shp-sec, which is what the nav scrolls to and tracks. -->
+    <div class="shp-head" id="shp-head">
     <div class="section-head shp-mast">
       <span class="shp-mast-k" aria-hidden="true">VINALL</span>
       <h2>Shop</h2>
@@ -9888,6 +9890,8 @@ window.discAmt = function (n) {
         <button type="button" role="tab" data-shp-go="banners">Banners</button>
       </div>
     </nav>
+    </div>
+    <div class="shp-scroll" id="shp-scroll"><div class="shp-col">
     <div id="rw-hero"></div>
     <div id="rewards-body" class="shp-sec" data-shp-sec="rewards"></div>
     <div id="store-feat" class="store-feat shp-sec" data-shp-sec="boosts" style="display:none;"></div>
@@ -9932,6 +9936,7 @@ window.discAmt = function (n) {
     <!-- The catalogue: Themes, Tags, Flair, Frames, Banners, stacked.
          renderShop() owns #store. -->
     <div id="store" class="store" style="display:none;"></div>
+    </div></div>
   </section>
 
   <!-- ============================ ACHIEVEMENTS ============================ -->
@@ -13745,13 +13750,18 @@ var _scrollTok = 0;
    needs (min-height) until its real content is that tall or two seconds pass,
    so the first scrollTo already lands. */
 var _scrollSaveRaf = 0;
+/* A page that scrolls inside its own box rather than the window (the Shop, 1.0.2 final: a fixed header over
+   #shp-scroll) keeps its offset in the same per-entry memory: pageY() reads that box, and restoreViewScroll
+   puts the box back. */
+function ownScroller(mode) { return mode === 'rewards' ? document.getElementById('shp-scroll') : null; }
+function pageY() { var s = ownScroller(currentMode); return s ? s.scrollTop : window.scrollY; }
 window.addEventListener('scroll', function () {
   if (_scrollSaveRaf) return;
   _scrollSaveRaf = requestAnimationFrame(function () {
     _scrollSaveRaf = 0;
-    if (currentMode && currentMode !== 'foryou' && !_restoring) { _viewScroll[currentMode] = window.scrollY; _idxScroll[_curIdx] = window.scrollY; }
+    if (currentMode && currentMode !== 'foryou' && !_restoring) { _viewScroll[currentMode] = pageY(); _idxScroll[_curIdx] = pageY(); }
   });
-}, { passive: true });
+}, { passive: true, capture: true });   // capture: an own scroller's scroll events do not bubble to window
 /* SCROLL BELONGS TO A HISTORY ENTRY, NOT TO A VIEW NAME (nav 1.01). Back puts
    you exactly where that entry left you; a page opened forwards always starts
    at the top. _viewScroll (per view) is only for resuming a place from the tab
@@ -13764,6 +13774,21 @@ function restoreViewScroll(mode, y) {
   if (v && v._holdT) { clearTimeout(v._holdT); v.style.minHeight = ''; }
   // null: stay exactly where the window is (a sibling tab swapped in place).
   if (y == null) { _restoring = false; return; }
+  var own = ownScroller(mode);
+  if (own) {
+    // The window stays at the top (the page is the box); the box gets the entry's offset once its content is that tall.
+    try { window.scrollTo({ top: 0, behavior: 'instant' }); } catch (e) { window.scrollTo(0, 0); }
+    _restoring = !!y;
+    var col = own.firstElementChild;
+    if (y && col) { col.style.minHeight = Math.ceil(y + own.clientHeight) + 'px'; v._holdT = setTimeout(function () { col.style.minHeight = ''; }, 2000); }
+    (function put() {
+      if (tok !== _scrollTok) { _restoring = false; return; }
+      own.scrollTop = y;
+      if (Math.abs(own.scrollTop - y) > 2 && tries++ < 12) setTimeout(put, 80);
+      else { _restoring = false; try { own.dispatchEvent(new Event('scroll')); } catch (e) {} }
+    })();
+    return;
+  }
   /* 0 has to SCROLL. It used to return here and leave the window wherever the
      previous page had it, clamped to the new page's height: the "new page
      opens halfway down" bug on every forward navigation. */
@@ -13809,9 +13834,9 @@ function setMode(mode, fromCode) {
      replaced by the caller, window left where it is); true = code (no push,
      top). */
   if (mode !== currentMode && !_restoring && currentMode !== 'foryou') {
-    _viewScroll[currentMode] = window.scrollY;
+    _viewScroll[currentMode] = pageY();
     // On a pop, _curIdx is already the entry arrived at (popstate saved the one left).
-    if (fromCode !== 'pop') _idxScroll[_curIdx] = window.scrollY;
+    if (fromCode !== 'pop') _idxScroll[_curIdx] = pageY();
   }
   if ((!fromCode || fromCode === 'resume') && mode !== currentMode && window.pushViewHistory) window.pushViewHistory(mode);
   // For You never restores a window offset: its feed is the scroller, and a
@@ -14029,7 +14054,7 @@ document.addEventListener('click', function (e) {
   var stack = window._navStack = [];
   stack[_curIdx] = history.state || { vinall: 1, view: currentMode, idx: _curIdx };
   function rawPush(st, url) {
-    _idxScroll[_curIdx] = window.scrollY;
+    _idxScroll[_curIdx] = pageY();
     st.idx = ((history.state && history.state.idx) || 0) + 1;
     if (url != null) history.pushState(st, '', url); else history.pushState(st, '');
     _curIdx = st.idx; stack.length = st.idx; stack[st.idx] = st;
@@ -14168,7 +14193,7 @@ document.addEventListener('click', function (e) {
   window.addEventListener('popstate', function (e) {
     if (consumingClose) { consumingClose = false; clearTimeout(consumeTimer); _curIdx = (history.state && history.state.idx) || 0; flush(); return; }
     // Leaving an entry by Back/Forward: keep its offset, then move to the new one.
-    if (!openLayers().length && currentMode !== 'foryou') _idxScroll[_curIdx] = window.scrollY;
+    if (!openLayers().length && currentMode !== 'foryou') _idxScroll[_curIdx] = pageY();
     _curIdx = (e.state && e.state.idx) || 0;
     if (e.state) stack[_curIdx] = e.state;
     if (popping) {
@@ -23601,7 +23626,9 @@ document.querySelectorAll('[data-icon]').forEach(function (el) {
   // so there is nothing here worth protecting with a round trip.
   async function equipTheme(key) {
     if (!loaded) await load();
-    if (!state.is_admin && key !== 'classic' && state.owned_themes.indexOf(key) === -1) return { error: 'Not owned' };
+    // Owned means owned, admins included: pin_profile_economy has no admin exemption and refuses an unowned
+    // active_* ("That isn’t yours yet."). An admin gets an item through wallet_buy, which charges them 0.
+    if (key !== 'classic' && state.owned_themes.indexOf(key) === -1) return { error: 'Not owned' };
     const was = state.active_theme;
     state.active_theme = key;
     applyTheme();
@@ -23621,7 +23648,7 @@ document.querySelectorAll('[data-icon]').forEach(function (el) {
 
   async function equipBanner(key) {
     if (!loaded) await load();
-    if (!state.is_admin && key !== 'none' && state.owned_banners.indexOf(key) === -1) return { error: 'Not owned' };
+    if (key !== 'none' && state.owned_banners.indexOf(key) === -1) return { error: 'Not owned' };
     const was = state.active_banner;
     state.active_banner = key === 'none' ? null : key;
     const r = await persist({ active_banner: state.active_banner });
@@ -23654,7 +23681,7 @@ document.querySelectorAll('[data-icon]').forEach(function (el) {
   async function equipCosmetic(kind, key) {
     if (!OWN_KEY[kind]) return { error: 'Not equippable' };
     if (!loaded) await load();
-    if (!state.is_admin && key !== 'none' && (state[OWN_KEY[kind]] || []).indexOf(key) === -1) {
+    if (key !== 'none' && (state[OWN_KEY[kind]] || []).indexOf(key) === -1) {
       return { error: 'Not owned' };
     }
     const val = key === 'none' ? null : key;
@@ -23780,7 +23807,7 @@ document.querySelectorAll('[data-icon]').forEach(function (el) {
     // into the attribute like any other untrusted-shaped value.
     const k = window.esc ? esc(key) : key;
     const short = !owned && !get().is_admin && get().discs < item.cost;
-    if (item.exclusive && !owned && !get().is_admin) {
+    if (item.exclusive && !owned) {
       // A reward, not a product: no price, no Buy, and it says where it comes from.
       return '<div class="shop-item is-exclusive" data-kind="' + kind + '" data-row="' + kind + ':' + k + '">' +
         '<div class="shop-swatch' + (swatchClass ? ' ' + swatchClass : '') + '" style="background:' + swatchBg + '">' + (swatchHtml || '') + '</div>' +
@@ -23888,14 +23915,14 @@ document.querySelectorAll('[data-icon]').forEach(function (el) {
     const themeKeys = Object.keys(THEMES).filter(function (key) { return !THEMES[key].retired; });
     const themeRows = themeKeys.map(function (key) {
       const ownKey = key === 'classic' ? 'classic' : themeOwnedKey(key, w.owned_themes);
-      const row = shopItemRow('theme', key, Object.assign({}, THEMES[key], { desc: '' }), SWATCH[key], w.is_admin || !!ownKey,
+      const row = shopItemRow('theme', key, Object.assign({}, THEMES[key], { desc: '' }), SWATCH[key], !!ownKey,
         themeLook(w.active_theme) === key, 'sw-theme',
         '<span class="sw-th" data-theme="' + key + '"><span class="sw-th-arc"></span><span class="sw-th-arc b"></span><b></b></span>');
       return (ownKey && ownKey !== key) ? row.split('data-equip-theme="' + key + '"').join('data-equip-theme="' + ownKey + '"').split('data-equip-key="' + key + '"').join('data-equip-key="' + ownKey + '"') : row;
     }).join('');
 
     const bannerRows = Object.keys(BANNERS).map(function (key) {
-      const owned = w.is_admin || key === 'none' || w.owned_banners.indexOf(key) !== -1;
+      const owned = key === 'none' || w.owned_banners.indexOf(key) !== -1;
       const active = (w.active_banner || 'none') === key;
       const def = Object.assign({}, BANNERS[key], { desc: '' });
       // The preview is the profile's own banner: the same wash, masked the same way, behind you (ui2-you.css .yd-has-banner).
@@ -23913,7 +23940,7 @@ document.querySelectorAll('[data-icon]').forEach(function (el) {
         'sw-' + kind + ' sw-none', kind === 'frame' ? '<span class="pa-wrap">' + me + '</span>' : '');
       return none + Object.keys(map).map(function (key) {
         return shopItemRow(kind, key, Object.assign({}, map[key], { desc: '' }), '',
-          w.is_admin || ownedList.indexOf(key) !== -1, activeKey === key, 'sw-' + kind,
+          ownedList.indexOf(key) !== -1, activeKey === key, 'sw-' + kind,
           kind === 'tag' && window.tagChipHtml ? tagChipHtml(key, map[key])
           : kind === 'flair' ? '<span class="sw-word fl-' + key + '">' + esc(myName) + '</span>'
           : '<span class="pa-wrap fr-' + key + '">' + me + '</span>');
@@ -24105,7 +24132,8 @@ document.querySelectorAll('[data-icon]').forEach(function (el) {
     let res;
     try { res = await EQUIP[kind](key); } catch (e) { res = { error: 'Could not equip' }; }
     _busy[id] = false;
-    if (res && res.error) { toast(res.error); renderShop(); }
+    // Refused or failed: redraw from the server's row, never from what this screen assumed.
+    if (res && res.error) { toast(res.error); try { await load(); } catch (e) {} renderShop(); }
   }
 
   window.renderShop = renderShop;
@@ -32062,7 +32090,9 @@ window.COLLECTION_RETIRED = true;
     if (!window.Cloud || !Cloud.isOn || !Cloud.isOn()) {
       if (head) head.textContent = '';
       if (drawBlock) drawBlock.style.display = 'none';
-      ['store', 'store-feat', 'rw-hero', 'shp-nav'].forEach(function (id) { var x = document.getElementById(id); if (x) { x.style.display = 'none'; } });
+      ['store', 'store-feat', 'rw-hero'].forEach(function (id) { var x = document.getElementById(id); if (x) { x.style.display = 'none'; } });
+      // The nav goes invisible, never display:none: the fixed header keeps its size (shop.css).
+      var sn0 = document.getElementById('shp-nav'); if (sn0) sn0.style.visibility = 'hidden';
       ShopNav.mount();
       host.innerHTML = '<div class="empty"><span class="emoji">' + ICONS.disc +
         '</span><h3>Discs</h3><p>Log in to start earning Discs.</p>' +
@@ -32072,7 +32102,8 @@ window.COLLECTION_RETIRED = true;
       return;
     }
     if (drawBlock) drawBlock.style.display = '';
-    ['store', 'store-feat', 'rw-hero', 'shp-nav'].forEach(function (id) { var x = document.getElementById(id); if (x) x.style.display = ''; });
+    ['store', 'store-feat', 'rw-hero'].forEach(function (id) { var x = document.getElementById(id); if (x) x.style.display = ''; });
+    var sn1 = document.getElementById('shp-nav'); if (sn1) sn1.style.visibility = '';
     ShopNav.mount();
 
     var st = (window.Wallet && Wallet.get) ? Wallet.get() : null;
@@ -32233,23 +32264,25 @@ window.COLLECTION_RETIRED = true;
   }
   window.paintShopHero = paintShopHero;
 
-  /* ---- The section nav (1.0.2) ------------------------------------------
-     Sticky under the back bar (which carries the VINALL Shop title). A tab
-     scrolls its section to just under the nav; scrolling by hand moves the
-     selected tab. The line a section must cross is measured from the nav's
-     own stuck position, so nothing is ever parked under it. While a tapped
-     scroll is travelling the tracker is held, so the pill does not flicker
-     through every section on the way. */
+  /* ---- The section nav (1.0.2 final: layout) -----------------------------
+     The Shop is two fixed boxes (markup + shop.css): #shp-head (the status-bar strip, the
+     VINALL Shop row and this nav, one opaque header of constant size) and #shp-scroll, the
+     only scroller. Nothing here moves the header or the document: a tab scrolls #shp-scroll
+     so its section starts just under the header, and scrolling by hand moves the selected tab.
+     Earlier versions pinned the bar and the nav with position:sticky inside the scrolling
+     document; on an iPhone sticky boxes are repositioned by the compositor during momentum
+     and rubber-band scrolling (and re-anchored when the toolbar or safe area changes), which
+     is the vertical jump desktop WebKit never showed. While a tapped scroll is travelling the
+     tracker is held, so the pill does not flicker through every section on the way. */
   var ShopNav = (function () {
-    var raf = 0, holdUntil = 0, cur = '', wired = false;
+    var raf = 0, holdUntil = 0, cur = '', wired = null;
     function view() { return document.getElementById('view-rewards'); }
     function nav() { return document.getElementById('shp-nav'); }
+    function scroller() { return document.getElementById('shp-scroll'); }
     function shown() { var v = view(); return !!v && v.style.display !== 'none' && v.offsetParent !== null; }
     function reduced() { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }
-    function line() {
-      var n = nav(); if (!n) return 0;
-      return (parseFloat(getComputedStyle(n).top) || 0) + n.offsetHeight;
-    }
+    // The line a section crosses: the scroller's own top edge, which is the header's bottom.
+    function line() { var sc = scroller(); return sc ? sc.getBoundingClientRect().top : 0; }
     function secs() {
       return Array.prototype.filter.call(document.querySelectorAll('#view-rewards [data-shp-sec]'), function (e) {
         return e.style.display !== 'none' && e.getClientRects().length;
@@ -32270,44 +32303,54 @@ window.COLLECTION_RETIRED = true;
     }
     function track() {
       raf = 0;
-      if (!shown() || Date.now() < holdUntil) return;
+      var sc = scroller();
+      if (!sc || !shown() || Date.now() < holdUntil) return;
       var list = secs(); if (!list.length) return;
       var y = line() + 24, pick = list[0];
       list.forEach(function (e) { if (e.getBoundingClientRect().top <= y) pick = e; });
-      var de = document.documentElement;
-      if (window.innerHeight + window.scrollY >= de.scrollHeight - 4) pick = list[list.length - 1];
+      if (sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 4) pick = list[list.length - 1];
       select(pick.dataset.shpSec, true);
     }
     function onScroll() { if (!raf) raf = requestAnimationFrame(track); }
     function go(k) {
-      var t = document.querySelector('#view-rewards [data-shp-sec="' + k + '"]');
-      if (!t) return;
+      var t = document.querySelector('#view-rewards [data-shp-sec="' + k + '"]'), sc = scroller();
+      if (!t || !sc) return;
       select(k, true);
       if (window.buzz) buzz('select');
-      var top = t.getBoundingClientRect().top + window.scrollY - line() - 6;
+      var top = sc.scrollTop + t.getBoundingClientRect().top - line() - 6;
       holdUntil = Date.now() + (reduced() ? 120 : 1100);
-      window.scrollTo({ top: Math.max(0, top), behavior: reduced() ? 'auto' : 'smooth' });
+      try { sc.scrollTo({ top: Math.max(0, top), behavior: reduced() ? 'auto' : 'smooth' }); } catch (e) { sc.scrollTop = Math.max(0, top); }
+    }
+    /* The page's footer (Privacy · Terms, the catalogue credit) closes the Shop as it closes every page that shows
+       it. The window no longer scrolls here, so while the Shop is on screen the footer rides at the end of its
+       scroller, and goes back to its own place when the Shop is hidden. */
+    var footHome = null;
+    function placeFoot() {
+      var v = view(), sc = scroller(), f = document.querySelector('.site-foot');
+      if (!v || !sc || !f) return;
+      var on = v.style.display !== 'none';
+      if (on && f.parentNode !== sc) { footHome = { p: f.parentNode, n: f.nextSibling }; sc.appendChild(f); }
+      else if (!on && footHome && f.parentNode === sc) { footHome.p.insertBefore(f, footHome.n && footHome.n.parentNode === footHome.p ? footHome.n : null); footHome = null; }
     }
     function mount() {
-      var v = view(), n = nav();
-      if (!v || !n) return;
-      // The title joins the back bar, so the two stay on one pinned row.
-      var bb = v.querySelector(':scope > .back-bar'), mast = v.querySelector('.shp-mast');
-      if (bb && mast && mast.parentNode !== bb) { bb.appendChild(mast); bb.classList.add('shp-bar'); }
-      /* 1.0.2 final: the section nav sits directly under the bar, so title and nav are one header pinned
-         from the first pixel. With the balance card between them the nav scrolled up by the card's height
-         before it pinned (the vertical movement) and the two pins met at a seam. The balance scrolls below. */
-      if (bb && bb.classList.contains('shp-bar') && bb.nextElementSibling !== n) bb.after(n);
-      if (!wired) {
-        wired = true;
+      var v = view(), n = nav(), sc = scroller();
+      if (!v || !n || !sc) return;
+      placeFoot();
+      // The shell's back button is the only part of the header the shell owns; it gets the bar class (shop.css
+      // places it fixed on the title row). Nothing is moved: the header exists whole from the first paint.
+      var bb = v.querySelector(':scope > .back-bar');
+      if (bb) bb.classList.add('shp-bar');
+      if (wired !== sc) {
+        wired = sc;
         n.addEventListener('click', function (ev) { var b = ev.target.closest('[data-shp-go]'); if (b) go(b.dataset.shpGo); });
-        window.addEventListener('scroll', onScroll, { passive: true });
-        window.addEventListener('scrollend', function () { holdUntil = 0; onScroll(); });
+        sc.addEventListener('scroll', onScroll, { passive: true });
+        sc.addEventListener('scrollend', function () { holdUntil = 0; onScroll(); });
         window.addEventListener('resize', onScroll);
+        new MutationObserver(placeFoot).observe(v, { attributes: true, attributeFilter: ['style'] });
       }
       onScroll();
     }
-    return { mount: mount, sync: onScroll, go: go, current: function () { return cur; } };
+    return { mount: mount, sync: onScroll, go: go, current: function () { return cur; }, scroller: scroller };
   })();
   window.ShopNav = ShopNav;
 

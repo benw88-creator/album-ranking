@@ -238,21 +238,29 @@ test.describe('1.0.2 final: profile and interface', () => {
     });
   }
 
-  test('Shop: title and section nav are one header that never moves', async ({ page }) => {
+  test('Shop: title and section nav are one fixed header that never moves', async ({ page }) => {
     await signedIn(page);
     await page.goto('/');
     await page.waitForFunction(() => window.Cloud && Cloud.getUser && Cloud.getUser());
     await page.evaluate(() => window.goToView('rewards'));
-    await page.waitForSelector('#view-rewards > .back-bar.shp-bar + #shp-nav');
-    await page.evaluate(() => document.body.style.minHeight = '6000px');
-    const at = async y => page.evaluate(y => { scrollTo(0, y); const b = document.querySelector('#view-rewards > .back-bar.shp-bar').getBoundingClientRect(), n = document.getElementById('shp-nav').getBoundingClientRect(); return { bar: Math.round(b.top * 10) / 10, gap: Math.round((n.top - b.bottom) * 10) / 10, nav: Math.round(n.top * 10) / 10 }; }, y);
+    await page.waitForSelector('#shp-head #shp-nav');
+    // The content is long enough to scroll however much the account has loaded.
+    await page.evaluate(() => { document.querySelector('#shp-scroll .shp-col').style.minHeight = '6000px'; });
+    const at = async y => page.evaluate(y => {
+      const sc = document.getElementById('shp-scroll'); sc.scrollTop = y; scrollTo(0, y);   // the window is locked: neither moves the header
+      const r = e => { const b = e.getBoundingClientRect(); return [b.top, b.left, b.width, b.height].map(v => Math.round(v * 10) / 10).join(','); };
+      return { head: r(document.getElementById('shp-head')), nav: r(document.getElementById('shp-nav')), back: r(document.querySelector('#view-rewards > .back-bar')),
+        win: scrollY, bg: getComputedStyle(document.getElementById('shp-head')).backgroundColor, under: (sc.getBoundingClientRect().top - document.getElementById('shp-head').getBoundingClientRect().bottom) };
+    }, y);
     const r0 = await at(0);
     for (const y of [1, 40, 400, 2000]) {
       await page.waitForTimeout(50);
       const r = await at(y);
-      expect(r, 'scrollY ' + y).toEqual(r0);
+      expect(r, 'scrollTop ' + y).toEqual(r0);
     }
-    expect(r0.gap).toBeLessThanOrEqual(0);   // tucked under the bar: no line of content between
+    expect(r0.win).toBe(0);
+    expect(r0.under).toBe(0);                       // the scroller starts exactly at the header's edge: no seam
+    expect(r0.bg).not.toMatch(/rgba\(.*, 0\)|transparent/);   // opaque
     if (SHOTS) { await at(400); await page.screenshot({ path: SHOTS + '/shop-400.png' }); }
   });
 

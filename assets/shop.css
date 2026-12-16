@@ -17,7 +17,6 @@
   --shp-red: #e0313f;
   --shp-ivory: #ece6da;
   overflow-x: clip;
-  padding-bottom: calc(132px + env(safe-area-inset-bottom, 0px));
 }
 
 /* ---- Section headers -------------------------------------------------- */
@@ -25,62 +24,71 @@
 #view-rewards .shp-h h3 { margin: 0; font: 700 27px/1.05 var(--font-display); letter-spacing: -.035em; color: var(--shp-ink); }
 #view-rewards .shp-k { font: 600 10.5px/1.2 var(--font-body); letter-spacing: .26em; text-transform: uppercase; color: var(--shp-faint); white-space: nowrap; }
 
-/* ---- Header row: back, VINALL Shop (1.0.2) ----------------------------
-   renderRewards moves .shp-mast into the back bar; the bar is pinned under
-   the status bar and the section nav is pinned under it. --shp-bar-h is the
-   one number both pins and the nav's scroll line are measured from. */
-/* --shp-top is exactly where the bar already sits at rest (.wrap pads by max(10px, inset): shell.css), and the
-   bar cancels the view's 12px top margin, so it is pinned from the first pixel and never slides up 4pt as
-   the page starts to move (1.0.2 recording). */
-#view-rewards { --shp-bar-h: 56px; --shp-top: max(10px, var(--u2-safe-t, env(safe-area-inset-top, 0px))); }
-html #view-rewards > .back-bar.shp-bar {
-  position: sticky; top: var(--shp-top); z-index: 41; height: var(--shp-bar-h); box-sizing: border-box;
-  display: flex; align-items: center; flex-wrap: nowrap; gap: 0;
-  margin: -12px calc(var(--gutter, 16px) * -1) 0; padding: 0 var(--gutter, 16px);
-  /* 1.0.2 device fix 2: one opaque ground, the page's own colour, for the bar, the strip above it and the
-     section nav. Three stacked translucent blurs drew their rectangles' edges and seams as strips. The
-     box-shadow carries the same colour past the box's sides, so no edge shows on any width. */
-  background: var(--bg); box-shadow: 0 0 0 100vmax var(--bg); clip-path: inset(-200px -100vmax 0);
+/* ---- Header: back, VINALL Shop, section nav (1.0.2 final: layout) -----
+   Two fixed boxes, no sticky. #shp-head is one opaque header of constant size (the status-bar strip,
+   the 56px title row, the nav); #shp-scroll, fixed under it, is the only scroller. The header is not
+   inside anything that scrolls, so neither momentum nor rubber-band can carry it: the scroller
+   bounces on its own (overscroll-behavior: contain), the root is locked while the Shop is the page
+   (no document bounce), and a drag that starts on the header pans nothing vertically (touch-action).
+   --shp-top is where the bar always sat (.wrap pads by max(10px, inset): shell.css). The shell's
+   back button (.back-bar, a direct child the shell inserts) sits fixed on the title row. */
+html[data-section="rewards"], html[data-section="rewards"] body { overflow: hidden; overscroll-behavior: none; }
+#view-rewards {
+  --shp-bar-h: 56px; --shp-nav-h: 64px;   /* the nav row as it always measured: 6 + 48 + 10 */
+  --shp-top: max(10px, var(--u2-safe-t, env(safe-area-inset-top, 0px)));
+  --shp-head-h: calc(var(--shp-top) + var(--shp-bar-h) + var(--shp-nav-h));
+  /* the page column (.wrap: 1140px, gutter) measured on the viewport, which every fixed box here spans */
+  --shp-x: max(var(--gutter, 16px), calc((100% - 1140px) / 2 + var(--gutter, 16px)));
+  padding-bottom: 0;
 }
-/* The strip under the status bar is the same glass, so nothing scrolls
-   visibly above the pinned row. */
-html #view-rewards > .back-bar.shp-bar::before {
-  content: ''; position: absolute; left: -100vmax; right: -100vmax; bottom: 100%; height: 120px; background: var(--bg); pointer-events: none;
+#view-rewards > .shp-head {
+  position: fixed; z-index: 41; top: 0; left: 0; right: 0; height: var(--shp-head-h); box-sizing: border-box;
+  display: grid; grid-template-rows: var(--shp-bar-h) var(--shp-nav-h); grid-template-columns: minmax(0, 1fr);
+  padding: var(--shp-top) var(--shp-x) 0; margin: 0;
+  background: var(--bg); touch-action: none;
+}
+/* the soft edge content passes under, as before; outside the box, so the header's size never changes */
+#view-rewards > .shp-head::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 14px; pointer-events: none;
+  background: linear-gradient(180deg, var(--bg), color-mix(in srgb, var(--bg) 0%, transparent)); }
+html #view-rewards > .back-bar {
+  position: fixed; z-index: 42; top: var(--shp-top); left: var(--shp-x); height: var(--shp-bar-h); width: auto; box-sizing: border-box;
+  display: flex; align-items: center; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; clip-path: none; touch-action: none;
 }
 html #view-rewards > .back-bar .back-title { display: none; }
-html #view-rewards > .back-bar.shp-bar .back-btn {
+html #view-rewards > .back-bar .back-btn {
   position: relative; z-index: 1; width: var(--u2-circle, 44px); height: var(--u2-circle, 44px); margin: 0; border-radius: 50%;
   background: rgba(255,255,255,.06); border: 1px solid var(--shp-hair); color: var(--shp-ink);
 }
-html #view-rewards .back-bar .shp-mast {
-  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 14px;
-  margin: 0; padding: 0; min-height: 0; pointer-events: none;
+html #view-rewards .shp-head > .shp-mast {
+  grid-row: 1; display: flex; align-items: center; justify-content: center; gap: 14px; height: var(--shp-bar-h);
+  margin: 0; padding: 0; min-height: 0; border: 0; background: none; pointer-events: none;
 }
 html #view-rewards .shp-mast .shp-mast-k { font: 600 16.5px/1 var(--font-body); letter-spacing: .62em; margin-right: -.62em; color: var(--shp-ink); }
 html.u2 #view-rewards .shp-mast h2, html #view-rewards .shp-mast h2 {
   margin: 0; display: block; font: 750 27px/1 var(--font-display) !important; letter-spacing: -.035em !important;
   text-transform: none !important; color: var(--shp-ink) !important;
 }
-/* Before the move (first paint) the mast is a plain row, not a 150px hero. */
-html #view-rewards > .section-head.shp-mast { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 0 0 12px; padding: 8px 0 0; min-height: 0; }
 
 /* ---- Section nav ------------------------------------------------------ */
-#view-rewards .shp-nav {
-  position: sticky; top: calc(var(--shp-top) + var(--shp-bar-h)); z-index: 40;
-  margin: 12px calc(var(--gutter, 16px) * -1) 0; padding: 4px var(--gutter, 16px) 10px;
-  /* the same opaque ground as the bar above it (device fix 2), carried past both sides */
-  background: var(--bg); box-shadow: 0 0 0 100vmax var(--bg); clip-path: inset(0 -100vmax -14px);
+html #view-rewards .shp-head > .shp-nav {
+  grid-row: 2; position: static; height: var(--shp-nav-h); box-sizing: border-box; margin: 0; padding: 6px 0 10px;
+  background: none; box-shadow: none; clip-path: none; touch-action: pan-x;
 }
-/* 1.0.2 final: one header. Once the nav follows the bar directly (renderRewards' mount), its resting place IS
-   its pinned place, so it never moves: no top margin, and it tucks 1px under the bar (z 41 over 40) with its
-   ground reaching 2px up, so no fractional-pixel line of scrolling content can show between the two. */
-#view-rewards > .shp-nav + #rw-hero { margin-top: 14px; }
-#view-rewards > .back-bar.shp-bar + .shp-nav { top: calc(var(--shp-top) + var(--shp-bar-h) - 1px); margin-top: -1px; padding-top: 7px; clip-path: inset(-2px -100vmax -14px); }
-#view-rewards .shp-nav::after { content: ''; position: absolute; left: -100vmax; right: -100vmax; top: 100%; height: 14px; pointer-events: none;
-  background: linear-gradient(180deg, var(--bg), color-mix(in srgb, var(--bg) 0%, transparent)); }
+#view-rewards > .shp-scroll {
+  position: fixed; z-index: 1; top: var(--shp-head-h); left: 0; right: 0; bottom: 0;
+  overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none;
+}
+#view-rewards > .shp-scroll::-webkit-scrollbar { display: none; }
+#view-rewards .shp-col { padding: 14px var(--shp-x) calc(132px + env(safe-area-inset-bottom, 0px)); overflow-x: clip; }
+#view-rewards .shp-pickbar { scroll-margin-top: 8px; }
+/* The page's footer closes the Shop (ShopNav.placeFoot moves it to the end of the scroller while the Shop is on
+   screen): the content column's 132px room above it, then the same clearance under it the body gives every page. */
+#view-rewards > .shp-scroll > .site-foot { margin-left: var(--shp-x); margin-right: var(--shp-x); }
+#view-rewards > .shp-scroll:has(> .site-foot)::after { content: ''; display: block; height: var(--vx-nav-clear, calc(var(--nav-h) + var(--s2) + var(--s6) + env(safe-area-inset-bottom, 0px))); }
+@media (min-width: 700px) { #view-rewards > .shp-scroll:has(> .site-foot)::after { height: env(safe-area-inset-bottom, 0px); } }
 #view-rewards .draw-free-note:empty { display: none; }
 #view-rewards .shp-nav-in {
-  display: flex; gap: 2px; padding: 4px; border-radius: 24px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain;
+  display: flex; gap: 2px; padding: 4px; border-radius: 24px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; touch-action: pan-x;
   background: color-mix(in srgb, var(--surface, #111) 70%, #0a0a0b); border: 1px solid var(--shp-hair);
   box-shadow: inset 0 1px 0 rgba(255,255,255,.04), 0 10px 30px -18px rgba(0,0,0,.9);
 }

@@ -1,5 +1,5 @@
 // Shop 1.0.2 (view-rewards), signed in on a mocked wallet: one continuous page,
-// sticky section nav, free spin every six hours, every cosmetic section, and
+// fixed header (title + section nav) over its own scroller, free spin every six hours, every cosmetic section, and
 // the money paths against mocked server answers. SHOTS=<dir> writes screenshots.
 import { test, expect, start } from './fixtures.mjs';
 import { setup } from './ios-setup.mjs';
@@ -57,8 +57,8 @@ for (const vp of [{ width: 375, height: 667 }, { width: 393, height: 852 }, { wi
     await expect(page.locator('#rewards-body .shp-stop')).toHaveCount(7);
     await expect(page.locator('#rewards-body .shp-seven')).toBeVisible();
     await expect(page.locator('#store-feat [data-buy-boost]')).toHaveCount(2);
-    // The title rides in the back bar, and the nav lists every section in order.
-    await expect(page.locator('#view-rewards > .back-bar .shp-mast h2')).toHaveText('Shop');
+    // The title and the nav are one fixed header; the nav lists every section in order.
+    await expect(page.locator('#shp-head .shp-mast h2')).toHaveText('Shop');
     expect(await page.$$eval('#shp-nav [data-shp-go]', b => b.map(x => x.dataset.shpGo))).toEqual(SECS);
     expect(await page.$$eval('#view-rewards [data-shp-sec]', s => s.map(x => x.dataset.shpSec))).toEqual(SECS);
     for (const k of ['themes', 'tags', 'flair', 'frames', 'banners']) await expect(page.locator(`.shp-grid[data-cat="${k}"] .shop-item`).first()).toBeAttached();
@@ -75,7 +75,7 @@ for (const vp of [{ width: 375, height: 667 }, { width: 393, height: 852 }, { wi
         const sec = document.querySelector(`[data-shp-sec="${k}"]`);
         const h = (sec.querySelector('.shp-h') || sec).getBoundingClientRect();
         const bar = document.querySelector('#view-rewards > .back-bar').getBoundingClientRect();
-        return { navTop: nav.top, navBottom: nav.bottom, barBottom: bar.bottom, hTop: h.top, atEnd: innerHeight + scrollY >= document.documentElement.scrollHeight - 4,
+        return { navTop: nav.top, navBottom: nav.bottom, barBottom: bar.bottom, hTop: h.top, atEnd: (s => s.scrollTop + s.clientHeight >= s.scrollHeight - 4)(document.getElementById('shp-scroll')),
           sel: document.querySelector('#shp-nav [aria-selected="true"]').dataset.shpGo };
       }, k);
       expect(m.navTop).toBeGreaterThanOrEqual(m.barBottom - 1);
@@ -85,11 +85,11 @@ for (const vp of [{ width: 375, height: 667 }, { width: 393, height: 852 }, { wi
       await shot(page, `${tag}-${SECS.indexOf(k)}-${k}`);
     }
     // Scrolling by hand moves the selected tab.
-    await page.evaluate(() => { const t = document.querySelector('[data-shp-sec="tags"]'); const n = document.getElementById('shp-nav'); scrollTo(0, t.getBoundingClientRect().top + scrollY - (parseFloat(getComputedStyle(n).top) + n.offsetHeight) - 10); });
+    await page.evaluate(() => { const t = document.querySelector('[data-shp-sec="tags"]'); const sc = document.getElementById('shp-scroll'); sc.scrollTop += t.getBoundingClientRect().top - sc.getBoundingClientRect().top - 10; });
     await page.waitForTimeout(400);
     await expect(page.locator('#shp-nav [aria-selected="true"]')).toHaveAttribute('data-shp-go', 'tags');
     // The last card clears the floating tab bar.
-    await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+    await page.evaluate(() => { const sc = document.getElementById('shp-scroll'); sc.scrollTop = sc.scrollHeight; });
     await page.waitForTimeout(300);
     const m = await page.evaluate(() => {
       const nav = [...document.querySelectorAll('.vx-tabbar, #modes, nav.modes, .nav-glass, .tabbar')].find(n => { const r = n.getBoundingClientRect(); return r.height > 20 && r.bottom > innerHeight - 140 && getComputedStyle(n).visibility !== 'hidden'; });
@@ -191,10 +191,10 @@ test('shop buys, claims and equips', async ({ page }) => {
   // Equip in place: the card is the same node and the page does not move.
   const theme = page.locator('[data-equip-theme="press"]');
   await theme.scrollIntoViewIfNeeded();
-  const y0 = await page.evaluate(() => { window._n = document.querySelector('[data-row="theme:press"]'); return scrollY; });
+  const y0 = await page.evaluate(() => { window._n = document.querySelector('[data-row="theme:press"]'); return document.getElementById('shp-scroll').scrollTop; });
   await theme.click();
   await expect(page.locator('.shp-grid .shop-item.is-active[data-row="theme:press"]')).toBeVisible();
-  const after = await page.evaluate(() => ({ y: scrollY, same: window._n === document.querySelector('[data-row="theme:press"]'), theme: document.documentElement.dataset.theme }));
+  const after = await page.evaluate(() => ({ y: document.getElementById('shp-scroll').scrollTop, same: window._n === document.querySelector('[data-row="theme:press"]'), theme: document.documentElement.dataset.theme }));
   expect(after.same).toBe(true);
   expect(Math.abs(after.y - y0)).toBeLessThanOrEqual(1);
   expect(after.theme).toBe('press');
@@ -241,7 +241,7 @@ test('all six themes switch, paint and survive a reload', async ({ page, browser
     if (attr) { expect(look.img).toContain('gradient'); expect(look.arh).not.toBe(''); }
     else expect(look.img).toBe('none'); // Obsidian: plain black, as at boot
     if (clicked) expect(calls.patch.some(b => b && b.active_theme === key)).toBe(true);
-    await page.evaluate(() => scrollTo(0, 0));
+    await page.evaluate(() => { document.getElementById('shp-scroll').scrollTop = 0; });
     await shot(page, `${browserName}-theme-${key}`);
   }
   // Six distinct accents and grounds.
