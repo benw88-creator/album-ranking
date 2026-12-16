@@ -52,8 +52,9 @@ async function signedIn(page, { banner = '', myBanner = '', listening = 'full' }
       const id = (q.get('id') || '').replace('eq.', '');
       if (id === THIRD) { const t = { id: THIRD, username: 'jonah', bio: '', ratings_visibility: 'public', top3: [] }; return json(single ? t : [t]); }
       const p = id === OTHER
-        ? { id: OTHER, username: 'mara', bio: 'Bristol, mostly at night.', ratings_visibility: 'public', top3: [], active_banner: banner || null, lifetime_xp: 5000 }
-        : { id: ME, username: 'tess', bio: 'Mine.', discs: 100, ratings_visibility: 'public', owned_themes: ['classic'], owned_banners: [myBanner].filter(Boolean), active_banner: myBanner || null, top3: [] };
+        ? { id: OTHER, username: 'mara', bio: 'Bristol, mostly at night.', ratings_visibility: 'public', top3: [], active_banner: banner || null, lifetime_xp: 5000,
+            fav_artist: { id: '42', name: 'Massive Attack', image: '/assets/icons/icon-512.png' }, badges: ['og'], og_number: 12, active_tag: 'lit' }
+        : { id: ME, username: 'tess', bio: 'Mine.', fav_artist: { id: '42', name: 'Portishead', image: '/assets/icons/icon-512.png' }, badges: ['og'], og_number: 7, active_tag: 'lit', discs: 100, ratings_visibility: 'public', owned_themes: ['classic'], owned_banners: [myBanner].filter(Boolean), active_banner: myBanner || null, top3: [] };
       return json(single ? p : [p]);
     }
     if (name === 'ratings') {
@@ -161,6 +162,50 @@ test.describe('1.0.2 final: profile and interface', () => {
       expect(await head.evaluate(h => getComputedStyle(h).isolation)).toBe('auto');
       expect(await page.locator('#view-profile').evaluate(v => getComputedStyle(v).isolation)).toBe('isolate');
       if (SHOTS) await page.screenshot({ path: SHOTS + '/banner-' + b + '.png' });
+    });
+  }
+
+  // Pixels, not hit-testing (the wash has pointer-events:none, so elementFromPoint never sees it): each named
+  // element is cropped with the banner and again with the wash switched off. The stats card is opaque, so it
+  // must be identical; text regions may differ only faintly (the wash showing between letters).
+  for (const who of ['visitor', 'own']) {
+    test('banners never paint over the ' + who + ' profile (pixel check, all six)', async ({ page }) => {
+      const sharp = (await import('sharp')).default;
+      for (const b of ['aurora', 'ember', 'mono', 'tape', 'dusk', 'static']) {
+        await page.unroute('**/rest/v1/**').catch(() => {});
+        await page.unroute('**/auth/v1/user**').catch(() => {});
+        await signedIn(page, who === 'own' ? { myBanner: b } : { banner: b });
+        await page.goto('/');
+        await page.waitForFunction(() => window.Cloud && Cloud.getUser && Cloud.getUser());
+        if (who === 'own') { await page.evaluate(() => window.goToView('profile')); await page.waitForSelector('.yd.yd-has-banner .yd-head'); }
+        else { await openOther(page); await page.waitForSelector('.yd-visit.yd-has-banner .yd-head'); }
+        await page.evaluate(() => scrollTo(0, 0));
+        await page.waitForTimeout(900);
+        const sels = who === 'own'
+          ? ['.yd-head .pa-wrap', '.yd-name', '.yd-marks', '.yd-bio', '.yd-stats']
+          : ['#fav-artist-line', '.yd-visit .pa-wrap', '.yd-visit .yd-name', '.yd-visit .yd-marks', '.yd-visit .yd-bio', '.prof-head-visit .prof-stats'];
+        const shot = async () => { const out = {}; for (const sel of sels) { const el = page.locator(sel).first(); if (!(await el.count()) || !(await el.isVisible())) { out[sel] = null; continue; } out[sel] = await el.screenshot({ animations: 'disabled' }); } return out; };
+        const withWash = await shot();
+        await page.addStyleTag({ content: '.yd .yd-head::before{display:none!important}' });
+        await page.waitForTimeout(150);
+        const without = await shot();
+        for (const sel of sels) {
+          if (!withWash[sel]) { expect(sel === '.yd-marks' || sel === '.yd-visit .yd-marks' ? 'optional' : 'missing', b + ' ' + sel).toBe('optional'); continue; }
+          const A = await sharp(withWash[sel]).removeAlpha().raw().toBuffer(), B = await sharp(without[sel]).removeAlpha().raw().toBuffer();
+          // opaque card: every pixel; elsewhere: only the content's own bright pixels (text, avatar letter,
+          // badge ink), which a wash BEHIND cannot change and a wash OVER would tint
+          const opaque = /stats/.test(sel);
+          let sum = 0, n = 0;
+          for (let i = 0; i < B.length; i += 3) {
+            const lum = 0.2126 * B[i] + 0.7152 * B[i + 1] + 0.0722 * B[i + 2];
+            if (!opaque && lum < 200) continue;
+            sum += Math.abs(A[i] - B[i]) + Math.abs(A[i + 1] - B[i + 1]) + Math.abs(A[i + 2] - B[i + 2]); n += 3;
+          }
+          const mean = n ? sum / n : 0;
+          expect(mean, who + ' ' + b + ' ' + sel + ' mean diff over ' + n / 3 + ' px').toBeLessThanOrEqual(opaque ? 0.5 : 3);
+        }
+        if (SHOTS) await page.screenshot({ path: SHOTS + '/px-' + who + '-' + b + '.png' });
+      }
     });
   }
 
