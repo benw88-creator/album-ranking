@@ -553,7 +553,7 @@
     var top = _w.list.slice().sort(function (a, b) { return b.artists.length - a.artists.length || b.plays - a.plays; }).slice(0, 5);
     x.font = '600 34px ' + font; x.fillStyle = '#fff';
     top.forEach(function (c, i) { x.fillText(flagT(c.cc) + c.n, 72 + (i % 2) * 470, y0 + 210 + Math.floor(i / 2) * 58); });
-    x.fillStyle = 'rgba(255,255,255,.4)'; x.font = '500 26px ' + font; x.fillText('vinall.xyz', 72, 1290);
+    x.fillStyle = 'rgba(255,255,255,.4)'; x.font = '500 26px ' + font;
     x.textAlign = 'right'; x.fillText('Origins: MusicBrainz', 1008, 1290);
     cv.toBlob(function (blob) {
       if (!blob) return;

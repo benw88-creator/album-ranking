@@ -8432,7 +8432,7 @@ input, textarea, select, [contenteditable="true"],
 <link rel="stylesheet" href="/assets/songrush.css?v=akc1213a">
 <link rel="stylesheet" href="/assets/crossword.css?v=1">
 <link rel="stylesheet" href="/assets/arcade-skin.css?v=akc1213a">
-<link rel="stylesheet" href="/assets/ui2-you.css?v=prf1216a">
+<link rel="stylesheet" href="/assets/ui2-you.css?v=nl1216a">
 <link rel="stylesheet" href="/assets/ui2-social.css?v=nolv1211">
 <link rel="stylesheet" href="/assets/ui2-polish.css?v=uiqa1215a">
 <link rel="stylesheet" href="/assets/ui2-nav.css?v=dvf1215q">
@@ -8926,7 +8926,7 @@ if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.is
 })();
 </script>
 
-<script src="/assets/notify.js?v=akc1213a"></script>
+<script src="/assets/notify.js?v=nl1216a"></script>
 <script src="/assets/appstore.js?v=int1212c"></script>
 <!-- REMINDERS: moved to assets/notify.js (1.0.2), which keeps window.Reminders'
      API and adds APNs, per-category switches, quiet hours and tap routing. -->
@@ -18071,7 +18071,11 @@ const Cloud=(function(){
   /* Rejects when the lookup failed: "no such user" and "could not ask" are
      different answers, and only the first may say nobody is called that. */
   async function findByUsername(uname){if(!sb)return null;let res;try{res=await sb.rpc('find_user_by_username',{uname:uname});}catch(e){res={error:e};}if(res.error){if(window.reportIssue)reportIssue('find_user_by_username failed',{e:String(res.error.message||res.error)});throw res.error;}return(res.data&&res.data[0])||null;}
-  async function follow(targetId){if(!isOn())return{error:'not logged in'};if(targetId===user.id)return{error:'cannot follow yourself'};try{const res=await sb.from('follows').insert({follower_id:user.id,following_id:targetId});if(!res.error){let me=null;try{me=await fetchProfile(user.id);}catch(e){}try{await sb.from('notifications').insert({user_id:targetId,actor_id:user.id,type:'follow',data:{username:(me&&me.username)||'someone',avatar_url:(me&&me.avatar_url)||''}});}catch(e){}if(window.Notify)setTimeout(function(){Notify.suggest('follow');},900);}return res.error?{error:res.error.message}:{ok:true};}catch(e){return{error:String(e&&e.message||e)};}}
+  /* A follow or a like is news once: unfollow/refollow or unlike/relike from this
+     account on this device does not notify (and push) the same person again. */
+  function notifyOnce(k){try{const K='vx_notified_v1';let m={};try{m=JSON.parse(localStorage.getItem(K)||'{}')||{};}catch(e){}if(m[k])return false;m[k]=Date.now();const ks=Object.keys(m);if(ks.length>2000)ks.sort(function(a,b){return m[a]-m[b];}).slice(0,ks.length-2000).forEach(function(x){delete m[x];});localStorage.setItem(K,JSON.stringify(m));return true;}catch(e){return true;}}
+  window.notifyOnce=notifyOnce;
+  async function follow(targetId){if(!isOn())return{error:'not logged in'};if(targetId===user.id)return{error:'cannot follow yourself'};try{const res=await sb.from('follows').insert({follower_id:user.id,following_id:targetId});if(!res.error){let me=null;try{me=await fetchProfile(user.id);}catch(e){}try{if(notifyOnce('f:'+user.id+':'+targetId))await sb.from('notifications').insert({user_id:targetId,actor_id:user.id,type:'follow',data:{username:(me&&me.username)||'someone',avatar_url:(me&&me.avatar_url)||''}});}catch(e){}if(window.Notify)setTimeout(function(){Notify.suggest('follow');},900);}return res.error?{error:res.error.message}:{ok:true};}catch(e){return{error:String(e&&e.message||e)};}}
   async function unfollow(targetId){if(!isOn())return{error:'not logged in'};try{const res=await sb.from('follows').delete().eq('follower_id',user.id).eq('following_id',targetId);return res.error?{error:res.error.message}:{ok:true};}catch(e){return{error:String(e&&e.message||e)};}}
   async function isFollowing(targetId){if(!isOn())return false;try{const res=await sb.from('follows').select('following_id').eq('follower_id',user.id).eq('following_id',targetId).maybeSingle();return!!(res.data);}catch(e){return false;}}
   async function followCounts(uid){if(!sb)return{followers:0,following:0};try{const a=await sb.from('follows').select('*',{count:'exact',head:true}).eq('following_id',uid);const b=await sb.from('follows').select('*',{count:'exact',head:true}).eq('follower_id',uid);return{followers:a.count||0,following:b.count||0};}catch(e){return{followers:0,following:0};}}
@@ -18882,8 +18886,9 @@ function profRankState(uid){
 }
 function profRankSorts(arr){
   const out=[['score','Highest rated'],['score-asc','Lowest rated'],['name','Album name'],['artist','Artist']];
-  if(arr.some(function(a){return a&&a.savedAt;}))out.push(['recent','Recently added']);
+  // Ratings' order (#albums-sort): Genre, then Recently added.
   if(arr.some(function(a){return a&&a.genre;}))out.push(['genre','Genre']);
+  if(arr.some(function(a){return a&&a.savedAt;}))out.push(['recent','Recently added']);
   return out;
 }
 function profRankCtlHtml(uid,arr){
@@ -18896,6 +18901,8 @@ function profRankCtlHtml(uid,arr){
     '<div class="pr-row">'+
       '<label class="pr-sort"><svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3v10M2.5 10.5 5 13l2.5-2.5M11 13V3M8.5 5.5 11 3l2.5 2.5"/></svg>'+
         '<select id="pr-sort" aria-label="Sort">'+sorts.map(function(o){return '<option value="'+o[0]+'"'+(o[0]===st.sort?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select></label>'+
+      // UI2: the Ratings pill and its Sort sheet (ui2-crate.js U2Sort); the select above stays the source.
+      (window.U2Sort?'<button type="button" class="u2-sortbtn pr-sortbtn" id="pr-sortbtn" aria-label="Sort">'+U2Sort.icon+'<b>'+esc((sorts.find(function(o){return o[0]===st.sort;})||sorts[0])[1])+'</b></button>':'')+
       '<div class="seg u2-size pr-size" id="pr-size" role="group" aria-label="Artwork size">'+SZ.map(function(z){const on=z[0]===st.size;return '<button type="button" data-size="'+z[0]+'" class="'+(on?'active':'')+'" aria-pressed="'+on+'" aria-label="'+z[2]+'">'+z[1]+'</button>';}).join('')+'</div>'+
     '</div></div>';
 }
@@ -18923,7 +18930,9 @@ function profRankWire(host,prof,albumsObj,songsObj,arr){
   }
   grid.addEventListener('click',function(ev){const el=ev.target.closest('.card');if(!el)return;const a=albumsObj[el.dataset.pid];if(a)openFriendAlbum(a,songsObj,prof.username);});
   if(q)q.addEventListener('input',function(){st.q=q.value.trim();paint();});
-  if(sel)sel.addEventListener('change',function(){st.sort=sel.value;if(window.buzz)buzz('select');paint();});
+  const pill=host.querySelector('#pr-sortbtn');
+  if(sel)sel.addEventListener('change',function(){st.sort=sel.value;if(pill)pill.querySelector('b').textContent=U2Sort.label(sel.options[sel.selectedIndex]);if(window.buzz)buzz('select');paint();});
+  if(pill&&sel)pill.addEventListener('click',function(){U2Sort.open(sel);});
   if(sz)sz.addEventListener('click',function(ev){const b=ev.target.closest('button[data-size]');if(!b||b.dataset.size===st.size)return;
     st.size=b.dataset.size;if(window.buzz)buzz('tap');
     sz.querySelectorAll('button').forEach(function(x){const on=x===b;x.classList.toggle('active',on);x.setAttribute('aria-pressed',on?'true':'false');});
@@ -40494,7 +40503,7 @@ window.COLLECTION_RETIRED = true;
     if (!was && window.buzz) buzz('tap');
     var res = await Cloud.toggleLike(id);
     if (res && res.error) { open(R.album); return; }
-    if (res && res.liked) {
+    if (res && res.liked && (!window.notifyOnce || notifyOnce('l:' + uid + ':' + id))) {
       var p = await myProf();
       try {
         await sb().from('notifications').insert({ user_id: row.user_id, actor_id: uid, type: 'review_like',
@@ -41779,7 +41788,7 @@ window.COLLECTION_RETIRED = true;
 <script src="/assets/imposter.js?v=ff1216a"></script>
 <!-- CHARADES_RETIRED (see #charades-retired): <script src="/assets/charades.js?v=5"></script> -->
 <script src="/assets/passport-core.js?v=1"></script>
-<script src="/assets/passport.js?v=uiqa1215b"></script>
+<script src="/assets/passport.js?v=nl1216a"></script>
 <script src="/assets/safety.js?v=us1212a"></script><script src="/assets/discover.js?v=akc1213a"></script>
 <script src="/assets/liked.js?v=uip1212a"></script>
 <script src="/assets/listened.js?v=ls1215ff"></script>
@@ -41791,13 +41800,13 @@ window.COLLECTION_RETIRED = true;
 <script src="/assets/pro.js?v=13"></script>
 <script src="/assets/notice.js?v=1"></script>
 <script src="/assets/shell.js?v=prf1216a"></script>
-<script src="/assets/social.js?v=rdx1215a"></script>
+<script src="/assets/social.js?v=nl1216a"></script>
 <script src="/assets/nav-optics.js?v=13"></script>
 <script src="/assets/nav-glass.js?v=16"></script>
 <script src="/assets/vx-shell.js?v=pptptuet"></script>
 <script src="/assets/ui2.js?v=homeicon1212"></script>
 <script src="/assets/ui2-discover.js?v=uip1212a"></script>
-<script src="/assets/ui2-crate.js?v=22"></script>
+<script src="/assets/ui2-crate.js?v=nl1216a"></script>
 <script src="/assets/arcade-kit.js?v=ak1213a"></script>
 <script src="/assets/timemachine.js?v=tm1215ff"></script>
 <script src="/assets/snipe-score.js?v=gc1213a"></script>

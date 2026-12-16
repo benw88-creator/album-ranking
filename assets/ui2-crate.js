@@ -31,12 +31,16 @@
   function sync(sec) {
     var row = sec.querySelector('.controls-row'); if (!row) return;
     var sel = row.querySelector('select.ctrl-select'), pill = row.querySelector('.u2-sortbtn');
-    if (sel && pill) pill.querySelector('b').textContent = sel.options[sel.selectedIndex].text.replace(/\s*[↓↑]/, '');
+    if (sel && pill) pill.querySelector('b').textContent = label(sel.options[sel.selectedIndex]);
   }
 
   function sheet(sec, mode) {
-    var sel = sec.querySelector('select.ctrl-select');
-    var view = sec.querySelector('#' + mode + '-view');
+    openSort(sec.querySelector('select.ctrl-select'), sec.querySelector('#' + mode + '-view'), function () { sync(sec); });
+  }
+  /* The one Sort sheet: Ratings (with View) and somebody else's ranked albums
+     (profile, select only) both open it, so the two pages sort the same way. */
+  function openSort(sel, view, done) {
+    if (!sel) return;
     var ov = document.createElement('div'); ov.className = 'u2-sov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', 'Sort and view');
     function seg(k, src, names) {
       return '<div class="u2-segc" data-k="' + k + '">' + [].map.call(src.querySelectorAll('button'), function (b, i) {
@@ -45,7 +49,7 @@
     }
     function label(o) { return o.text.replace(/\s*↓/, ', high to low').replace(/\s*↑/, ', low to high'); }
     function paint() {
-      ov.innerHTML = '<div class="u2-sh"><i class="u2-hd"></i><div class="u2-sht"><h3>Sort &amp; view</h3><button type="button" class="u2-gb" data-x aria-label="Close">&#10005;</button></div>' +
+      ov.innerHTML = '<div class="u2-sh"><i class="u2-hd"></i><div class="u2-sht"><h3>' + (view ? 'Sort &amp; view' : 'Sort') + '</h3><button type="button" class="u2-gb" data-x aria-label="Close">&#10005;</button></div>' +
         '<div class="u2-lbl">Sort by</div>' + [].map.call(sel.options, function (o) {
           return '<button type="button" class="u2-opt" data-v="' + o.value + '"><span>' + label(o) + '</span><i class="' + (o.value === sel.value ? 'on' : '') + '"></i></button>';
         }).join('') +
@@ -54,7 +58,7 @@
     }
     ov.addEventListener('click', function (ev) {
       var t = ev.target;
-      if (t === ov || t.closest('[data-x]')) { ov.classList.remove('in'); setTimeout(function () { ov.remove(); }, 220); sync(sec); return; }
+      if (t === ov || t.closest('[data-x]')) { ov.classList.remove('in'); setTimeout(function () { ov.remove(); }, 220); if (done) done(); return; }
       var o = t.closest('.u2-opt');
       if (o) { sel.value = o.dataset.v; sel.dispatchEvent(new Event('change', { bubbles: true })); paint(); return; }
       var b = t.closest('.u2-segc button');
@@ -64,6 +68,9 @@
     paint(); document.body.appendChild(ov); void ov.offsetWidth; ov.classList.add('in');
     var sh = ov.querySelector('.u2-sh'); sh.tabIndex = -1; sh.style.outline = 'none'; sh.focus();
   }
+
+  function label(o) { return o.text.replace(/\s*[↓↑]/, ''); }
+  window.U2Sort = { open: function (sel, done) { openSort(sel, null, done); }, icon: SORT, label: label };
 
   function controls(mode, sec) {
     var row = sec.querySelector('.controls-row');

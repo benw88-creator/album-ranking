@@ -73,6 +73,23 @@ async function openOther(page) {
 test.describe('1.0.2 final: profile and interface', () => {
   test.use({ viewport: { width: 393, height: 852 } });
 
+  test('your own Ratings: the sort pill opens the shared Sort & view sheet', async ({ page }) => {
+    await signedIn(page);
+    await page.goto('/');
+    await page.waitForFunction(() => window.Cloud && Cloud.getUser && Cloud.getUser() && window.U2Sort);
+    await page.evaluate(() => window.goToView('albums'));
+    const pill = page.locator('#view-albums .u2-sortbtn');
+    await expect(pill).toBeVisible();
+    await pill.click();
+    await expect(page.locator('.u2-sov h3')).toHaveText('Sort & view');
+    await expect(page.locator('.u2-sov .u2-opt').first()).toHaveText('Score, high to low');
+    await page.locator('.u2-sov .u2-opt[data-v="name"]').click();
+    await expect(page.locator('#albums-sort')).toHaveValue('name');
+    await page.locator('.u2-sov .u2-done').click();
+    await expect(page.locator('.u2-sov')).toHaveCount(0);
+    await expect(pill).toContainText('Album name');
+  });
+
   test('their profile: no Calendar, browse their albums, Back returns', async ({ page }) => {
     await signedIn(page);
     await page.goto('/');
@@ -92,7 +109,19 @@ test.describe('1.0.2 final: profile and interface', () => {
     const names = () => page.locator('#prof-rankings .card .card-name').allTextContents();
     expect((await names()).length).toBe(14);
     expect((await names())[0]).toBe('Record 13');
-    await page.selectOption('#pr-sort', 'score-asc');
+    // UI2: the Ratings sort pill opens the same Sort sheet as Ratings; the native select is hidden
+    const pill = page.locator('#pr-sortbtn');
+    if (await pill.count()) {
+      await expect(page.locator('#view-profile .pr-sort')).toBeHidden();
+      await expect(pill).toContainText('Highest rated');
+      await pill.click();
+      await expect(page.locator('.u2-sov .u2-opt')).toHaveText(['Highest rated', 'Lowest rated', 'Album name', 'Artist', 'Genre', 'Recently added']);
+      await page.locator('.u2-sov .u2-opt[data-v="score-asc"]').click();
+      await page.locator('.u2-sov .u2-done').click();
+      await expect(pill).toContainText('Lowest rated');
+    } else {
+      await page.selectOption('#pr-sort', 'score-asc');
+    }
     expect((await names())[0]).toBe('Record 0');
     // their ratings carry savedAt and genre, so both sorts are offered
     await expect(page.locator('#pr-sort option[value="recent"]')).toHaveCount(1);

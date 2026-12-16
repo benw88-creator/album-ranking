@@ -22,6 +22,7 @@
  */
 (function () {
   'use strict';
+  var APP_STORE = 'https://apps.apple.com/gb/app/vinall-rate-albums-songs/id6829937937';
 
   var NOTES = {
     love: 'You’ll love this', you: 'Made me think of you', loud: 'Play it loud',
@@ -988,8 +989,8 @@
   async function invite() {
     var code = '';
     try { if (on()) { var r = await sb().rpc('referral_my_code'); code = r && r.data || ''; } } catch (e) {}
-    var base = (window.Native && Native.site) || location.origin + '/';
-    var url = code && window.Reach ? Reach.link(code) : base;   // /i/<code>: opens the app where installed
+    // No code (signed out, or the read failed): the App Store listing, not the website.
+    var url = code && window.Reach ? Reach.link(code) : APP_STORE;   // /i/<code>: opens the app where installed
     var text = 'Rate albums with me on VINALL.' + (code ? ' My invite code is ' + code + '.' : '');
     shareOut({ title: 'VINALL', text: text, url: url });
   }

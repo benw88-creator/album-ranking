@@ -49,7 +49,7 @@
   ];
   var SERVER = [
     ['friends', 'Friends', 'New followers'],
-    ['challenges', 'Challenges', 'Cover Fire and Search Snipe turns'],
+    ['challenges', 'Challenges', 'Friend challenges, turns and results'],
     ['scores', 'Scores', 'A friend beats your best'],
     ['ratings', 'Ratings', 'Recommendations and likes'],
     ['achievements', 'Achievements', 'Badges and Reach rewards']

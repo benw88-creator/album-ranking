@@ -34,6 +34,14 @@ const SUPABASE_URL = process.env.SUPABASE_URL || 'https://cqfxyebejpkyhswolrwi.s
 // visitor. RLS is what protects the data, not this string.
 const ANON = process.env.SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNxZnh5ZWJlanBreWhzd29scndpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODEyMDI0MTYsImV4cCI6MjA5Njc3ODQxNn0.x9zL_qKAt465D-5Vw6bu8IIn-RxgUdfVbUoe1i4rsZs';
 const SITE = 'https://www.vinall.xyz';
+// The App Store listing (production only: the Lab bundle has none). On an iPhone
+// Safari's Smart App Banner says OPEN when VINALL is installed (it hands the
+// app the button's own link) and GET when it is not; the line under the button
+// is the download for everybody else.
+const APP_STORE_ID = '6829937937';
+const APP_STORE = 'https://apps.apple.com/gb/app/vinall-rate-albums-songs/id' + APP_STORE_ID;
+const STORE_ON = !/lab/.test(SITE);   // Lab's site has no store listing
+const isStore = (href) => /^https:\/\/(apps|testflight)\.apple\.com\//.test(String(href || ''));
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -87,6 +95,7 @@ function page({ title, desc, image, url, body, cta }) {
 <meta property="og:url" content="${esc(SITE + url)}">
 ${image ? `<meta property="og:image" content="${esc(image)}"><meta property="og:image:width" content="1000"><meta property="og:image:height" content="1000"><meta name="twitter:image" content="${esc(image)}">` : ''}
 <meta name="twitter:card" content="${image ? 'summary_large_image' : 'summary'}">
+${STORE_ON ? `<meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}${isStore(cta.href) ? '' : ', app-argument=' + esc(new URL(cta.href, SITE).href)}">` : ''}
 <meta name="theme-color" content="#0a0908"><link rel="icon" type="image/png" sizes="32x32" href="/assets/icons/favicon-32.png?v=2"><link rel="icon" type="image/png" sizes="16x16" href="/assets/icons/favicon-16.png?v=2"><link rel="icon" type="image/png" sizes="48x48" href="/assets/icons/favicon-48.png?v=2"><link rel="icon" type="image/png" sizes="96x96" href="/assets/icons/favicon-96.png?v=2"><link rel="icon" type="image/png" sizes="192x192" href="/assets/icons/browser-192.png?v=2"><link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png?v=2"><link href="/assets/fonts/fonts.css" rel="stylesheet">
 <style>
 :root{--bg:#0a0908;--text:#f5efe6;--dim:rgba(245,239,230,.62);--faint:rgba(245,239,230,.4);--gold:#f5c842}
@@ -110,13 +119,13 @@ blockquote{margin:18px auto 0;max-width:38ch;font-size:16px;line-height:1.55;col
 .brand{margin-top:22px;font:700 13px 'Instrument Sans',sans-serif;letter-spacing:.24em;color:var(--faint)}
 </style></head><body>
 ${image ? `<div class="bed" style="background-image:url('${esc(image)}')"></div>` : ''}
-<main class="card">${body}<br><a class="cta" href="${esc(cta.href)}">${esc(cta.label)}</a><div class="brand">VINALL</div></main>
+<main class="card">${body}<br><a class="cta" href="${esc(cta.href)}">${esc(cta.label)}</a>${STORE_ON && !isStore(cta.href) ? `<div class="meta" style="margin-top:18px"><a href="${esc(APP_STORE)}" style="color:inherit">GET VINALL ON THE APP STORE</a></div>` : ''}<div class="brand">VINALL</div></main>
 </body></html>`;
 }
 
 function notFound(res) {
   res.setHeader('Cache-Control', 'public, s-maxage=60');
-  res.status(404).send(page({ title: 'VINALL', desc: 'The place for music.', image: '', url: '/', body: '<h1>That link has gone quiet.</h1>', cta: { href: '/', label: 'Open VINALL' } }));
+  res.status(404).send(page({ title: 'VINALL', desc: 'The place for music.', image: '', url: '/', body: '<h1>That link has gone quiet.</h1>', cta: STORE_ON ? { href: APP_STORE, label: 'Get VINALL on the App Store' } : { href: '/', label: 'Open VINALL' } }));
 }
 
 export default async function handler(req, res) {
@@ -143,9 +152,10 @@ export default async function handler(req, res) {
           fetch(SITE + '/app-version.json', { signal: AbortSignal.timeout(4000) }).then((r) => (r.ok ? r.json() : {})),
           sb('rpc/referral_spec'),
         ]);
-        if (/^https:\/\/(apps|testflight)\.apple\.com\//.test(String((v && v.ios) || ''))) store = v.ios;
+        if (isStore(v && v.ios)) store = v.ios;
         award = Number(sp && sp.award) || 0;
       } catch (e) {}
+      if (!store && STORE_ON) store = APP_STORE;
       const web = '/?ref=' + code;
       const say = 'Use code ' + code + (award ? ' and you both get ' + award.toLocaleString('en-GB') + ' Discs.' : ' when you join.');
       const tiles = code.split('').map((c) => '<span>' + c + '</span>').join('');
