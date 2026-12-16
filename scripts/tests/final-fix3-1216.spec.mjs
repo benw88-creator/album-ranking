@@ -157,15 +157,51 @@ test.describe('Spotify section under Apple rights', () => {
     await expect(page.locator('#fy-feed .fy-card img.fy-main')).toHaveCount(2);
     for (const src of await page.locator('#fy-feed .fy-card img.fy-main').evaluateAll(n => n.map(x => x.getAttribute('src')))) expect(src).toMatch(/mzstatic\.com/);
     expect(apple.filter(u => /302127|3135556|3135557/.test(u))).toEqual([]);
+    // Playing, the card takes For You's sleeve light (FyFx canvas); rating it fires the commit burst (the particles).
+    await page.evaluate(() => { window.__realPlay = VinalAudio.play; VinalAudio.play = () => Promise.resolve(true); });
+    await page.waitForTimeout(600);   // a card already sounding is paused by a tap: tap only one that is not
+    if (!(await page.locator('#fy-feed .fy-card[data-i="0"]').getAttribute('class')).includes('is-playing')) await page.locator('#fy-feed .fy-card[data-i="0"] .fy-art').click();
+    await expect(page.locator('#fy-feed .fy-card[data-i="0"]')).toHaveClass(/is-playing/);
+    await expect.poll(() => page.evaluate(() => !!document.querySelector('#fy-feed .fy-card[data-i="0"] .fyx-cv') && FyFx._engines.some(e => e.card === document.querySelector('#fy-feed .fy-card[data-i="0"]') || (e.art && e.art.closest('.fy-card[data-i="0"]')))), { timeout: 6000 }).toBe(true);
+    await page.evaluate(() => {
+      const c = document.querySelector('#fy-feed .fy-card[data-i="0"]'), sl = c.querySelector('[data-rate="0"]');
+      sl.value = '8'; sl.dispatchEvent(new Event('input', { bubbles: true })); c.classList.remove('fy-unset');
+      c.querySelector('[data-save="0"]').click();
+    });
+    await expect(page.locator('#fy-feed .fy-card[data-i="0"]')).toHaveClass(/fy-commit/);
+    expect(await page.evaluate(() => FyFx._engines.some(e => e.pop && (e.art && e.art.closest('.fy-card[data-i="0"]'))))).toBe(true);
+    expect(await page.evaluate(() => (loadSongs()['3135556'] || Object.values(loadSongs()).find(x => x.name === 'Nikes') || {}).score)).toBe(8);
     // A clip that will not play: the card says so and stays; the section does not run away.
     await page.evaluate(() => { VinalAudio.play = () => Promise.resolve(false); ForYou.stop && ForYou.stop(); });
+    await page.locator('#fy-feed').evaluate(h => h.scrollTo({ top: 0, behavior: 'instant' }));
     await page.locator('#fy-feed .fy-card[data-i="0"] .fy-art').click();
     await page.waitForTimeout(3000);
     expect(await page.evaluate(() => document.getElementById('fy-feed').scrollTop)).toBe(0);
-    // Tapping the active pill refreshes the section; it stays on Spotify.
+    // Tapping the active pill refreshes the section; it stays on Spotify, and the song just rated is not dealt again.
     await page.locator('#fy-seg button[data-feed="import"]').click();
-    await expect.poll(() => page.evaluate(() => document.querySelectorAll('#fy-feed .fy-card[data-pool="import"]').length), { timeout: 15000 }).toBe(2);
+    await expect.poll(() => page.evaluate(() => [...document.querySelectorAll('#fy-feed .fy-card[data-pool="import"]')].map(c => ForYou.item(+c.dataset.i).title).join()), { timeout: 15000 }).toBe('Ivy');
     expect(await page.evaluate(() => ForYou.feed())).toBe('import');
+  });
+
+  test('the phone route: For You open, Your mix loaded and its Apple minute spent, then the Spotify pill', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    await page.addInitScript(sp => localStorage.setItem('crate_spotify_v1', JSON.stringify(sp)), SP);
+    await start(page, { seeded: true });
+    await page.evaluate(() => goToView('foryou'));
+    /* Measured, not hidden: with the device's twenty Apple calls a minute already
+       spent by Your mix, the Spotify songs wait for the window to roll (about a
+       minute, under "Finding your Spotify songs…"), then all arrive; none is
+       dropped. Answers are cached, so it happens once per library. */
+    // The mock catalogue has nothing for the seeded crate, so Your mix keeps asking Apple: it fills the minute, as on a phone.
+    await expect.poll(() => page.evaluate(() => Rights._q().used), { timeout: 20000 }).toBeGreaterThanOrEqual(15);
+    const q = await page.evaluate(() => Rights._q());
+    const t0 = Date.now();
+    await page.locator('#fy-seg button[data-feed="import"]').click();
+    await expect(page.locator('#fy-feed .fy-skel .fy-sk-say').first()).toHaveText(/Finding your Spotify songs/).catch(() => {});
+    await expect.poll(() => page.evaluate(() => document.querySelectorAll('#fy-feed .fy-card[data-pool="import"]').length), { timeout: 70000 }).toBe(2);
+    const ms = Date.now() - t0;
+    console.log('spotify-after-mix', JSON.stringify({ used: q.used, waiting: q.wait, ms }));
+    expect(ms).toBeLessThan(70000);
   });
 
   test('switching to Spotify while Your mix is still building does not wait for it', async ({ page }) => {

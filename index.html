@@ -7860,6 +7860,13 @@ html[data-motion="none"] .dm-toggle.ready .dm-ico-core { animation: none; }
 .fy-refresh-btn:active { transform: scale(.9) rotate(-40deg); }
 .fy-refresh-btn.spin svg { animation: fyRefreshSpin .5s linear; }
 @keyframes fyRefreshSpin { to { transform: rotate(320deg); } }
+/* Three sections (Your mix / Suggestions / Spotify, 1.0.2 final) and Push fill a
+   phone's row: the refresh circle gives way there (tapping the section you are
+   on refreshes it, as in UI2) and the pills tighten. */
+@media (max-width: 480px) {
+  html:not(.u2) #fy-refresh { display: none; }
+  html:not(.u2) #view-foryou .fy-seg button { padding: 6px 9px; }
+}
 .fy-push-btn {
   border: 1px solid rgba(255,245,235,.22);
   background: linear-gradient(160deg, rgba(255,245,235,.1), rgba(10,9,8,.55));
@@ -8419,7 +8426,7 @@ input, textarea, select, [contenteditable="true"],
 <link rel="stylesheet" href="/assets/pro.css?v=7">
 <link rel="stylesheet" href="/assets/ios.css?v=dvf1215q">
 <link rel="stylesheet" href="/assets/ui2.css?v=pol1214a">
-<link rel="stylesheet" href="/assets/ui2-discover.css?v=dx1216x3">
+<link rel="stylesheet" href="/assets/ui2-discover.css?v=dx1216x4">
 <link rel="stylesheet" href="/assets/ui2-rate.css?v=uip1212b">
 <link rel="stylesheet" href="/assets/ui2-crate.css?v=prf1216a">
 <link rel="stylesheet" href="/assets/ui2-arcade.css?v=dvf1215q">
@@ -8861,7 +8868,7 @@ if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.is
 })();
 </script>
 
-<script src="/assets/search-rank.js?v=3"></script><script src="/assets/apple.js?v=ff1216b"></script>
+<script src="/assets/search-rank.js?v=3"></script><script src="/assets/apple.js?v=ap1216x3"></script>
 
 <!-- ================================================================
      MINIMUM APP VERSION — the only lever over builds already installed.
@@ -37416,6 +37423,18 @@ window.COLLECTION_RETIRED = true;
      couple at a time, which is what makes ten records into a hundred songs
      for ten requests. */
   var _inflight = {}, _byName = {};
+  /* Apple queue tag of the section's lookups: the Spotify section's are its own
+     ('fysp'), so leaving Your mix can put Your mix's queued ones behind them. */
+  function fyTag() { return _feed === 'import' ? 'fysp' : 'fy'; }
+  /* A section switch while the old one is still fetching: its waiting Apple
+     lookups drop to the background lane (raised again when it is back), and
+     the shared in-flight maps are let go, so the new section asks afresh
+     (apple.js joins an identical request and lifts it) instead of waiting on
+     a promise queued low. */
+  function yieldQueue(from) {
+    try { if (window.Rights && Rights.lower) Rights.lower(from === 'import' ? 'fysp' : 'fy', 'low'); } catch (e) {}
+    _inflight = {}; _byName = {};
+  }
   function albumTracks(alb, lane) {
     if (_tracks[alb.id]) return Promise.resolve(_tracks[alb.id]);
     // lane: 'normal' for look-ahead, so it never spends the minute a waited-on card needs.
@@ -37485,7 +37504,7 @@ window.COLLECTION_RETIRED = true;
     for (var attempt = 0; attempt < 2 && !j; attempt++) {
       if (attempt) await new Promise(function (ok) { setTimeout(ok, 700); });
       try {
-        var r = await fetch(u, { priority: (lane && fyLane() === 'high' && window.Rights && Rights.ON) ? lane : fyLane(), vinallTag: 'fy' });
+        var r = await fetch(u, { priority: (lane && fyLane() === 'high' && window.Rights && Rights.ON) ? lane : fyLane(), vinallTag: fyTag() });
         if (r.ok) j = await r.json();
       } catch (e) {}
     }
@@ -37566,7 +37585,7 @@ window.COLLECTION_RETIRED = true;
   var _deferredN = 0;
   async function drawFrom(pool, want, costlyOk) {
     var queue = _pools[pool];
-    var out = [];
+    var out = [], tokF = _feedTok;   // a superseded run touches nothing of the new section's (_used, _pools) after its waits
     var costlyN = 0;
     var tried = 0;
     while (out.length < want && queue.length && tried < queue.length + 2) {
@@ -37632,6 +37651,7 @@ window.COLLECTION_RETIRED = true;
       if (!cheapAlb(alb)) costlyN++;   // only counted once it is really opened (the spacing rule above is free)
       var tb = performance.now(), wasCheap = cheapAlb(alb), had = !!_tracks[alb.id], inQ = window.__fyTraceOn && window.Rights && Rights._q ? JSON.stringify(Rights._q()) : '';
       var box = await albumTracks(alb);
+      if (tokF !== _feedTok) return out;
       fyTrace({ e: 'open', pool: pool, cheap: wasCheap, had: had, am: /^am\d+$/.test(String(alb.id || '')), ms: Math.round(performance.now() - tb), n: box.list.length, err: box.err, lane: fyLane(), q0: inQ });
       // Dealt before the artist's popularity list landed: put its best songs first now.
       if (box.ord === false && box.list.length > 1 && window.Rights && Rights.topSongs && Rights.topSongs(alb.artist)) { box.list = bestFirst(box.list, alb.artist); box.ord = true; }
@@ -37835,7 +37855,9 @@ window.COLLECTION_RETIRED = true;
       } else if (_widen === 2) {
         /* 2. WHAT THE CRATE IS PLAYING. Already fetched once for the community
               signal; asked for in full here. */
+        var tokE = _feedTok;
         var tr = (window.Cloud && Cloud.fetchTrending) ? await Cloud.fetchTrending() : [];
+        if (tokE !== _feedTok) return false;
         (tr || []).forEach(function (r) {
           var id = r && (r.id || r.album_id);   // same shape fix as remotePools
           if (!id || /^(ua-|ut-|us-|cs_)/.test(String(id)) || _ctx.ratedAlbum[id] || _expSeen[id] || FyRank.avoided(r.artist || r.album_artist, _ctx)) return;
@@ -37861,7 +37883,9 @@ window.COLLECTION_RETIRED = true;
            bottomless" has never once returned a record. Measured logged out:
            five widenings, zero candidates, "You have heard the lot" over a
            chart that was one fetch away. Same fetch the Popular tab uses. */
+        var tokC = _feedTok;
         var arts = await chartArtists();
+        if (tokC !== _feedTok) return false;
         var from = (_widen - 3) * 8, take = arts.slice(from, from + 8);
         /* All eight used to be awaited before any record was added, so the
            first card waited for the slowest discography of eight. */
@@ -37978,7 +38002,7 @@ window.COLLECTION_RETIRED = true;
     var j = null;
     try {
       var r = await withTimeout(fetch(((window.Native && Native.api) || '') + '/api/preview?artist=' + encodeURIComponent(c.artist) + '&track=' + encodeURIComponent(c.title),
-        { priority: lane === 'high' ? 'high' : 'normal', vinallTag: 'fy' }), WAIT_APPLE);
+        { priority: lane === 'high' ? 'high' : 'normal', vinallTag: 'fysp' }), WAIT_APPLE);
       j = r && r.ok ? await r.json() : null;
     } catch (e) { j = null; }
     var alb = j && j.album;
@@ -38203,10 +38227,13 @@ window.COLLECTION_RETIRED = true;
      Nothing on it can be pressed; the status is read out once. */
   function skelHtml() {
     var am = !!(window.Rights && Rights.ON);
-    return '<article class="fy-card fy-unset fy-skel" role="status" aria-label="Finding songs for you" style="--fy-tint:' + FY_NEUTRAL + ';--fy-v:.5">' +
+    /* The Spotify section says what it is waiting for: its songs can wait on
+       Apple's minute (WAIT_APPLE), and a silent skeleton read as broken. */
+    var sp = _feed === 'import';
+    return '<article class="fy-card fy-unset fy-skel" role="status" aria-label="' + (sp ? 'Finding your Spotify songs' : 'Finding songs for you') + '" style="--fy-tint:' + FY_NEUTRAL + ';--fy-v:.5">' +
       '<div class="fy-art-wrap" aria-hidden="true"><div class="fy-art"></div></div>' +
       '<div class="fy-meta" aria-hidden="true">' +
-        '<div class="fy-why"><i class="fy-sk" style="width:150px"></i></div>' +
+        (sp ? '<div class="fy-why fy-sk-say">Finding your Spotify songs…</div>' : '<div class="fy-why"><i class="fy-sk" style="width:150px"></i></div>') +
         '<div class="fy-mrow"><div class="fy-mtext"><div class="fy-head"><span class="fy-eq"><i></i><i></i><i></i></span><span class="fy-title"><i class="fy-sk" style="width:170px"></i></span></div>' +
           '<div class="fy-sub"><i class="fy-sk" style="width:120px"></i></div></div>' +
           // UI2 adds a third circle (More) to real cards; the skeleton draws it, and is marked so it gets no real one
@@ -38401,7 +38428,8 @@ window.COLLECTION_RETIRED = true;
           end.innerHTML = '<div class="fy-why">That is everything</div>' +
             '<div class="fy-end-body"><h3>You have heard the lot</h3>' +
             '<p>Rate more records to fill this up.</p>' +
-            '<button class="btn-primary" id="fy-end-crate">See community ratings</button></div>';
+            // UI2 has no Community page (1.0.2 final): no button to a page that only bounces back here
+            (document.documentElement.classList.contains('u2') ? '' : '<button class="btn-primary" id="fy-end-crate">See community ratings</button>') + '</div>';
           host.appendChild(end);
           if (_io) _io.observe(end);
           var b = end.querySelector('#fy-end-crate');
@@ -39247,10 +39275,11 @@ window.COLLECTION_RETIRED = true;
   function setFeed(which, again) {
     which = which === 'pushed' ? 'pushed' : which === 'import' ? 'import' : 'you';
     if (which === _feed && !again) return;
+    var prevFeed = _feed;
     _feed = which;
     paintSeg(which);
     // A build or top-up of the section being left is superseded (it stops at its next wait); this one starts now.
-    if (_busy || _topping) { _feedTok++; if (_wake) { var w = _wake; _wake = null; w(); } }
+    if (_busy || _topping) { yieldQueue(prevFeed); _feedTok++; if (_wake) { var w = _wake; _wake = null; w(); } }
     build(true);
   }
   /* A section opened from elsewhere (the You banner, Your music): the section
@@ -39260,8 +39289,9 @@ window.COLLECTION_RETIRED = true;
   function openSection(which, force) {
     which = which === 'pushed' ? 'pushed' : which === 'import' ? 'import' : 'you';
     if (which !== _feed || force) {
+      var was = _feed;
       _feed = which; paintSeg(which); _built = false;
-      if (_busy || _topping) { _feedTok++; if (_wake) { var w = _wake; _wake = null; w(); } }
+      if (_busy || _topping) { yieldQueue(was); _feedTok++; if (_wake) { var w = _wake; _wake = null; w(); } }
     }
     if (document.body.dataset.section !== 'foryou' && window.setMode) setMode('foryou');
     if (!_built && !(_busy && _busyTok === _feedTok)) build(true);

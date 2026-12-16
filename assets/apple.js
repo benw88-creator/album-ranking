@@ -210,6 +210,15 @@
     slots.forEach(function (t) { if ((t.tag === tag || (t.tags && t.tags[tag])) && RANK[l] > RANK[t.lane]) { t.lane = l; moved = true; } });
     if (moved) drainSlots();
   }
+  /* The other way (1.0.2 final): For You's section switch leaves the old
+     section's queued, unsent lookups behind the new one's. Only waiting
+     tickets move; nothing already sent is touched, and a later raise lifts
+     them again. */
+  function lowerTag(tag, l) {
+    var moved = false;
+    slots.forEach(function (t) { if ((t.tag === tag || (t.tags && t.tags[tag])) && RANK[l] < RANK[t.lane]) { t.lane = l; moved = true; } });
+    if (moved) drainSlots();
+  }
   var mem = {}, inflight = {}, TTL = 86400000, CK = 'am1:', _st = { sent: 0, hits: 0, wipes: 0, batched: 0, idb: 0 };
   /* ---- THE CACHE (2026-12-06, Zero Latency) ---------------------------
      Apple's answers lived in localStorage for a day, whole. One minute of For
@@ -1169,6 +1178,7 @@
      card back or crowd the 20-a-minute window. A day's cache, like the rest. */
   var tops = {};
   window.Rights.raise = raiseTag;
+  window.Rights.lower = lowerTag;
   /* A record known only by name (a Deezer-era rating) costs one or two
      searches to find on Apple, the one call that cannot be batched. For You
      asks whether that is already done (pickCached) and, if not, has it done
