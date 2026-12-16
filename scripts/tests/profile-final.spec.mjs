@@ -24,7 +24,7 @@ async function signedIn(page, { banner = '', myBanner = '', listening = 'full' }
   const token = [b64({ alg: 'none', typ: 'JWT' }), b64({ sub: ME, role: 'authenticated', aud: 'authenticated', exp: Math.floor(now / 1000) + 3600 }), 'sig'].join('.');
   const mine = albums(4, now), theirs = albums(14, now);
   await page.addInitScript(({ user, token, mine }) => {
-    localStorage.setItem('sb-obqwjntjlyuawmybkddm-auth-token', JSON.stringify({ access_token: token, refresh_token: 'r', token_type: 'bearer', expires_at: Math.floor(Date.now() / 1000) + 3600, expires_in: 3600, user }));
+    localStorage.setItem('sb-cqfxyebejpkyhswolrwi-auth-token', JSON.stringify({ access_token: token, refresh_token: 'r', token_type: 'bearer', expires_at: Math.floor(Date.now() / 1000) + 3600, expires_in: 3600, user }));
     localStorage.setItem('crate_albums_v1', JSON.stringify(mine));
     localStorage.setItem('crate_onboard_v1', JSON.stringify({ done: true, step: 9, v: 3 }));
     localStorage.setItem('vinall_local_owner', user.id);
