@@ -13,7 +13,7 @@ async function app(page, { perm = 'granted', prefs = null, legacy = null } = {})
   const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
   const token = [b64({ alg: 'none', typ: 'JWT' }), b64({ sub: ME, role: 'authenticated', aud: 'authenticated', exp: Math.floor(now / 1000) + 3600 }), 'sig'].join('.');
   await page.addInitScript(({ user, token, perm, prefs, legacy, TOKEN }) => {
-    localStorage.setItem('sb-obqwjntjlyuawmybkddm-auth-token', JSON.stringify({ access_token: token, refresh_token: 'r', token_type: 'bearer', expires_at: Math.floor(Date.now() / 1000) + 3600, expires_in: 3600, user }));
+    localStorage.setItem('sb-cqfxyebejpkyhswolrwi-auth-token', JSON.stringify({ access_token: token, refresh_token: 'r', token_type: 'bearer', expires_at: Math.floor(Date.now() / 1000) + 3600, expires_in: 3600, user }));
     localStorage.setItem('crate_onboard_v1', JSON.stringify({ done: true, step: 9, v: 3 }));
     localStorage.setItem('vinall_local_owner', user.id);
     if (prefs) localStorage.setItem('vx_notify_v1', JSON.stringify(prefs));
@@ -27,7 +27,7 @@ async function app(page, { perm = 'granted', prefs = null, legacy = null } = {})
         calls.push(p + '.' + m);
         if (m === 'checkPermissions') return Promise.resolve({ receive: perm, display: perm });
         if (p === 'PushNotifications' && m === 'register') { setTimeout(() => ls['PushNotifications:registration'] && ls['PushNotifications:registration']({ value: TOKEN }), 50); return Promise.resolve({}); }
-        if (p === 'VinallNative' && m === 'pushEnv') return Promise.resolve({ env: 'sandbox', bundle: 'xyz.wildcrate.vinall.lab' });
+        if (p === 'VinallNative' && m === 'pushEnv') return Promise.resolve({ env: 'sandbox', bundle: 'xyz.wildcrate.vinall' });
         return Promise.resolve({});
       } };
   }, { user, token, perm, prefs, legacy, TOKEN });
