@@ -29,7 +29,7 @@ async function apple(page) {
     return r.fulfill({ json: { resultCount: results.length, results } });
   });
 }
-async function boot(page, { rights = true, cal, intro = true } = {}) {
+async function boot(page, { rights = true, cal, intro = true, crate = null } = {}) {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.setViewportSize({ width: 393, height: 852 });
@@ -48,7 +48,8 @@ async function boot(page, { rights = true, cal, intro = true } = {}) {
       A.play = function (t, s, o) { window.__plays.push({ t, o: o || null }); return o && o.clip ? Promise.resolve(true) : p.apply(this, arguments); };
     });
   }, { rights, cal, intro });
-  await start(page, { seeded: true });
+  await start(page, { seeded: !crate });
+  if (crate) { await page.evaluate(c => { localStorage.setItem('crate_albums_v1', JSON.stringify(c)); }, crate); await page.reload(); await page.waitForFunction(() => window.Cal); }
   await page.waitForFunction(() => window.Cal);
   return errors;
 }
@@ -170,6 +171,45 @@ test('share cards: Apple sleeve drawn under Rights, resolved before export, expo
   expect(r.art).not.toEqual(r.plain);      // not the vinyl
   expect(r.blob).toBeGreaterThan(10000);   // the canvas exports (not tainted)
   expect(r.monthDiff).toBeGreaterThan(20000);
+  // Apple's badge, unaltered, under the courtesy line on a card that carries a sleeve; none on a drawn card.
+  const badge = await page.evaluate(async d => {
+    const c = await Cal._t.card('day', d), p = Cal._t.draw('day', d), w = 52 * 140.62 / 41;
+    const a = c.getContext('2d').getImageData(540 - w / 2, 1826, w, 52).data, b = p.getContext('2d').getImageData(540 - w / 2, 1826, w, 52).data;
+    let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) > 40) n++; return n;
+  }, TODAY);
+  expect(badge).toBeGreaterThan(300);
+});
+
+test('under Rights a Deezer or Spotify sleeve kept with a record is never requested', async ({ page }) => {
+  const foreign = []; page.on('request', q => { if (/dzcdn\.net|i\.scdn\.co/.test(q.url())) foreign.push(q.url()); });
+  const crate = {};
+  for (let i = 0; i < 5; i++) crate['r' + i] = { id: 'r' + i, name: 'Record ' + i, artist: 'Artist ' + i, score: 90 - i, art: i % 2 ? 'https://i.scdn.co/image/ab67616d0000b273' + i : 'https://cdn-images.dzcdn.net/images/cover/' + i + '/500x500.jpg' };
+  await boot(page, { intro: false, crate, cal: diary(1, { ...SONG, art: 'https://cdn-images.dzcdn.net/images/cover/x/500x500.jpg' }) });
+  await page.evaluate(() => Cal.open());
+  await expect(page.locator('.cal-intro-stack .cal-intro-it')).toHaveCount(5);
+  await page.locator('[data-cal="look"]').click();
+  await page.evaluate(d => Cal.open('day', d), TODAY);
+  await page.waitForTimeout(800);
+  expect(await page.evaluate(() => [...document.querySelectorAll('#cal img')].filter(i => /dzcdn|scdn/.test(i.src)).length)).toBe(0);
+  expect(foreign).toEqual([]);
+});
+
+test('an album id from the other catalogue is ignored; a tab tap from the album page closes the Calendar', async ({ page }) => {
+  await boot(page, { cal: diary(1, { ...SONG, albumId: '302127' }) });
+  await page.evaluate(() => goToView('home'));
+  await page.evaluate(() => Cal.open('month'));
+  await page.locator('.cal-sotd-main').click();
+  await page.locator('#cal .cal-pg-day .cal-rec').click();
+  await expect.poll(() => page.evaluate(() => window.currentMode)).toBe('album-detail');
+  expect(await page.evaluate(() => currentAlbum.id)).toBe('am555');   // found by the recording's Apple id, not the Deezer album id
+  await page.locator('#modes button[data-mode="home"]').click();
+  await expect.poll(() => page.evaluate(() => window.currentMode)).toBe('home');
+  await page.waitForTimeout(400);
+  await expect(page.locator('#cal')).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.classList.contains('cal-on'))).toBe(false);
+  // The Calendar opens fresh afterwards.
+  await page.evaluate(() => Cal.open());
+  await expect(page.locator('#cal')).toHaveAttribute('data-s', 'month');
 });
 
 test('web: share cards stay VINALL-drawn and request no sleeve', async ({ page }) => {

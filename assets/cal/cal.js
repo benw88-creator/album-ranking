@@ -27,8 +27,8 @@
    hydrate; knownArt for one already found), and the intro shows the person's own
    records the same way. Share cards (1.0.2 final): under Rights the day and month
    cards carry the Apple sleeves, resolved before export, fetched as CORS blobs (no
-   tainted canvas), drawn whole with nothing over them, credited "Artwork courtesy of
-   Apple Music"; Deezer sleeves (web) never go on a card (Deezer terms III.2), so web
+   tainted canvas), drawn whole with nothing over them, credited "Artwork provided
+   courtesy of iTunes" with Apple's unaltered badge; Deezer sleeves (web) never go on a card (Deezer terms III.2), so web
    cards and the week/year cards stay VINALL-drawn. Monetisation is off in 1.0.2, so
    no sleeve sits on a paid surface; a paid tier must revisit this.
 
@@ -83,6 +83,8 @@
     var id = String((s && s.id) || '');
     return rights() ? (/^am\d+$/.test(id) ? id : '') : (/^\d+$/.test(id) ? id : '');
   }
+  // An album id of the catalogue in use, or ''.
+  function ownAlbum(s) { var id = String((s && s.albumId) || ''); return rights() ? (/^am\d+$/.test(id) ? id : '') : (/^\d+$/.test(id) ? id : ''); }
   function recording(s, fresh) {
     var id = ownId(s); if (!id) return Promise.resolve(null);
     var c = recs[id];
@@ -376,12 +378,15 @@
     // A song kept without a sleeve url is looked up by name under Rights (apple.js hydrates
     // data-cover-key, the key rememberArtwork just filed). A failed load hides, never removes:
     // index.html's sleeve retry needs the element, so a cold-start miss comes back.
-    var ck = !(s && s.art) && rights() && window.Covers && s && s.name && s.artist ? Covers.key(s.artist, s.album || s.name) : '';
+    // Under Rights only an Apple sleeve (or the app's own file) is drawn: a Deezer or legacy Spotify url kept
+    // with a song (a web pick, an old rating) counts as no sleeve and is looked up on Apple, never requested.
+    var own = s && s.art && (!rights() || /^\/(?!\/)/.test(s.art) || (Rights.isAppleArt && Rights.isAppleArt(s.art))) ? s.art : '';
+    var ck = !own && rights() && window.Covers && s && s.name && s.artist ? Covers.key(s.artist, s.album || s.name) : '';
     // Already found this launch or before (apple.js's cache): drawn at once, never a blank that
     // waits for the hydrator again, so a page drawn twice does not flash.
     var known = ck ? knownArt(s) : '';
     if (known) ck = '';
-    var src = known || (s && s.art) || '';
+    var src = known || own || '';
     return '<span class="cal-sl' + (cls ? ' ' + cls : '') + (mc ? ' cal-gl' : '') + '" style="--h:' + hueOf(s) + (mc ? ';--c:' + mc : '') + '">' +
       (src || ck ? '<img src="' + (ck ? '/assets/sleeve-blank.svg" data-cover-key="' + esc(ck) : esc(th(src, px || 320))) + '" alt="" decoding="async" loading="lazy" onerror="this.style.visibility=\'hidden\'">' : '<i class="cal-sl-mono">' + esc((s && s.name || '?').charAt(0)) + '</i>') + '</span>';
   }
@@ -531,9 +536,9 @@
     if (btn) { if (btn.dataset.busy) return; btn.dataset.busy = '1'; }
     buzz('select');
     var s = e.s;
-    Promise.resolve(s.albumId ? null : recording(s)).then(function (r) {
+    Promise.resolve(ownAlbum(s) ? null : recording(s)).then(function (r) {
       if (!root || away) { if (btn) delete btn.dataset.busy; return undefined; }
-      var aid = s.albumId || (r && r.albumId) || '';
+      var aid = ownAlbum(s) || (r && r.albumId) || '';
       if (aid) return { album_id: aid, album: s.album || (r && r.album) || '', art: s.art || (r && r.art) || '' };
       // No id of this catalogue (an older pick): the catalogue's search by name, but only an exact
       // title and artist count. A nearest guess would open somebody else's record.
@@ -572,6 +577,9 @@
     root.classList.remove('away');
     document.documentElement.classList.add('cal-on');
   }
+  // A tab tap from the album page is a new place, even when the tab bar gets there by going back through
+  // history (Home is reached by popping to it): the Calendar is closed for good, never shown over that tab.
+  document.addEventListener('click', function (ev) { if (root && away && ev.target && ev.target.closest && ev.target.closest('#modes')) dispose(); }, true);
   window.addEventListener('popstate', function () {
     if (!root || !away) return;
     var st = history.state, idx = st && st.vinall ? (st.idx || 0) : -1;
@@ -1242,7 +1250,13 @@
      ever drawn under Rights. On the web the catalogue is Deezer, whose terms (III.2) forbid
      combining its content with other images, so web cards stay VINALL-drawn. A sleeve that
      cannot be had within the deadline leaves that card, or that day, drawn as before. */
-  var ART_CREDIT = 'Artwork courtesy of Apple Music';
+  // Apple's own words (as the app's credits) and Apple's unaltered badge, on every card that carries a sleeve.
+  var ART_CREDIT = 'Artwork provided courtesy of iTunes';
+  var BADGE_SRC = '/assets/apple-music-badge.svg', badgeP = null;
+  function badgeImg() {
+    if (!badgeP) badgeP = new Promise(function (res) { var im = new Image(); im.onload = function () { res(im); }; im.onerror = function () { badgeP = null; res(null); }; im.src = BADGE_SRC; });
+    return badgeP;
+  }
   function cardArtOK() { return rights() && !!(window.Rights && Rights.isAppleArt); }
   function bigArt(u) { return String(u).replace(/\/(\d+)x(\d+)(bb|cc|sr)?(\.\w+)$/, '/1000x1000bb$4'); }
   function artUrl(s) {
@@ -1275,10 +1289,12 @@
     g.restore();
     g.drawImage(im, x, y, w, w);
   }
-  function artCredit(g) {
-    g.textAlign = 'center'; g.fillStyle = 'rgba(255,255,255,.45)'; g.font = '500 24px ' + FONT;
+  function artCredit(g, badge) {
+    g.textAlign = 'center'; g.fillStyle = 'rgba(255,255,255,.55)'; g.font = '500 24px ' + FONT;
     if (g.letterSpacing !== undefined) g.letterSpacing = '0px';
-    g.fillText(ART_CREDIT, 540, 1806);
+    g.fillText(ART_CREDIT, 540, 1800);
+    // The badge at its own proportions (140.62 × 41), nothing drawn over or around it.
+    if (badge) { var h = 52, w = h * 140.62 / 41; g.drawImage(badge, 540 - w / 2, 1826, w, h); }
   }
   function drawDay(k, arts) {
     var e = day(k); if (!e) return null;
@@ -1297,7 +1313,7 @@
     if (e.mood && MOOD[e.mood]) { y += 76; g.font = '700 30px ' + FONT; var t = MOOD[e.mood][1].toUpperCase(), w = g.measureText(t).width + 64; rr(g, 540 - w / 2, y - 40, w, 58, 29); g.fillStyle = hexA(col, .2); g.fill(); g.fillStyle = col; g.fillText(t, 540, y); }
     if (e.note) { y += 96; g.fillStyle = 'rgba(255,255,255,.82)'; g.font = 'italic 500 38px ' + FONT; wrap(g, '“' + e.note + '”', 860, 3).forEach(function (l, i) { if (y + i * 50 < 1700) g.fillText(l, 540, y + i * 50); }); }
     footer(g);
-    if (im) artCredit(g);
+    if (im) artCredit(g, arts.badge);
     return c;
   }
   function drawWeek(mon) {
@@ -1348,7 +1364,7 @@
       g.fillStyle = 'rgba(255,255,255,.65)'; g.font = '600 40px ' + FONT; g.fillText(wrap(g, sm.s.artist, 900, 1)[0], 88, y2 + sz + 72);
     }
     footer(g);
-    if (drew) artCredit(g);
+    if (drew) artCredit(g, arts.badge);
     return c;
   }
   function drawYear(y) {
@@ -1375,7 +1391,7 @@
   function makeCard(kind, v) {
     var draw = function (arts) { return kind === 'day' ? drawDay(v, arts) : kind === 'week' ? drawWeek(v) : kind === 'month' ? drawMonth(v, arts) : drawYear(v); };
     var list = !cardArtOK() ? [] : kind === 'day' ? (day(v) ? [day(v).s] : []) : kind === 'month' ? daysIn(v + '-').map(function (k) { return day(k).s; }) : [];
-    return (list.length ? cardArts(list) : Promise.resolve(null)).then(function (arts) {
+    return (list.length ? Promise.all([cardArts(list), badgeImg()]).then(function (x) { var a = x[0]; if (a.some(Boolean)) a.badge = x[1]; else a = null; return a; }) : Promise.resolve(null)).then(function (arts) {
       var c = draw(arts);
       if (!c || !arts) return c;
       // A canvas the browser will not export (it should never happen with blob sleeves): the drawn card instead.
