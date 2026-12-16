@@ -18516,6 +18516,10 @@ async function renderProfile(){
   const params=new URLSearchParams(location.search);
   const publicId=params.get('u');
   const me=window.Cloud&&Cloud.getUser&&Cloud.getUser();
+  /* 1.0.2 final: somebody else's profile is marked on the view itself, set before anything loads, so
+     what belongs only to you (the Calendar row cal.js adds under #profile-body) is hidden by CSS on every
+     path, including own -> theirs, which never changes the view's style and so never repainted cal.js. */
+  {const pv=document.getElementById('view-profile');if(pv)pv.classList.toggle('pv-other',!!(publicId&&(!me||me.id!==publicId)));}
   if(publicId&&(!me||me.id!==publicId)){
     const pc=_profCache[publicId];
     if(!pc)host.innerHTML='<p class="reco-note ld-line">Loading profile\u2026</p>';
@@ -36991,7 +36995,40 @@ window.COLLECTION_RETIRED = true;
   /* Everything that costs a round trip. Runs CONCURRENTLY — the three sources
      know nothing about each other and were only ever serial because they were
      written in a line. */
+  /* SUGGESTIONS FIRST, ON ITS OWN (1.0.2 final). The Suggestions feed is
+     exactly the suggestions table: one read, no catalogue. It used to be filled
+     at the end of remotePools, behind the listening read, trending and six
+     discography searches (Apple's ~20 a minute on the phone), and that feed
+     waited for all of it, up to the 12 s cap: ~15 s on a real iPhone. Started
+     first and awaited alone; remotePools reuses the same rows for `backers`. */
+  function pushedPool(ctx, pools) {
+    if (ctx._sugP) return ctx._sugP;
+    var rowsP = (window.Cloud && Cloud.suggestionList) ? Promise.resolve(Cloud.suggestionList('song', null, 60)).catch(function () { return []; }) : Promise.resolve([]);
+    return (ctx._sugP = rowsP.then(function (sug) {
+      try {
+        (sug || []).forEach(function (r) {
+          if (!r || !r.album_id || !r.album) return;
+          if (/^(ua-|ut-|us-|cs_)/.test(String(r.album_id))) return;   // unreleased: nothing to play
+          if (ctx.ratedAlbum[r.album_id]) return;
+          if (FyRank.avoided(r.artist, ctx)) return;
+          pools.pushed.push({
+            id: r.album_id, name: r.album, artist: r.artist || '', art: r.art || '',
+            // Carried, not just used for the order: the `pushed` SIGNAL reads it
+            // when this record also turns up as a discovery candidate.
+            backers: Number(r.backers) || 1,
+            song: r.label || '',
+            _pool: 'pushed', _order: -(Number(r.backers) || 1),
+            _why: (Number(r.backers) > 1 ? (r.backers + ' people pushed this') : 'Somebody pushed this'),
+          });
+        });
+        pools.pushed.sort(function (x, y) { return x._order - y._order; });
+      } catch (e) {}
+      return sug || [];
+    }));
+  }
+
   async function remotePools(ctx, pools) {
+    var sugP = pushedPool(ctx, pools);
     // 3. DISCOVERY — everything else the app can reach, ranked by SIGNALS.
     var seen = {}, cands = [];
     function add(c) {
@@ -37026,7 +37063,7 @@ window.COLLECTION_RETIRED = true;
       // The name rides along because a crate from before the catalogue moved
       // carries Spotify artist ids, and the route 400s on one with no name.
       Promise.all(tops.map(function (t) { return discography(t.k, t.name); })),
-      (window.Cloud && Cloud.suggestionList) ? Cloud.suggestionList('song', null, 60).catch(function () { return []; }) : [],
+      sugP,
     ]);
 
     /* fetchTrending returns {id, name, artist, art, avg} — grouped rows, not
@@ -37069,23 +37106,7 @@ window.COLLECTION_RETIRED = true;
       var backing = {};
       (sug || []).forEach(function (r) { if (r && r.album_id) backing[r.album_id] = Number(r.backers) || 1; });
       cands.forEach(function (c) { if (backing[c.id]) c.backers = backing[c.id]; });
-
-      (sug || []).forEach(function (r) {
-        if (!r || !r.album_id || !r.album) return;
-        if (/^(ua-|ut-|us-|cs_)/.test(String(r.album_id))) return;   // unreleased: nothing to play
-        if (ctx.ratedAlbum[r.album_id]) return;
-        if (FyRank.avoided(r.artist, ctx)) return;
-        pools.pushed.push({
-          id: r.album_id, name: r.album, artist: r.artist || '', art: r.art || '',
-          // Carried, not just used for the order: the `pushed` SIGNAL reads it
-          // when this record also turns up as a discovery candidate.
-          backers: Number(r.backers) || 1,
-          song: r.label || '',
-          _pool: 'pushed', _order: -(Number(r.backers) || 1),
-          _why: (Number(r.backers) > 1 ? (r.backers + ' people pushed this') : 'Somebody pushed this'),
-        });
-      });
-      pools.pushed.sort(function (x, y) { return x._order - y._order; });
+      // pools.pushed itself was filled by pushedPool(), before the discographies.
     } catch (e) {}
 
     // What you said no to stays out of discovery for good (the `avoid` signal is the backstop); the rest is ranked, then
@@ -38557,7 +38578,8 @@ window.COLLECTION_RETIRED = true;
         _items = []; _tracks = {}; _used = {}; _lastArtist = ""; _recent = []; _mixAt = 0; _mixTaken = 0; _widen = 0; _expSeen = {};
         _ctx = buildContext(); _pools = localPools(_ctx);
         _remote = remotePools(_ctx, _pools).catch(function () { return _pools; });
-        if (!(_pools.yours.length + _pools.partial.length + _pools.shortlist.length) || _feed === 'pushed') await _remote;
+        if (_feed === 'pushed') await pushedPool(_ctx, _pools);
+        else if (!(_pools.yours.length + _pools.partial.length + _pools.shortlist.length)) await _remote;
         var nextFirst = mineBg === _feedTok ? await drawSongs(FIRST_PAGE) : [];
         // Came back while it was building, or nothing new: keep what they had.
         if (mineBg !== _feedTok || _onFeed || document.body.dataset.section === 'foryou' || !nextFirst.length) {
@@ -38646,7 +38668,7 @@ window.COLLECTION_RETIRED = true;
          the network, not "nothing pushed yet", and offers to try again. */
       var late = false;
       if ((!localHas || _feed === 'pushed') && !stash.length)
-        await Promise.race([_remote, new Promise(function (ok) { setTimeout(function () { late = true; ok(); }, 12000); })]);
+        await Promise.race([_feed === 'pushed' ? pushedPool(_ctx, _pools) : _remote, new Promise(function (ok) { setTimeout(function () { late = true; ok(); }, 12000); })]);
       if (mine !== _feedTok) return;
 
       // The records that went into the pools, for the `repeat` signal.
