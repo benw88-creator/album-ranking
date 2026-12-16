@@ -215,3 +215,46 @@ test('Back returns to the same place in the Shop; a fresh visit starts at the to
   await page.waitForTimeout(1200);
   expect(await page.evaluate(() => document.getElementById('shp-scroll').scrollTop)).toBe(0);
 });
+
+test('entry points: openDraw lands Spin under the header; the free-pick chip lands the picks bar; the page never moves', async ({ page }) => {
+  test.setTimeout(60000);
+  await open(page, { profile: { cosmetic_picks: 1 } });
+  await page.evaluate(() => goToView('achievements'));
+  await page.waitForTimeout(300);
+  await page.evaluate(() => openDraw());
+  await page.waitForTimeout(1600);
+  const spin = await page.evaluate(() => {
+    const sc = document.getElementById('shp-scroll'), t = document.querySelector('#view-rewards [data-shp-sec="spin"]');
+    return { off: t.getBoundingClientRect().top - sc.getBoundingClientRect().top, top: sc.scrollTop, win: scrollY, root: document.documentElement.scrollTop,
+      sel: document.querySelector('#shp-nav [aria-selected="true"]').dataset.shpGo, head: document.getElementById('shp-head').getBoundingClientRect().top };
+  });
+  expect(spin.top).toBeGreaterThan(100);
+  expect(Math.abs(spin.off)).toBeLessThanOrEqual(12);
+  expect(spin.sel).toBe('spin');
+  expect([spin.win, spin.root, spin.head]).toEqual([0, 0, 0]);
+  await page.evaluate(() => { document.getElementById('shp-scroll').scrollTop = 0; });
+  await page.waitForTimeout(300);
+  await page.locator('#rw-go-picks').click();
+  await page.waitForTimeout(1200);
+  const pick = await page.evaluate(() => {
+    const sc = document.getElementById('shp-scroll'), t = document.querySelector('.shp-pickbar');
+    return { off: t.getBoundingClientRect().top - sc.getBoundingClientRect().top, win: scrollY, root: document.documentElement.scrollTop, body: document.body.scrollTop, head: document.getElementById('shp-head').getBoundingClientRect().top };
+  });
+  expect(Math.abs(pick.off - 8)).toBeLessThanOrEqual(3);
+  expect([pick.win, pick.root, pick.body, pick.head]).toEqual([0, 0, 0, 0]);
+});
+
+test('legacy theme: owned under its retired key, its live look shows Equip and sends the stored key; never Buy', async ({ page }) => {
+  test.setTimeout(60000);
+  const { calls, profile } = await open(page, { profile: { owned_themes: ['classic', 'sundown'] } });
+  const row = page.locator('#store [data-row="theme:soul"]');
+  await row.scrollIntoViewIfNeeded();
+  await expect(row.locator('[data-buy-theme]')).toHaveCount(0);
+  await row.locator('[data-equip-theme="sundown"]').click();
+  await page.waitForTimeout(800);
+  expect(calls.buy).toHaveLength(0);
+  expect(calls.patch.some(b => b.active_theme === 'sundown')).toBe(true);
+  expect(profile.active_theme).toBe('sundown');
+  expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe('soul');
+  await expect(page.locator('.toast, #toast').filter({ hasText: /isn.t yours/i })).toHaveCount(0);
+});

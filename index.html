@@ -13770,11 +13770,10 @@ window.addEventListener('scroll', function () {
 var _idxScroll = {}, _curIdx = (history.state && history.state.idx) || 0;
 var _restoring = false;
 function restoreViewScroll(mode, y) {
-  var tok = ++_scrollTok, tries = 0, v = views[mode];
-  if (v && v._holdT) { clearTimeout(v._holdT); v.style.minHeight = ''; }
+  var tok = ++_scrollTok, tries = 0, v = views[mode], own = ownScroller(mode);
+  if (v && v._holdT) { clearTimeout(v._holdT); v.style.minHeight = ''; if (own && own.firstElementChild) own.firstElementChild.style.minHeight = ''; }
   // null: stay exactly where the window is (a sibling tab swapped in place).
   if (y == null) { _restoring = false; return; }
-  var own = ownScroller(mode);
   if (own) {
     // The window stays at the top (the page is the box); the box gets the entry's offset once its content is that tall.
     try { window.scrollTo({ top: 0, behavior: 'instant' }); } catch (e) { window.scrollTo(0, 0); }
@@ -32259,7 +32258,8 @@ window.COLLECTION_RETIRED = true;
       '<div class="rw-hero-bal"><b id="shop-balance-val">' + (st.is_admin ? '∞' : n(st.discs || 0)) + '</b><span class="rw-hero-u">Discs</span></div>' +
       (chips ? '<div class="rw-hero-chips">' + chips + '</div>' : '') + '</div>';
     var gp = document.getElementById('rw-go-picks');
-    if (gp) gp.addEventListener('click', function () { var t = document.querySelector('.shp-pickbar'); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    // Scroll the Shop's own scroller, never scrollIntoView: that also moves the locked page under the fixed header.
+    if (gp) gp.addEventListener('click', function () { var t = document.querySelector('.shp-pickbar'), sc = document.getElementById('shp-scroll'); if (t && sc) sc.scrollTo({ top: sc.scrollTop + t.getBoundingClientRect().top - sc.getBoundingClientRect().top - 8, behavior: 'smooth' }); });
     if (left > 0) { var bl = el.querySelector('[data-boost-left]'); if (bl) { var m = Math.ceil(left / 60000); bl.textContent = (m >= 60 ? Math.floor(m / 60) + 'h ' + (m % 60) + 'm' : m + 'm') + ' left'; } }
   }
   window.paintShopHero = paintShopHero;
