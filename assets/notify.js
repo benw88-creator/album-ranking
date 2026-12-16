@@ -133,9 +133,29 @@
   }
 
   /* ---------------------------------------------------------------- APNs token */
-  var registering = false;
+  var registering = false, adopting = false;
+  /* Somebody who already allowed VINALL in iOS (an earlier build asked, or
+     iPhone Settings) but has never touched 1.0.2's own switch: iOS says yes, so
+     the switch is on and the phone registers. Measured 2026-12-16: the switch
+     started off, nothing called register(), and no push ever reached the phone.
+     An explicit no is kept: a stored switch (on or off) or 1.0.1's reminders
+     turned off ('crate_reminders_on' = '0') is never overridden. */
+  async function adopt() {
+    if (adopting || !canPush() || !signedIn()) return false;
+    try {
+      if (localStorage.getItem(LK) !== null || localStorage.getItem('crate_reminders_on') === '0') return false;
+    } catch (e) { return false; }
+    adopting = true;
+    try {
+      if ((await permission()) !== 'granted') return false;
+      var p = prefs(); p.on = true; savePrefs(p);
+      await pushServerPrefs();
+      return true;
+    } finally { adopting = false; }
+  }
   async function register() {
-    if (!canPush() || !signedIn() || !prefs().on || registering) return;
+    if (!canPush() || !signedIn() || registering) return;
+    if (!prefs().on && !(await adopt())) return;
     if ((await permission()) !== 'granted') return;
     registering = true;
     await N.call('PushNotifications', 'register', {});   // answer arrives on 'registration'

@@ -307,3 +307,23 @@ test('Settings: "Sound effects" is reachable from the profile and switching it o
   expect(await page.evaluate(() => localStorage.getItem('vinall_sfx'))).toBe('off');
   expect(await page.evaluate(() => Sfx.play('mission'))).toBe(false);
 });
+
+// The iPhone app: Capacitor serves mp3/wav as a plain URLResponse, which WebKit
+// reports as status 0 (ok false) with the bytes intact. Measured on a 1.0.2
+// device 2026-12-16 ("sfx like 0"): all five sounds were discarded. Status 0
+// with bytes must decode; status 0 with nothing must not.
+test('the app answer (status 0, bytes intact) decodes; an empty one does not', async ({ page }) => {
+  await page.addInitScript(() => {
+    const real = window.fetch.bind(window);
+    window.fetch = (u, o) => {
+      const url = String(u && u.url || u);
+      if (url.indexOf('/assets/sfx/') === -1) return real(u, o);
+      return real(u, o).then(r => r.arrayBuffer()).then(ab => ({
+        ok: false, status: 0, arrayBuffer: () => Promise.resolve(/mission/.test(url) ? new ArrayBuffer(0) : ab) }));
+    };
+  });
+  await start(page);
+  await page.waitForFunction(() => window.Sfx);
+  await ready(page, ['like', 'rate', 'discs']);
+  expect(await page.evaluate(() => Sfx._state().decoded.includes('mission'))).toBe(false);
+});

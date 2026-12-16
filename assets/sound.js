@@ -178,7 +178,13 @@
     if (!s) return Promise.resolve(null);
     if (!raw[name]) {
       raw[name] = fetch(BASE + s.file + '?v=' + V)
-        .then(function (r) { if (!r.ok) throw new Error('sfx ' + name + ' ' + r.status); return r.arrayBuffer(); })
+        /* Status 0 is the iPhone app's normal answer, not a failure: Capacitor
+           (WebViewAssetHandler, 8.5.2) serves mp3/wav without a Range header as a
+           plain URLResponse, which WebKit reports as status 0 with the bytes
+           intact. Rejecting it silenced all five sounds in the app (measured
+           2026-12-16: "sfx like 0"). The bytes decide: none means it failed. */
+        .then(function (r) { if (!r.ok && r.status !== 0) throw new Error('sfx ' + name + ' ' + r.status); return r.arrayBuffer(); })
+        .then(function (ab) { if (!ab || !ab.byteLength) throw new Error('sfx ' + name + ' empty'); return ab; })
         .catch(function (e) { raw[name] = null; report('sfx fetch failed', { name: name, error: String(e && e.message || e) }); return null; });
     }
     return raw[name];
