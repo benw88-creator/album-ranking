@@ -228,20 +228,8 @@
      Explicit [data-go] first; then the app's existing person markup
      ([data-uid]) and the album page's artist line. Games are exempt. */
   function exempt(el) { return !!el.closest('#view-games .game-stage, .arcade-stage, .ak-stage, [data-go-off]'); }
-  // Calendar (assets/cal/cal.js, another session's file): the day page's
-  // song title opens the song. Read from the page, so cal.js is untouched.
-  document.addEventListener('click', function (e) {
-    var h = e.target && e.target.closest && e.target.closest('#cal .cal-pg-day .cal-dt h2, #cal .cal-pg-day .cal-dt > p');
-    if (!h) return;
-    var dt = h.closest('.cal-dt'), name = (dt.querySelector('h2') || {}).textContent || '';
-    var p = dt.querySelector('p'), sp = p && p.querySelector('span');
-    var album = sp ? sp.textContent.replace(/^\s*\u00b7\s*/, '').trim() : '';
-    var artist = p ? p.textContent.replace(sp ? sp.textContent : '', '').trim() : '';
-    if (!name) return;
-    e.stopPropagation();
-    try { if (window.Cal && Cal.close) Cal.close(); } catch (x) {}
-    Go.song({ name: name.trim(), artist: artist, album: album });
-  }, true);
+  // Calendar day pages open their song's album themselves (assets/cal/cal.js openAlbumOf, 1.0.2 final):
+  // the record is found by id first and the Calendar comes back on Back. No capture listener here.
   // The feed card opens its album on any tap; its avatar is the person.
   document.addEventListener('click', function (e) {
     var a = e.target && e.target.closest && e.target.closest('.cf-card .cf-avatar');

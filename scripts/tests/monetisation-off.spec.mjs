@@ -60,12 +60,12 @@ test('Calendar: Month Recap and the week share card open with no lock and no ∞
   }, { days });
   await page.waitForFunction(() => window.Cal);
   await page.evaluate(() => Cal.open());
-  await page.locator('.cal-pg:not(.gone) .cal-more[data-cal="menu"]').click();
+  await page.locator('.cal-pg:not(.gone):not(.parked) .cal-more[data-cal="menu"]').click();
   const recap = page.locator('.cal-menu [data-cal="recap"]');
   await expect(recap).toHaveText(/Month Recap$/);
   await recap.click();
-  await expect(page.locator('.cal-pg-recap:not(.gone)')).toBeVisible();
-  await expect(page.locator('.cal-pg:not(.gone) .cal-empty')).toHaveCount(0);
+  await expect(page.locator('.cal-pg-recap:not(.gone):not(.parked)')).toBeVisible();
+  await expect(page.locator('.cal-pg:not(.gone):not(.parked) .cal-empty')).toHaveCount(0);
   await expect(page.locator('.cal [data-cal="share"].locked')).toHaveCount(0);
   await noPaywall(page);
   await noSales(page);

@@ -30,6 +30,12 @@ html.cal-on .nt-prompt { visibility: hidden; pointer-events: none; }
 .cal-pg { padding: 4px 18px calc(var(--cal-sb) + 40px); animation: cal-fade .3s .06s ease both; }
 .cal-pg.still { animation: none; }
 .cal-pg.gone { position: absolute; left: 0; right: 0; top: 0; animation: cal-fadeout .16s ease both; pointer-events: none; }
+/* A page behind the one on screen (1.0.2 final): kept laid out and decoded but out of sight
+   and out of the scroll height, so Back shows it as it was. Never display:none, which would
+   replay every entrance animation in it when it comes back. */
+.cal-pg.parked { position: absolute; left: 0; right: 0; top: 0; height: 0; overflow: hidden; visibility: hidden; pointer-events: none; animation: none; }
+/* Stepped aside for an album page; shown again when Back returns to it. */
+.cal.away { visibility: hidden; pointer-events: none; }
 @keyframes cal-fade { from { opacity: 0; } }
 @keyframes cal-fadeout { to { opacity: 0; } }
 @keyframes cal-rise { from { opacity: 0; transform: translateY(10px); } }
@@ -77,11 +83,16 @@ html.cal-on .nt-prompt { visibility: hidden; pointer-events: none; }
 /* ---------------- intro ---------------- */
 .cal-intro { min-height: calc(100vh - 140px); display: flex; flex-direction: column; justify-content: center; padding: 10px 6px 0; }
 .cal-intro-stack { position: relative; height: 150px; margin-bottom: 26px; }
-.cal-intro-stack span { position: absolute; top: 0; left: calc(var(--i) * 44px); width: 150px; height: 150px; border-radius: 50%;
+.cal-intro-stack .cal-intro-disc { position: absolute; top: 0; left: calc(var(--i) * 44px); width: 150px; height: 150px; border-radius: 50%;
   background: radial-gradient(circle, var(--c) 0 18%, #000 18.5% 19.5%, transparent 20%), repeating-radial-gradient(circle, #0e0e10 0 2px, #17171a 2px 3.4px);
   box-shadow: 0 16px 40px rgba(0,0,0,.7), inset 0 0 0 1px rgba(255,255,255,.07);
   animation: cal-roll .9s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i) * 90ms); z-index: calc(10 - var(--i)); }
 @keyframes cal-roll { from { opacity: 0; transform: translateX(-60px) rotate(-120deg); } }
+/* Your own records instead of discs: square sleeves, the in-app radius, never cropped round. */
+.cal-intro-stack .cal-intro-it { position: absolute; top: 0; left: calc(var(--i) * 44px); width: 150px; height: 150px; z-index: calc(10 - var(--i));
+  animation: cal-slidein .8s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i) * 90ms); }
+.cal-intro-sl { width: 100%; height: 100%; border-radius: 12px !important; box-shadow: 0 16px 40px rgba(0,0,0,.7), 0 0 0 1px rgba(255,255,255,.08); }
+@keyframes cal-slidein { from { opacity: 0; transform: translateX(-60px); } }
 .cal-intro-h { margin: 0 0 26px; font-size: clamp(38px, 11vw, 48px); line-height: 1.02; letter-spacing: -.035em; font-weight: 800; animation: cal-rise .7s .2s ease both; }
 .cal-intro-l { list-style: none; margin: 0 0 34px; padding: 0; display: grid; gap: 16px; }
 .cal-intro-l li { display: grid; gap: 2px; padding-left: 16px; border-left: 2px solid var(--cal-line); animation: cal-rise .6s ease both; animation-delay: calc(.4s + var(--i) * .12s); }
@@ -244,7 +255,9 @@ span.cal-wt-sl svg { width: 19px; height: 19px; }
 /* ---------------- day ---------------- */
 .cal-dh { padding: 6px 2px 0; }
 .cal-dh-c { text-align: center; }
-.cal-rec { width: min(64vw, 260px); aspect-ratio: 1; margin: 28px auto 0; }
+.cal-rec { display: block; width: min(64vw, 260px); aspect-ratio: 1; margin: 28px auto 0; padding: 0; border: 0; background: none; cursor: pointer; }
+.cal-dt-a { display: inline; padding: 0; margin: 0; border: 0; background: none; font: inherit; color: inherit; text-align: inherit; letter-spacing: inherit; cursor: pointer; }
+.cal-dt p .cal-dt-al { color: var(--cal-faint); }
 .cal-rec-sl { width: 100%; height: 100%; border-radius: 16px !important; box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 24px 60px rgba(0,0,0,.6); animation: cal-rise .5s ease both; }
 .cal-rec-sl.cal-gl { box-shadow: 0 0 0 2.5px var(--c), 0 0 26px -2px color-mix(in srgb, var(--c) 70%, transparent), 0 0 70px -12px color-mix(in srgb, var(--c) 60%, transparent); }
 .cal-dt { text-align: center; margin: 26px 0 0; padding: 0 8px; }
@@ -328,6 +341,10 @@ blockquote.cal-memo::before { content: none; display: block; margin-bottom: 6px;
 .cal-mos i.pad { background: none; box-shadow: none; }
 .cal-mos i b { position: absolute; left: 5px; top: 3px; font-size: 11px; color: rgba(255,255,255,.3); }
 .cal-mos i[style] b { color: rgba(0,0,0,.55); }
+/* a kept day is its sleeve, as on the month grid: the date on a small dark plate, the emotion's rim around it */
+.cal-mos i.cal-mos-on { background: none; box-shadow: none; }
+.cal-mos-sl { position: absolute !important; inset: 0; border-radius: inherit !important; }
+.cal-mos i.cal-mos-on b { z-index: 2; left: 3px; top: 3px; min-width: 15px; height: 15px; padding: 0 3px; box-sizing: border-box; border-radius: 8px; display: grid; place-items: center; font-size: 10px; font-weight: 600; line-height: 1; color: #fff; background: rgba(0,0,0,.6); }
 .cal-big { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; margin-top: 18px; }
 .cal-big span { color: var(--cal-dim); font-size: 12px; line-height: 1.3; }
 .cal-big b { display: block; color: #fff; font-size: 34px; font-weight: 800; letter-spacing: -.03em; }

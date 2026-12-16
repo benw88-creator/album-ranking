@@ -89,19 +89,19 @@ test('a pick made at 00:30 BST belongs to the London day, not UTC', async ({ pag
 test('missed days: today/yesterday open, 2-6 days late, older closed and quiet, future inert', async ({ page }) => {
   const errors = await boot(page, { at: '2026-12-16T13:00:00Z', cal: diary(['2026-12-01', '2026-12-02', '2026-12-08']) });
   await page.evaluate(() => Cal.open());
-  await expect(page.locator('.cal-pg-month:not(.gone)')).toBeVisible();
+  await expect(page.locator('.cal-pg-month:not(.gone):not(.parked)')).toBeVisible();
   const st = await page.evaluate(() => ['2026-12-16', '2026-12-15', '2026-12-12', '2026-12-10', '2026-12-09', '2026-12-17'].map(k => Cal._t.dayState(k)));
   expect(st).toEqual(['open', 'open', 'late', 'late', 'closed', 'future']);
-  await expect(page.locator('.cal-pg:not(.gone) .cal-c-today')).toHaveCount(1);
-  await expect(page.locator('.cal-pg:not(.gone) .cal-c-fut')).toHaveCount(15);
-  await expect(page.locator('.cal-pg:not(.gone) .cal-c-on')).toHaveCount(3);
+  await expect(page.locator('.cal-pg:not(.gone):not(.parked) .cal-c-today')).toHaveCount(1);
+  await expect(page.locator('.cal-pg:not(.gone):not(.parked) .cal-c-fut')).toHaveCount(15);
+  await expect(page.locator('.cal-pg:not(.gone):not(.parked) .cal-c-on')).toHaveCount(3);
   // A closed missed day explains itself, without a way to fill it.
-  await page.locator('.cal-pg:not(.gone) .cal-c-miss').filter({ hasText: /^3$/ }).click();
+  await page.locator('.cal-pg:not(.gone):not(.parked) .cal-c-miss').filter({ hasText: /^3$/ }).click();
   await expect(page.locator('.cal-empty b')).toHaveText('No song for this day.');
-  await expect(page.locator('.cal-pg-day:not(.gone) [data-cal="pickday"]')).toHaveCount(0);
+  await expect(page.locator('.cal-pg-day:not(.gone):not(.parked) [data-cal="pickday"]')).toHaveCount(0);
   await page.locator('.cal-back').click();
   // A late day takes a song, marked added later.
-  await page.locator('.cal-pg:not(.gone) .cal-c-open').filter({ hasText: /^12$/ }).click();
+  await page.locator('.cal-pg:not(.gone):not(.parked) .cal-c-open').filter({ hasText: /^12$/ }).click();
   await expect(page.locator('.cal-sh-sub')).toHaveText('It will be marked as added later.');
   await page.locator('.cal-ch').first().click();
   await page.locator('.cal-press-go').click();
@@ -109,8 +109,8 @@ test('missed days: today/yesterday open, 2-6 days late, older closed and quiet, 
   expect((await store(page)).d['2026-12-12'].late).toBe(1);
   // the rule holds in code too: a closed day cannot be written
   expect(await page.evaluate(() => Cal._t.setDay('2026-12-03', { name: 'x', artist: 'y' }))).toBe(false);
-  await page.locator('.cal-pg:not(.gone) .cal-c-on').filter({ hasText: /^12$/ }).click();
-  await expect(page.locator('.cal-pg:not(.gone) .cal-tag')).toContainText('Added later');
+  await page.locator('.cal-pg:not(.gone):not(.parked) .cal-c-on').filter({ hasText: /^12$/ }).click();
+  await expect(page.locator('.cal-pg:not(.gone):not(.parked) .cal-tag')).toContainText('Added later');
   await shot(page, 'day-late');
   expect(errors).toEqual([]);
 });
@@ -129,11 +129,11 @@ test('Sunday evening: weekly prompt, crown from the week, star on the day; Monda
   const s = await store(page);
   expect(s.w['2026-12-07']).toMatchObject({ from: '2026-12-10', s: { name: 'Teardrop' } });
   await page.evaluate(() => Cal.open('week', '2026-12-07'));
-  await expect(page.locator('.cal-pg:not(.gone) .cal-crown b')).toHaveText('Teardrop');
-  await expect(page.locator('.cal-pg:not(.gone) .cal-wr-star')).toHaveCount(1);
+  await expect(page.locator('.cal-pg:not(.gone):not(.parked) .cal-crown b')).toHaveText('Teardrop');
+  await expect(page.locator('.cal-pg:not(.gone):not(.parked) .cal-wr-star')).toHaveCount(1);
   await shot(page, 'week');
   await page.evaluate(() => Cal.open('month', '2026-12'));
-  await expect(page.locator('.cal-pg:not(.gone) .cal-c-sotw')).toHaveCount(1);
+  await expect(page.locator('.cal-pg:not(.gone):not(.parked) .cal-c-sotw')).toHaveCount(1);
   expect(errors).toEqual([]);
 });
 
@@ -143,14 +143,14 @@ test('Monday: last week still uncrowned is offered; mid-week says it opens Sunda
   expect(await page.evaluate(() => Cal.dueNow().map(x => x.join(':')))).toEqual(['week:2026-12-07']);
   expect(await page.evaluate(() => Cal._t.weekState('2026-12-14'))).toBe('soon');
   await page.evaluate(() => Cal.open('week', '2026-12-14'));
-  await expect(page.locator('.cal-pg:not(.gone) .cal-crown b')).toHaveText('Opens Sunday evening.');
+  await expect(page.locator('.cal-pg:not(.gone):not(.parked) .cal-crown b')).toHaveText('Opens Sunday evening.');
 });
 
 test('change and remove a song; removal survives a sync merge', async ({ page }) => {
   const errors = await boot(page, { at: '2026-12-09T12:00:00Z', cal: diary(['2026-12-08', '2026-12-09']) });
   await page.evaluate(() => Cal.open('day', '2026-12-09'));
   await expect(page.locator('.cal-done')).toHaveText('Edit');
-  await expect(page.locator('.cal-pg-day:not(.gone) .cal-note, .cal-pg-day:not(.gone) .cal-mood')).toHaveCount(0);
+  await expect(page.locator('.cal-pg-day:not(.gone):not(.parked) .cal-note, .cal-pg-day:not(.gone):not(.parked) .cal-mood')).toHaveCount(0);
   await page.locator('.cal-done').click();
   // No heading over the memory box: the placeholder asks about the song itself.
   await expect(page.locator('.cal-sheet .cal-note')).toHaveAttribute('placeholder', 'Why “Pink + White”?');
@@ -175,14 +175,14 @@ test('change and remove a song; removal survives a sync merge', async ({ page })
   await page.locator('.cal-press-go').click();
   await expect(page.locator('.cal-sheet.open')).toHaveCount(0, { timeout: 4000 });
   expect((await store(page)).d['2026-12-09']).toMatchObject({ note: 'Kept this one.', mood: 'calm' });
-  await expect(page.locator('.cal-pg-day:not(.gone) .cal-memo')).toHaveText('Kept this one.');
-  await expect(page.locator('.cal-pg-day:not(.gone) .cal-tag-m')).toHaveText('Peaceful');
-  await expect(page.locator('.cal-pg-day:not(.gone) .cal-rec-sl')).toHaveClass(/cal-gl/);
+  await expect(page.locator('.cal-pg-day:not(.gone):not(.parked) .cal-memo')).toHaveText('Kept this one.');
+  await expect(page.locator('.cal-pg-day:not(.gone):not(.parked) .cal-tag-m')).toHaveText('Peaceful');
+  await expect(page.locator('.cal-pg-day:not(.gone):not(.parked) .cal-rec-sl')).toHaveClass(/cal-gl/);
   // remove (ask dialog above the overlay)
-  await page.locator('.cal-pg:not(.gone) .cal-del').click();
+  await page.locator('.cal-pg:not(.gone):not(.parked) .cal-del').click();
   await expect(page.locator('#ask-modal.open')).toBeVisible();
   await page.locator('#ask-yes').click();
-  await expect(page.locator('.cal-pg-day:not(.gone) .cal-empty b')).toHaveText('No song for this day yet.');
+  await expect(page.locator('.cal-pg-day:not(.gone):not(.parked) .cal-empty b')).toHaveText('No song for this day yet.');
   const s2 = await store(page);
   expect(s2.d['2026-12-09'].x).toBe(1);
   // the stale cloud copy (older stamp) must not resurrect it; a newer cloud day wins
@@ -202,19 +202,19 @@ test('browsing history: months back, empty month, day stepping, intro once', asy
   await settled(page);
   await shot(page, 'intro');
   await page.locator('[data-cal="look"]').click();
-  await expect(page.locator('.cal-pg-month:not(.gone) .cal-mname')).toContainText('December');
-  await expect(page.locator('.cal-pg:not(.gone) [aria-label="Next month"]')).toBeDisabled();
-  await page.locator('.cal-pg:not(.gone) [aria-label="Previous month"]').click();
-  await expect(page.locator('.cal-pg-month:not(.gone) .cal-mname')).toContainText('November');
-  await expect(page.locator('.cal-pg:not(.gone) .cal-empty-m b')).toHaveText('No songs in November.');
-  await page.locator('.cal-pg:not(.gone) [aria-label="Previous month"]').click();
-  await expect(page.locator('.cal-pg-month:not(.gone) .cal-mname')).toContainText('October');
-  await expect(page.locator('.cal-pg:not(.gone) [aria-label="Previous month"]')).toBeDisabled(); // nothing before the first entry
-  await expect(page.locator('.cal-pg:not(.gone) .cal-c-on')).toHaveCount(2);
-  await page.locator('.cal-pg:not(.gone) .cal-c-on').first().click();
-  await expect(page.locator('.cal-pg-day:not(.gone) h1')).toContainText('2 October');
-  await page.locator('.cal-pg:not(.gone) [aria-label="Next day"]').click();
-  await expect(page.locator('.cal-pg-day:not(.gone) h1')).toContainText('3 October');
+  await expect(page.locator('.cal-pg-month:not(.gone):not(.parked) .cal-mname')).toContainText('December');
+  await expect(page.locator('.cal-pg:not(.gone):not(.parked) [aria-label="Next month"]')).toBeDisabled();
+  await page.locator('.cal-pg:not(.gone):not(.parked) [aria-label="Previous month"]').click();
+  await expect(page.locator('.cal-pg-month:not(.gone):not(.parked) .cal-mname')).toContainText('November');
+  await expect(page.locator('.cal-pg:not(.gone):not(.parked) .cal-empty-m b')).toHaveText('No songs in November.');
+  await page.locator('.cal-pg:not(.gone):not(.parked) [aria-label="Previous month"]').click();
+  await expect(page.locator('.cal-pg-month:not(.gone):not(.parked) .cal-mname')).toContainText('October');
+  await expect(page.locator('.cal-pg:not(.gone):not(.parked) [aria-label="Previous month"]')).toBeDisabled(); // nothing before the first entry
+  await expect(page.locator('.cal-pg:not(.gone):not(.parked) .cal-c-on')).toHaveCount(2);
+  await page.locator('.cal-pg:not(.gone):not(.parked) .cal-c-on').first().click();
+  await expect(page.locator('.cal-pg-day:not(.gone):not(.parked) h1')).toContainText('2 October');
+  await page.locator('.cal-pg:not(.gone):not(.parked) [aria-label="Next day"]').click();
+  await expect(page.locator('.cal-pg-day:not(.gone):not(.parked) h1')).toContainText('3 October');
   // an old day keeps its song, but its emotion and memory still change through Edit
   await page.locator('.cal-done').click();
   await expect(page.locator('.cal-sheet .cal-press-back')).toHaveCount(0);
@@ -222,12 +222,12 @@ test('browsing history: months back, empty month, day stepping, intro once', asy
   await page.locator('.cal-press-go').click();
   await expect(page.locator('.cal-sheet.open')).toHaveCount(0, { timeout: 4000 });
   expect((await store(page)).d['2026-10-03']).toMatchObject({ mood: 'angry', s: { name: 'Pink + White' } });
-  await page.locator('.cal-pg:not(.gone) [aria-label="Next day"]').click();
-  await expect(page.locator('.cal-pg-day:not(.gone) .cal-empty b')).toHaveText('No song for this day.');
+  await page.locator('.cal-pg:not(.gone):not(.parked) [aria-label="Next day"]').click();
+  await expect(page.locator('.cal-pg-day:not(.gone):not(.parked) .cal-empty b')).toHaveText('No song for this day.');
   await page.locator('.cal-done').click();
   await expect(page.locator('#cal')).toHaveCount(0);
   await page.locator('.cal-hb').click();
-  await expect(page.locator('.cal-pg-month:not(.gone)')).toBeVisible(); // intro only once
+  await expect(page.locator('.cal-pg-month:not(.gone):not(.parked)')).toBeVisible(); // intro only once
   expect(errors).toEqual([]);
 });
 
@@ -236,9 +236,9 @@ test('tiers: 13-17 (teasers false) see no ∞ surfaces at all, and Basic still s
   const days = Array.from({ length: 8 }, (_, i) => '2026-12-0' + (i + 1));
   let errors = await boot(page, { at: '2026-12-26T12:00:00Z', cal: diary(days) });
   await page.evaluate(() => { if (window.InfinityLab) InfinityLab.reset(); Entitlements.teasers = () => false; Cal.open(); });
-  await page.locator('.cal-pg:not(.gone) .cal-more[data-cal="menu"]').click();
+  await page.locator('.cal-pg:not(.gone):not(.parked) .cal-more[data-cal="menu"]').click();
   await expect(page.locator('.cal-menu [data-cal="recap"], .cal-menu [data-cal="year"]')).toHaveCount(0);
-  await expect(page.locator('.cal-pg:not(.gone) .cal-x')).toBeVisible();
+  await expect(page.locator('.cal-pg:not(.gone):not(.parked) .cal-x')).toBeVisible();
   await page.evaluate(() => Cal.open('week', '2026-11-30'));
   await expect(page.locator('[data-v^="week:"]')).toHaveCount(0);
   // Basic still shares a day
@@ -256,27 +256,27 @@ test('tiers: locked then unlocked (stub ∞)', async ({ page }) => {
   const errors = await boot(page, { at: '2026-12-26T12:00:00Z', cal: diary(days), ent: 'off' });
   await page.evaluate(() => Cal.open());
   // the recap and mosaic live in the ••• menu, marked ∞ while locked
-  await page.locator('.cal-pg:not(.gone) .cal-more[data-cal="menu"]').click();
+  await page.locator('.cal-pg:not(.gone):not(.parked) .cal-more[data-cal="menu"]').click();
   await expect(page.locator('.cal-menu [data-cal="recap"]')).toContainText('∞');
   await shot(page, 'month-locked');
   await page.locator('.cal-menu [data-cal="recap"]').click();
   expect(await page.evaluate(() => window.__ent.asked)).toBe(1);
-  await expect(page.locator('.cal-pg-recap:not(.gone)')).toHaveCount(0);
+  await expect(page.locator('.cal-pg-recap:not(.gone):not(.parked)')).toHaveCount(0);
   await page.evaluate(() => Entitlements._grant());
-  await expect(page.locator('.cal-pg-recap:not(.gone)')).toBeVisible(); // onUnlock continues to where they were going
-  await expect(page.locator('.cal-pg:not(.gone) .cal-mos i[style]')).toHaveCount(20);
+  await expect(page.locator('.cal-pg-recap:not(.gone):not(.parked)')).toBeVisible(); // onUnlock continues to where they were going
+  await expect(page.locator('.cal-pg:not(.gone):not(.parked) .cal-mos i[style]')).toHaveCount(20);
   await page.locator('[data-cal="pickmonth"]').click();
   await page.locator('.cal-sheet .cal-ch').nth(1).click();
   await expect(page.locator('.cal-sheet.open')).toHaveCount(0, { timeout: 4000 });
   expect((await store(page)).m['2026-12']).toMatchObject({ from: '2026-12-02' });
   await settled(page);
   await shot(page, 'recap');
-  await page.locator('.cal-pg:not(.gone) [data-v="month:2026-12"]').click();
+  await page.locator('.cal-pg:not(.gone):not(.parked) [data-v="month:2026-12"]').click();
   await expect(page.locator('.cal-card img')).toBeVisible();
   await shot(page, 'share-month');
   await page.locator('.cal-sheet-bg').click({ position: { x: 10, y: 10 } });
   await page.evaluate(() => Cal.open('year', '2026'));
-  await expect(page.locator('.cal-pg:not(.gone) .cal-ym')).toHaveCount(12);
+  await expect(page.locator('.cal-pg:not(.gone):not(.parked) .cal-ym')).toHaveCount(12);
   await settled(page);
   await shot(page, 'year');
   for (const k of [['week', '2026-12-14'], ['year', '2026'], ['day', '2026-12-03']]) {
@@ -335,7 +335,7 @@ test('with the real VINALL ∞ (assets/inf): locked card opens the ∞ paywall a
   await page.evaluate(() => InfinityLab.reset());
   expect(await page.evaluate(() => [Entitlements.has('unlimited'), Entitlements.teasers()])).toEqual([false, true]);
   await page.evaluate(() => Cal.open());
-  await page.locator('.cal-pg:not(.gone) .cal-more[data-cal="menu"]').click();
+  await page.locator('.cal-pg:not(.gone):not(.parked) .cal-more[data-cal="menu"]').click();
   await expect(page.locator('.cal-menu [data-cal="year"]')).toHaveCount(0);
   await expect(page.locator('.cal-menu [data-cal="recap"]')).toContainText('∞');
   await page.locator('.cal-menu [data-cal="recap"]').click();
@@ -345,7 +345,7 @@ test('with the real VINALL ∞ (assets/inf): locked card opens the ∞ paywall a
   expect(await page.evaluate(() => Cal.maybePrompt())).toBe(false); // never stacks a prompt on the paywall
   await shot(page, 'real-paywall');
   await page.evaluate(() => { InfinityLab.close(); InfinityLab.activate('year'); });
-  await page.locator('.cal-pg:not(.gone) .cal-more[data-cal="menu"]').click();
+  await page.locator('.cal-pg:not(.gone):not(.parked) .cal-more[data-cal="menu"]').click();
   await expect(page.locator('.cal-menu [data-cal="year"]')).toHaveCount(0);
   await page.evaluate(() => InfinityLab.reset());
   expect(errors).toEqual([]);
@@ -389,51 +389,51 @@ test('charts: day page shows the change, grid marks the day, history steps chang
   const errors = await boot(page, { at: '2026-12-09T12:00:00Z', cal: diary(['2026-12-07'], { r }) });
   await page.evaluate(() => Cal.open());
   // Recently Changed: the latest change of each list, newest first, dated from its previous change
-  const rows = page.locator('.cal-pg:not(.gone) .cal-chg[data-cal="change"]');
+  const rows = page.locator('.cal-pg:not(.gone):not(.parked) .cal-chg[data-cal="change"]');
   await expect(rows).toHaveCount(2);
   await expect(rows.locator('.cal-chg-t b')).toHaveText(['Top 5 Songs ATM', 'Top 10 Songs OAT']);
   await expect(rows.first().locator('.cal-chg-t em')).toHaveText('3 Dec7 Dec');
   await expect(rows.first().locator('.cal-chg-th')).toHaveCount(3);
-  await expect(page.locator('.cal-pg:not(.gone) .cal-c-rk, .cal-pg:not(.gone) .cal-c-mood')).toHaveCount(0); // no dots on the grid
+  await expect(page.locator('.cal-pg:not(.gone):not(.parked) .cal-c-rk, .cal-pg:not(.gone):not(.parked) .cal-c-mood')).toHaveCount(0); // no dots on the grid
   // One change: after (with moves) and before (what dropped out)
   await rows.first().click();
-  await expect(page.locator('.cal-pg-change:not(.gone) .cal-rk')).toHaveCount(2);
-  await expect(page.locator('.cal-pg-change:not(.gone) .cal-rk').first().locator('.cal-rk-mv')).toHaveText(['New', '↓1', '↓1']);
-  await expect(page.locator('.cal-pg-change:not(.gone) .cal-rk-before .cal-rk-t b')).toHaveText(['Song 3', 'Song 1', 'Song 2']);
-  await page.locator('.cal-pg:not(.gone) [aria-label="Earlier change"]').click();
-  await expect(page.locator('.cal-pg-change:not(.gone) h1')).toContainText('3 December');
-  await expect(page.locator('.cal-pg:not(.gone) [aria-label="Earlier change"]')).toBeDisabled();
+  await expect(page.locator('.cal-pg-change:not(.gone):not(.parked) .cal-rk')).toHaveCount(2);
+  await expect(page.locator('.cal-pg-change:not(.gone):not(.parked) .cal-rk').first().locator('.cal-rk-mv')).toHaveText(['New', '↓1', '↓1']);
+  await expect(page.locator('.cal-pg-change:not(.gone):not(.parked) .cal-rk-before .cal-rk-t b')).toHaveText(['Song 3', 'Song 1', 'Song 2']);
+  await page.locator('.cal-pg:not(.gone):not(.parked) [aria-label="Earlier change"]').click();
+  await expect(page.locator('.cal-pg-change:not(.gone):not(.parked) h1')).toContainText('3 December');
+  await expect(page.locator('.cal-pg:not(.gone):not(.parked) [aria-label="Earlier change"]')).toBeDisabled();
   // See All: every change
   await page.evaluate(() => Cal.open('changes'));
-  await expect(page.locator('.cal-pg-changes:not(.gone) .cal-chg')).toHaveCount(3);
+  await expect(page.locator('.cal-pg-changes:not(.gone):not(.parked) .cal-chg')).toHaveCount(3);
   await page.evaluate(() => Cal.open('day', '2026-12-07'));
-  const card = page.locator('.cal-pg:not(.gone) .cal-rk');
+  const card = page.locator('.cal-pg:not(.gone):not(.parked) .cal-rk');
   await expect(card).toHaveCount(1);
   await expect(card.locator('.cal-rk-h em')).toHaveText('1 new · 2 moved · 1 out');
   await expect(card.locator('.cal-rk-mv')).toHaveText(['New', '↓1', '↓1']);
   await expect(card.locator('.cal-rk-out b')).toHaveText('Song 2');
-  await expect(page.locator('.cal-pg:not(.gone) [data-cal="place"]')).toBeVisible();
+  await expect(page.locator('.cal-pg:not(.gone):not(.parked) [data-cal="place"]')).toBeVisible();
   await settled(page);
   await shot(page, 'charts-day');
   await noOverflow(page);
   // Both lists on a day with no change of its own: as they stood, no marks.
   await page.evaluate(() => Cal.open('charts', '2026-12-05'));
-  await expect(page.locator('.cal-pg:not(.gone) .cal-rk')).toHaveCount(2);
-  await expect(page.locator('.cal-pg:not(.gone) .cal-rk-mv')).toHaveCount(0);
-  await expect(page.locator('.cal-pg:not(.gone) .cal-rk').first().locator('.cal-rk-t b')).toHaveText(['Song 3', 'Song 1', 'Song 2']);
-  await page.locator('.cal-pg:not(.gone) [aria-label="Next change"]').click();
-  await expect(page.locator('.cal-pg-charts:not(.gone) h1')).toContainText('7 December');
-  await expect(page.locator('.cal-pg:not(.gone) [aria-label="Next change"]')).toBeDisabled();
-  await page.locator('.cal-pg:not(.gone) [aria-label="Previous change"]').click();
-  await expect(page.locator('.cal-pg-charts:not(.gone) h1')).toContainText('3 December');
+  await expect(page.locator('.cal-pg:not(.gone):not(.parked) .cal-rk')).toHaveCount(2);
+  await expect(page.locator('.cal-pg:not(.gone):not(.parked) .cal-rk-mv')).toHaveCount(0);
+  await expect(page.locator('.cal-pg:not(.gone):not(.parked) .cal-rk').first().locator('.cal-rk-t b')).toHaveText(['Song 3', 'Song 1', 'Song 2']);
+  await page.locator('.cal-pg:not(.gone):not(.parked) [aria-label="Next change"]').click();
+  await expect(page.locator('.cal-pg-charts:not(.gone):not(.parked) h1')).toContainText('7 December');
+  await expect(page.locator('.cal-pg:not(.gone):not(.parked) [aria-label="Next change"]')).toBeDisabled();
+  await page.locator('.cal-pg:not(.gone):not(.parked) [aria-label="Previous change"]').click();
+  await expect(page.locator('.cal-pg-charts:not(.gone):not(.parked) h1')).toContainText('3 December');
   await settled(page);
   await shot(page, 'charts-history');
   await noOverflow(page);
   // Before the first change: never invented.
   await page.evaluate(() => Cal.open('charts', '2026-12-01'));
-  await expect(page.locator('.cal-pg:not(.gone) .cal-empty b')).toHaveText('No chart history this far back.');
+  await expect(page.locator('.cal-pg:not(.gone):not(.parked) .cal-empty b')).toHaveText('No chart history this far back.');
   await page.evaluate(() => Cal.open('day', '2026-12-01'));
-  await expect(page.locator('.cal-pg:not(.gone) .cal-rk, .cal-pg:not(.gone) .cal-rk-link')).toHaveCount(0);
+  await expect(page.locator('.cal-pg:not(.gone):not(.parked) .cal-rk, .cal-pg:not(.gone):not(.parked) .cal-rk-link')).toHaveCount(0);
   await page.setViewportSize({ width: 375, height: 667 });
   for (const v of [['day', '2026-12-07'], ['charts', '2026-12-05'], ['month', '2026-12']]) { await page.evaluate(v => Cal.open(v[0], v[1]), v); await settled(page); await page.locator('.cal-body').evaluate(b => b.scrollTop = b.scrollHeight); await noOverflow(page); }
   expect(errors).toEqual([]);
@@ -465,7 +465,7 @@ test('reference layout: Song of the Day plays, This Week strip, You card quick e
   const days = ['2026-12-07', '2026-12-08', '2026-12-09'];
   const errors = await boot(page, { at: '2026-12-09T12:00:00Z', cal: diary(days), size: [390, 844] });
   await page.evaluate(() => Cal.open());
-  const pg = page.locator('.cal-pg-month:not(.gone)');
+  const pg = page.locator('.cal-pg-month:not(.gone):not(.parked)');
   await expect(pg.locator('.cal-title')).toHaveText('Calendar');
   await expect(page.locator('.cal-bar')).toBeHidden();
   // saved moods keep their colours under the new names (tender = Romantic, pink)
@@ -516,7 +516,7 @@ test('grid: square cells with non-square art, rapid month taps, six-row month at
   cal.d['2026-12-08'].s.art = '/assets/auth-hero.webp';      // 1179x1276
   const errors = await boot(page, { at: '2026-12-09T12:00:00Z', cal, size: [375, 667] });
   await page.evaluate(() => Cal.open());
-  const live = () => page.locator('.cal-pg-month:not(.gone)');
+  const live = () => page.locator('.cal-pg-month:not(.gone):not(.parked)');
   const box = async sel => live().locator(sel).first().evaluate(e => { const r = e.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; });
   const c = await box('.cal-c-on .cal-sl');
   expect(c[0]).toBe(c[1]);

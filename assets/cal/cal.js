@@ -22,11 +22,15 @@
    back: allowed, marked "added later". Older: closed, shown as a quiet missed
    day. Mood and note can be changed on any day that has a song. Never future.
 
-   RIGHTS. Only the slim item is stored (never a clip url). Sleeves appear only
-   on free surfaces, unaltered, through the same pipeline Favourites uses
-   (Rights.rememberArtwork + apple.js hydrate). Every share card and every ∞
-   surface is VINALL-drawn: hues from the title or the chosen mood, never a
-   sleeve, so no canvas is tainted and no artwork sits on a paid surface.
+   RIGHTS. Only the slim item is stored (never a clip url). Sleeves appear unaltered,
+   through the same pipeline Favourites uses (Rights.rememberArtwork + apple.js
+   hydrate; knownArt for one already found), and the intro shows the person's own
+   records the same way. Share cards (1.0.2 final): under Rights the day and month
+   cards carry the Apple sleeves, resolved before export, fetched as CORS blobs (no
+   tainted canvas), drawn whole with nothing over them, credited "Artwork courtesy of
+   Apple Music"; Deezer sleeves (web) never go on a card (Deezer terms III.2), so web
+   cards and the week/year cards stay VINALL-drawn. Monetisation is off in 1.0.2, so
+   no sleeve sits on a paid surface; a paid tier must revisit this.
 
    TIERS. Basic: the whole diary (daily + weekly picks, all history, day
    detail, share a day). VINALL ∞ (window.Entitlements, owned by assets/inf/):
@@ -67,6 +71,35 @@
   function th(u, px) { return u ? (window.thumb ? window.thumb(u, px) : u) : ''; }
   function rights() { return !!(window.Rights && Rights.ON); }
   function remember(s) { if (rights() && s && Rights.rememberArtwork) try { Rights.rememberArtwork(s, 'song'); } catch (x) {} }
+  /* THE RECORDING ITSELF, BY ITS OWN ID (1.0.2 final). A kept song carries the catalogue id it
+     was picked under: `am<digits>` under Rights (Apple), a bare number on the web (Deezer).
+     /api/catalogue?path=track answers it with the preview, the album id and the sleeve: on the
+     device from Apple's lookup (apple.js, never a search, so "All That" by Mac Miller is found
+     where a search by name returns 25 other songs), on the web from the server. An id from the
+     other catalogue is never sent (an Apple id never goes to Deezer, a bare number never to
+     Apple). Memory only, four minutes: the preview url is a signed credential, never stored. */
+  var recs = {};
+  function ownId(s) {
+    var id = String((s && s.id) || '');
+    return rights() ? (/^am\d+$/.test(id) ? id : '') : (/^\d+$/.test(id) ? id : '');
+  }
+  function recording(s, fresh) {
+    var id = ownId(s); if (!id) return Promise.resolve(null);
+    var c = recs[id];
+    if (c && !fresh && Date.now() - c.at < 240000) return c.p;
+    var base = (window.Native && Native.api) || '';
+    var p = fetch(base + '/api/catalogue?path=track&id=' + encodeURIComponent(id) + (fresh ? '&t=' + Date.now() : ''), { priority: 'high' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        if (!j || j.error) return null;
+        var al = j.album || (j.track && j.track.album) || null, im = al && al.images && al.images[0];
+        return { preview: j.preview_url || null, ms: j.duration_ms ? Math.min(30000, j.duration_ms) : 30000,
+          albumId: al && al.id ? String(al.id) : '', album: al ? (al.name || al.title || '') : '', art: (im && im.url) || '' };
+      })
+      .catch(function () { delete recs[id]; return null; });
+    recs[id] = { at: Date.now(), p: p };
+    return p;
+  }
   function fold(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ''); }
   function reduced() { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } }
 
@@ -92,13 +125,23 @@
   function monthName(m) { var d = pd(m + '-01'); return MN[d.getMonth()]; }
 
   /* ---------------------------------------------------------------- store */
+  /* One parse per change, not per read: a month page asks day() for every cell and streak()
+     walks back day by day, and each used to re-parse the whole diary. Keyed on the stored
+     string, so a cloud merge or another tab's write (both land in localStorage) is seen at
+     once. Callers that change the doc always save() it, which rewrites the string. */
+  var memoRaw = null, memoDoc = null;
+  function rawDoc() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
   function load() {
-    var o = null; try { o = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+    var raw = rawDoc();
+    if (memoDoc && raw === memoRaw) return memoDoc;
+    var o = null; try { o = JSON.parse(raw); } catch (e) {}
     if (!o || typeof o !== 'object') o = {};
     o.v = 1; o.d = o.d || {}; o.w = o.w || {}; o.m = o.m || {}; o.r = o.r || {};
+    memoRaw = raw; memoDoc = o;
     return o;
   }
   function save(o) {
+    memoDoc = null;
     try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) { report('save failed', { e: String(e) }); toast('Could not save that'); return false; }
     if (window.Cloud && Cloud.push) try { Cloud.push(KEY); } catch (e) {}
     changed();
@@ -125,10 +168,13 @@
     var name = it.name || it.title || '', artist = it.artist || (it.artists && it.artists[0] && it.artists[0].name) || '';
     var album = it.album ? (typeof it.album === 'string' ? it.album : (it.album.name || it.album.title || '')) : (it.albumName || '');
     var art = it.art || (it.album && it.album.images && it.album.images[0] && it.album.images[0].url) || '';
+    // The record the song is on, by id, so its album page opens without a search (picker 1.0.2 final).
+    var albumId = it.albumId || it.album_id || (it.album && typeof it.album === 'object' && it.album.id) || '';
     if (art && !/^(https?:)?\/\//.test(art) && art.charAt(0) !== '/') art = '';
     var o = { id: it.id != null ? String(it.id) : '', name: String(name).slice(0, 200), artist: String(artist).slice(0, 200) };
     if (album) o.album = String(album).slice(0, 200);
     if (art) o.art = art;
+    if (albumId) o.albumId = String(albumId).slice(0, 64);
     return o.name ? o : null;
   }
 
@@ -331,8 +377,16 @@
     // data-cover-key, the key rememberArtwork just filed). A failed load hides, never removes:
     // index.html's sleeve retry needs the element, so a cold-start miss comes back.
     var ck = !(s && s.art) && rights() && window.Covers && s && s.name && s.artist ? Covers.key(s.artist, s.album || s.name) : '';
+    // Already found this launch or before (apple.js's cache): drawn at once, never a blank that
+    // waits for the hydrator again, so a page drawn twice does not flash.
+    var known = ck ? knownArt(s) : '';
+    if (known) ck = '';
+    var src = known || (s && s.art) || '';
     return '<span class="cal-sl' + (cls ? ' ' + cls : '') + (mc ? ' cal-gl' : '') + '" style="--h:' + hueOf(s) + (mc ? ';--c:' + mc : '') + '">' +
-      (s && s.art || ck ? '<img src="' + (ck ? '/assets/sleeve-blank.svg" data-cover-key="' + esc(ck) : esc(th(s.art, px || 320))) + '" alt="" decoding="async" loading="lazy" onerror="this.style.visibility=\'hidden\'">' : '<i class="cal-sl-mono">' + esc((s && s.name || '?').charAt(0)) + '</i>') + '</span>';
+      (src || ck ? '<img src="' + (ck ? '/assets/sleeve-blank.svg" data-cover-key="' + esc(ck) : esc(th(src, px || 320))) + '" alt="" decoding="async" loading="lazy" onerror="this.style.visibility=\'hidden\'">' : '<i class="cal-sl-mono">' + esc((s && s.name || '?').charAt(0)) + '</i>') + '</span>';
+  }
+  function knownArt(s) {
+    try { var u = window.Covers && Covers.get ? Covers.get(s.artist, s.album || s.name) : null; return u && (!rights() || !Rights.isDeezerArt(u)) ? u : ''; } catch (e) { return ''; }
   }
   // The memory box asks one quiet question about the song itself: Why “Teardrop”?
   function whyQ(s) {
@@ -347,9 +401,11 @@
   /* ================================================================
      OVERLAY + NAVIGATION
      ================================================================ */
-  var root = null, stack = [], cur = null;
-  function isOpen() { return !!root; }
+  var root = null, stack = [], cur = null, away = null;
+  function isOpen() { return !!root && !away; }
   function open(screen, arg) {
+    // Left for an album page and never came back (another tab, a deep link): start afresh.
+    if (root && away) dispose();
     if (!root) {
       root = document.createElement('div'); root.className = 'cal'; root.id = 'cal';
       root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-label', 'VINALL Calendar');
@@ -371,43 +427,158 @@
   function close() {
     if (!root) return;
     stopPlay();
-    var r = root; root = null; stack = []; cur = null;
+    var r = root; root = null; stack = []; cur = null; away = null;
     document.documentElement.classList.remove('cal-on');
     r.classList.remove('in'); r.classList.add('out');
     setTimeout(function () { r.remove(); }, reduced() ? 0 : 320);
     paintEntries();
   }
+  function dispose() { var r = root; root = null; stack = []; cur = null; away = null; if (r) r.remove(); document.documentElement.classList.remove('cal-on'); }
+
+  /* PAGES ARE KEPT, NOT REBUILT (1.0.2 final). Opening a day from the month used to throw the
+     month away and Back drew it again from nothing: scroll back at the top, every sleeve a
+     blank waiting for its artwork again, every tile's entrance replayed, and the leaving page
+     jumped to the top as it faded. That was the flash and the lag. Now each screen on the stack
+     keeps its page and its scroll offset. Going forward parks the page (hidden, still laid out,
+     so nothing replays); Back shows it again exactly as it was. A page is drawn again only if
+     the diary changed underneath it (its stored string differs), and then in place at the same
+     offset. */
+  function body() { return root && root.querySelector('.cal-body'); }
+  function park(e) {
+    if (!e || !e.el) return;
+    e.y = body().scrollTop;
+    e.el.classList.add('parked'); e.el.setAttribute('aria-hidden', 'true'); e.el.inert = true;
+    // Only the nearest few are kept (stepping day after day would otherwise keep every page);
+    // an older one is drawn again if Back ever reaches it.
+    for (var i = 0; i < stack.length - KEEP; i++) if (stack[i].el) { stack[i].el.remove(); stack[i].el = null; }
+  }
+  var KEEP = 5;
+  // The page going away fades where it stands (not from the top of its scroll).
+  function leave(pg, y) {
+    if (!pg) return;
+    pg.classList.remove('parked'); pg.classList.add('gone'); pg.style.top = -(y || 0) + 'px';
+    pg.setAttribute('aria-hidden', 'true'); pg.inert = true;
+    setTimeout(function () { pg.remove(); }, reduced() ? 0 : 180);
+  }
+  function bar(e) {
+    root.querySelector('.cal-bar-t').textContent = e.title || '';
+    root.querySelector('.cal-back').setAttribute('aria-label', stack.length > 1 ? 'Back' : 'Close');
+    root.classList.toggle('cal-root', stack.length <= 1);
+    root.dataset.s = e.s;
+    var dn = root.querySelector('.cal-done');
+    if (e.el && e.el.dataset.edit) { dn.textContent = 'Edit'; dn.dataset.cal = 'edit'; dn.dataset.v = e.el.dataset.edit; }
+    else { dn.textContent = 'Done'; delete dn.dataset.cal; delete dn.dataset.v; }
+  }
   function go(screen, arg, replace) {
     if (!root) return open(screen, arg);
-    if (replace && stack.length) stack.pop();
+    var top = stack[stack.length - 1];
+    if (replace && top) { stack.pop(); leave(top.el, body().scrollTop); }
+    else if (top) park(top);
     stack.push({ s: screen, a: arg });
     render();
   }
-  function back() { buzz('tap'); if (stack.length <= 1) { close(); return; } stack.pop(); render(-1); }
-  function render(dir) {
+  function back() {
+    buzz('tap');
+    if (stack.length <= 1) { close(); return; }
+    var gone = stack.pop(), b = body(), y = b.scrollTop;
+    var e = stack[stack.length - 1];
+    menu(false);
+    if (e.el && e.el.isConnected && e.raw === rawDoc()) {
+      e.el.classList.remove('parked'); e.el.removeAttribute('aria-hidden'); e.el.inert = false;
+      e.el.classList.add('still');
+      leave(gone.el, y);
+      b.scrollTop = e.y || 0;
+      bar(e); cur = e;
+      repaintPlay(e.el);
+      return;
+    }
+    leave(gone.el, y);
+    if (e.el) e.el.remove();
+    render(-1, e.y || 0);
+  }
+  function render(dir, keepY) {
     if (!root) return;
     var top = stack[stack.length - 1], fn = SCREENS[top.s];
     if (!fn) return;
-    var body = root.querySelector('.cal-body'), old = body.querySelector('.cal-pg:not(.gone)');
-    var pg = document.createElement('div'); pg.className = 'cal-pg cal-pg-' + top.s + (dir === -1 ? ' rev' : '');
+    var b = body();
+    var pg = document.createElement('div'); pg.className = 'cal-pg cal-pg-' + top.s + (dir === -1 ? ' rev' : '') + (keepY != null ? ' still' : '');
     var title = '';
     try { title = fn(pg, top.a) || ''; } catch (e) { report('render ' + top.s, { e: String(e && e.stack || e).slice(0, 400) }); pg.innerHTML = '<div class="cal-empty"><b>Something went wrong here.</b><p>Your calendar is safe. Try again in a moment.</p></div>'; }
-    root.querySelector('.cal-bar-t').textContent = title;
-    root.querySelector('.cal-back').setAttribute('aria-label', stack.length > 1 ? 'Back' : 'Close');
-    root.classList.toggle('cal-root', stack.length <= 1);
-    root.dataset.s = top.s;
+    var old = top.el;
+    top.el = pg; top.title = title; top.raw = rawDoc();
     menu(false);
-    // A memory's page trades Done for Edit (the bar's right-hand action, as in Photos).
-    var dn = root.querySelector('.cal-done');
-    if (pg.dataset.edit) { dn.textContent = 'Edit'; dn.dataset.cal = 'edit'; dn.dataset.v = pg.dataset.edit; }
-    else { dn.textContent = 'Done'; delete dn.dataset.cal; delete dn.dataset.v; }
-    if (old) { old.classList.add('gone'); old.setAttribute('aria-hidden', 'true'); old.inert = true; setTimeout(function () { old.remove(); }, reduced() ? 0 : 180); }
-    body.appendChild(pg);
-    body.scrollTop = 0;
-    if (playing) { var pb = pg.querySelector('[data-cal="play"][data-v="' + playing.k + '"]'); if (pb) { playing.btn = pb; paintPlay(pb, true); } }
+    if (old && old.isConnected) { if (keepY != null) old.remove(); else leave(old, b.scrollTop); }
+    b.appendChild(pg);
+    b.scrollTop = keepY != null ? keepY : 0;
+    bar(top);
+    repaintPlay(pg);
     cur = top;
   }
-  function rerender() { if (root && stack.length) { var b = root.querySelector('.cal-body'), y = b.scrollTop; stack[stack.length - 1].keep = 1; render(0); b.scrollTop = y; var p = b.querySelector('.cal-pg:not(.gone)'); if (p) p.classList.add('still'); } }
+  function repaintPlay(pg) { if (playing) { var pb = pg.querySelector('[data-cal="play"][data-v="' + playing.k + '"]'); if (pb) { playing.btn = pb; paintPlay(pb, true); } } }
+  // The diary changed under the page on screen: draw it again where it stands.
+  function rerender() { if (root && stack.length) { var y = body().scrollTop; render(0, y); } }
+
+  /* AN ALBUM FROM THE CALENDAR (1.0.2 final). Tapping a day's sleeve, title or album opens
+     the song on its album page, as everywhere else in VINALL, and Back from that page comes
+     back to this day. The record is found first, by the album id the song was kept with or
+     by the recording's own id (recording()); only then does the Calendar step aside. Before,
+     a listener in social.js closed the Calendar and then searched by name: when the search
+     missed (Apple's search does not find every song), nothing opened and you were on Home.
+     The Calendar is hidden, not closed, with its pages and scroll: when history comes back to
+     the entry it was opened over, it is shown again; any other way out closes it. */
+  function openAlbumOf(k, btn) {
+    var e = day(k); if (!e || !window.Go || !Go.song) return;
+    if (btn) { if (btn.dataset.busy) return; btn.dataset.busy = '1'; }
+    buzz('select');
+    var s = e.s;
+    Promise.resolve(s.albumId ? null : recording(s)).then(function (r) {
+      if (!root || away) { if (btn) delete btn.dataset.busy; return undefined; }
+      var aid = s.albumId || (r && r.albumId) || '';
+      if (aid) return { album_id: aid, album: s.album || (r && r.album) || '', art: s.art || (r && r.art) || '' };
+      // No id of this catalogue (an older pick): the catalogue's search by name, but only an exact
+      // title and artist count. A nearest guess would open somebody else's record.
+      return byName(s);
+    }).then(function (hit) {
+      if (btn) delete btn.dataset.busy;
+      if (!root || away || hit === undefined) return;
+      if (!hit || !hit.album_id) { toast('Couldn’t find that song’s album just now'); return; }
+      goSong({ id: s.id, name: s.name, artist: s.artist, album: hit.album, album_id: hit.album_id, art: hit.art || s.art || '' });
+    });
+  }
+  function byName(s) {
+    if (typeof window.spotifyGet !== 'function') return Promise.resolve(null);
+    var want = fold(s.name), wa = fold(s.artist);
+    return spotifyGet('/search?' + new URLSearchParams({ q: (s.artist || '') + ' ' + s.name, type: 'track' }).toString()).then(function (d) {
+      var items = (d && d.tracks && d.tracks.items) || [];
+      var hit = items.filter(function (t) {
+        var an = fold((t.artists || []).map(function (a) { return a.name; }).join(' '));
+        return t && t.album && t.album.id && fold(t.name) === want && wa && an.indexOf(wa) >= 0;
+      })[0];
+      return hit ? { album_id: String(hit.album.id), album: hit.album.name || s.album || '', art: (window.pickImage ? pickImage(hit.album.images, 500) : '') } : null;
+    }, function () { return null; });
+  }
+  function goSong(meta) {
+    var st = history.state, idx = st && st.vinall ? (st.idx || 0) : -1;
+    var mode0 = window.currentMode;
+    stopPlay();
+    away = { idx: idx, mode: mode0 };
+    root.classList.add('away');
+    document.documentElement.classList.remove('cal-on');
+    Go.song(meta);
+  }
+  function unhide() {
+    if (!root || !away) return;
+    away = null;
+    root.classList.remove('away');
+    document.documentElement.classList.add('cal-on');
+  }
+  window.addEventListener('popstate', function () {
+    if (!root || !away) return;
+    var st = history.state, idx = st && st.vinall ? (st.idx || 0) : -1;
+    // setMode('…','pop') runs in the app's own popstate listener first; show the Calendar over it.
+    if (idx === away.idx) setTimeout(unhide, 0);
+    else if (idx < away.idx) dispose();
+  });
 
   function onClick(ev) {
     var t = ev.target.closest('[data-cal]');
@@ -418,6 +589,7 @@
     else if (a === 'close') { buzz('tap'); close(); }
     else if (a === 'edit') { buzz('select'); editDay(v); }
     else if (a === 'play') { playDay(v, t); }
+    else if (a === 'album') { openAlbumOf(v, t); }
     else if (a === 'changes') { buzz('select'); go('changes'); }
     else if (a === 'change') { buzz('select'); go('change', v, cur && cur.s === 'change'); }
     else if (a === 'soon') { buzz('soft'); toast(wdName(v) + '’s page opens on the day.'); }
@@ -442,10 +614,29 @@
      ================================================================ */
   var SCREENS = {};
 
+  /* The intro's showcase is your own records: your five highest-rated albums, their real
+     sleeves through the same pipeline as every other sleeve here (square, unaltered, the
+     record's own catalogue). Nothing is bundled. An empty crate keeps the five discs. */
+  function introRecs() {
+    var out = [], seen = {};
+    try {
+      var A = window.loadAlbums ? loadAlbums() : {};
+      Object.keys(A || {}).map(function (k) { return A[k]; })
+        .filter(function (a) { return a && a.name && a.artist && !a.custom && !/^ua-/.test(String(a.id || '')) && (a.art || rights()); })
+        .sort(function (a, b) { return (+b.score || 0) - (+a.score || 0) || ((b.savedAt || 0) - (a.savedAt || 0)); })
+        .forEach(function (a) { var f = fold(a.artist + '|' + a.name); if (out.length < 5 && !seen[f]) { seen[f] = 1; out.push({ id: '', name: a.name, artist: a.artist, album: a.name, art: a.art || '' }); } });
+    } catch (e) {}
+    return out;
+  }
+  function introStack() {
+    var recs0 = introRecs();
+    if (recs0.length >= 3) return recs0.map(function (s, i) { return '<span class="cal-intro-it" style="--i:' + i + '">' + sleeve(s, 320, 'cal-intro-sl') + '</span>'; }).join('');
+    return [0, 1, 2, 3, 4].map(function (i) { return '<span class="cal-intro-disc" style="--i:' + i + ';--c:' + MOODS[i][2] + '"></span>'; }).join('');
+  }
   SCREENS.intro = function (pg) {
     pg.innerHTML =
       '<div class="cal-intro">' +
-        '<div class="cal-intro-stack" aria-hidden="true">' + [0, 1, 2, 3, 4].map(function (i) { return '<span style="--i:' + i + ';--c:' + MOODS[i][2] + '"></span>'; }).join('') + '</div>' +
+        '<div class="cal-intro-stack" aria-hidden="true">' + introStack() + '</div>' +
         '<p class="cal-kick">VINALL Calendar</p>' +
         '<h1 class="cal-intro-h">One song<br>for every day.</h1>' +
         '<ol class="cal-intro-l">' +
@@ -621,7 +812,23 @@
     var me = playing = { k: k, btn: b };
     buzz('tap'); b.classList.add('is-loading');
     try { VinalAudio.prime(); } catch (x) {}
-    Promise.resolve(VinalAudio.play({ artist: e.s.artist || '', title: e.s.name || '', album: e.s.album || '' }, 30)).then(function (ok) {
+    var tr = { artist: e.s.artist || '', title: e.s.name || '', album: e.s.album || '' };
+    /* The day's own recording first (its id), the way For You plays a card's own clip; a
+       stale signed url gets one fresh lookup by the same id. Only a song kept without an id
+       of this catalogue (an older pick, a web pick opened in the app) is looked up by name. */
+    function byId(fresh) {
+      return recording(e.s, fresh).then(function (r) {
+        if (playing !== me) return false;
+        if (!r || !r.preview) return null;
+        return VinalAudio.play(tr, 30, { clip: { url: r.preview, ms: r.ms } });
+      });
+    }
+    var hasId = !!ownId(e.s);
+    Promise.resolve(hasId ? byId(false) : null).then(function (ok) {
+      if (playing !== me || ok === true || ok === 'blocked') return ok;
+      if (ok === false && hasId) return byId(true).then(function (k) { return k == null ? VinalAudio.play(tr, 30) : k; });
+      return VinalAudio.play(tr, 30);
+    }).then(function (ok) {
       if (playing !== me) return;
       if (!ok || ok === 'blocked') { playing = null; paintPlay(me.btn, false); toast(ok === 'blocked' ? 'Tap play again to listen' : 'No preview for this song'); return; }
       paintPlay(me.btn, true);
@@ -648,8 +855,8 @@
     var M = e.mood && MOOD[e.mood];
     pg.dataset.edit = k;
     pg.innerHTML = head +
-      '<div class="cal-rec">' + sleeve(e.s, 600, 'cal-rec-sl', e) + '</div>' +
-      '<div class="cal-dt"><h2>' + esc(e.s.name) + '</h2><p>' + esc(e.s.artist) + (e.s.album ? ' <span>· ' + esc(e.s.album) + '</span>' : '') + '</p>' +
+      '<button type="button" class="cal-rec" data-cal="album" data-v="' + k + '" aria-label="' + esc('Open ' + (e.s.album || e.s.name) + ' by ' + e.s.artist) + '">' + sleeve(e.s, 600, 'cal-rec-sl', e) + '</button>' +
+      '<div class="cal-dt"><h2><button type="button" class="cal-dt-a" data-cal="album" data-v="' + k + '">' + esc(e.s.name) + '</button></h2><p><button type="button" class="cal-dt-a" data-cal="album" data-v="' + k + '">' + esc(e.s.artist) + '</button>' + (e.s.album ? ' <button type="button" class="cal-dt-a cal-dt-al" data-cal="album" data-v="' + k + '">· ' + esc(e.s.album) + '</button>' : '') + '</p>' +
         '<div class="cal-tags">' + (M ? '<span class="cal-tag cal-tag-m" style="--c:' + M[2] + '"><i></i>' + M[1] + '</span>' : '') + (sotw ? '<span class="cal-tag cal-tag-gold">' + ICON.star + 'Song of the Week</span>' : '') + (e.late ? '<span class="cal-tag">Added later</span>' : '') + '</div></div>' +
       (e.note ? '<blockquote class="cal-memo">' + esc(e.note) + '</blockquote>'
         : '<button type="button" class="cal-memo cal-memo-add" data-cal="edit" data-v="' + k + '" aria-label="Add a memory">' + esc(whyQ(e.s)) + '</button>') +
@@ -746,7 +953,8 @@
       : '<div class="cal-crown cal-crown-ask"><small>' + ICON.star + 'Song of the Month</small><b>' + (ms === 'soon' ? 'Opens in the last days of the month.' : keys.length ? 'Not chosen.' : 'Nothing to choose from yet.') + '</b></div>';
     var mosaic = '';
     for (var i = 0; i < (first.getDay() + 6) % 7; i++) mosaic += '<i class="pad"></i>';
-    for (var d = 1; d <= dim; d++) { var e = liveE(o.d[m + '-' + pad(d)]); mosaic += '<i' + (e ? ' style="--c:' + colourOf(e) + '"' : '') + '><b>' + d + '</b></i>'; }
+    // A kept day is its sleeve in its emotion's glow, as on the month grid; a blank day is its number.
+    for (var d = 1; d <= dim; d++) { var e = liveE(o.d[m + '-' + pad(d)]); mosaic += e ? '<i class="cal-mos-on" style="--c:' + colourOf(e) + '">' + sleeve(e.s, 160, 'cal-mos-sl', e) + '<b>' + d + '</b></i>' : '<i><b>' + d + '</b></i>'; }
     pg.innerHTML = '<header class="cal-dh"><p class="cal-kick">Month recap</p><h1>' + esc(monthName(m)) + ', <span class="cal-gold">in songs</span></h1></header>' +
       '<div class="cal-mos">' + mosaic + '</div>' +
       '<div class="cal-big"><span><b>' + keys.length + '</b>of ' + span + ' days kept</span><span><b>' + longestRun(keys) + '</b>longest run</span><span><b>' + Object.keys(artists).length + '</b>artists</span></div>' +
@@ -1025,14 +1233,61 @@
   }
   function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
 
-  function drawDay(k) {
+  /* ARTWORK ON A SHARED CARD (1.0.2 final). Under Rights (the App Store app) the card carries
+     the record's real Apple sleeve: resolved first through the same cache and lookup the
+     screens use (knownArt, the recording's own id), fetched as a CORS blob (mzstatic answers
+     Access-Control-Allow-Origin: *, and a blob url is same-origin, so the canvas is never
+     tainted by a cached non-CORS copy), drawn square and unaltered (the emotion's light only
+     outside the frame, nothing over the art), and credited on the card. Only an Apple url is
+     ever drawn under Rights. On the web the catalogue is Deezer, whose terms (III.2) forbid
+     combining its content with other images, so web cards stay VINALL-drawn. A sleeve that
+     cannot be had within the deadline leaves that card, or that day, drawn as before. */
+  var ART_CREDIT = 'Artwork courtesy of Apple Music';
+  function cardArtOK() { return rights() && !!(window.Rights && Rights.isAppleArt); }
+  function bigArt(u) { return String(u).replace(/\/(\d+)x(\d+)(bb|cc|sr)?(\.\w+)$/, '/1000x1000bb$4'); }
+  function artUrl(s) {
+    if (!cardArtOK() || !s) return Promise.resolve('');
+    var ok = function (u) { return u && Rights.isAppleArt(u) ? u : ''; };
+    var u = ok(s.art) || ok(knownArt(s));
+    if (u) return Promise.resolve(u);
+    return recording(s).then(function (r) { return ok(r && r.art); }, function () { return ''; });
+  }
+  function loadArt(u) {
+    if (!u) return Promise.resolve(null);
+    return fetch(bigArt(u), { mode: 'cors', credentials: 'omit' }).then(function (r) { if (!r.ok) throw new Error('art ' + r.status); return r.blob(); }).then(function (b) {
+      return new Promise(function (res) {
+        var url = URL.createObjectURL(b), im = new Image();
+        im.onload = function () { res(im); setTimeout(function () { URL.revokeObjectURL(url); }, 0); };
+        im.onerror = function () { URL.revokeObjectURL(url); res(null); };
+        im.src = url;
+      });
+    }).catch(function () { return null; });
+  }
+  // Every sleeve a card needs, or null for each one not in hand by the deadline.
+  function cardArts(list, ms) {
+    var out = list.map(function () { return null; });
+    var all = Promise.all(list.map(function (s, i) { return artUrl(s).then(loadArt).then(function (im) { out[i] = im; }); }));
+    return Promise.race([all, new Promise(function (r) { setTimeout(r, ms || 4500); })]).then(function () { return out.slice(); });
+  }
+  function artFrame(g, im, x, y, w, col, blur) {
+    g.save();
+    if (col) { g.shadowColor = hexA(col, .55); g.shadowBlur = blur || 0; g.fillStyle = col; g.fillRect(x - 3, y - 3, w + 6, w + 6); }
+    g.restore();
+    g.drawImage(im, x, y, w, w);
+  }
+  function artCredit(g) {
+    g.textAlign = 'center'; g.fillStyle = 'rgba(255,255,255,.45)'; g.font = '500 24px ' + FONT;
+    if (g.letterSpacing !== undefined) g.letterSpacing = '0px';
+    g.fillText(ART_CREDIT, 540, 1806);
+  }
+  function drawDay(k, arts) {
     var e = day(k); if (!e) return null;
-    var c = cv(), g = c.getContext('2d'), col = colourOf(e);
+    var c = cv(), g = c.getContext('2d'), col = colourOf(e), im = arts && arts[0];
     bg(g, col); brand(g, 'Song of the Day');
     g.textAlign = 'left'; g.fillStyle = 'rgba(255,255,255,.55)'; g.font = '600 34px ' + FONT; g.fillText(wdName(k).toUpperCase(), 88, 300);
     g.fillStyle = '#fff'; g.font = '800 96px ' + FONT; g.fillText(longDate(k), 88, 400);
     g.fillStyle = 'rgba(255,255,255,.4)'; g.font = '600 44px ' + FONT; g.fillText(k.slice(0, 4), 88, 462);
-    vinyl(g, 540, 900, 330, col);
+    if (im) artFrame(g, im, 230, 590, 620, col, 90); else vinyl(g, 540, 900, 330, col);
     g.textAlign = 'center'; g.fillStyle = '#fff';
     var size = fit(g, e.s.name, 900, '800', 92, 56); g.font = '800 ' + size + 'px ' + FONT;
     var lines = wrap(g, e.s.name, 900, 2), y = 1360;
@@ -1042,6 +1297,7 @@
     if (e.mood && MOOD[e.mood]) { y += 76; g.font = '700 30px ' + FONT; var t = MOOD[e.mood][1].toUpperCase(), w = g.measureText(t).width + 64; rr(g, 540 - w / 2, y - 40, w, 58, 29); g.fillStyle = hexA(col, .2); g.fill(); g.fillStyle = col; g.fillText(t, 540, y); }
     if (e.note) { y += 96; g.fillStyle = 'rgba(255,255,255,.82)'; g.font = 'italic 500 38px ' + FONT; wrap(g, '“' + e.note + '”', 860, 3).forEach(function (l, i) { if (y + i * 50 < 1700) g.fillText(l, 540, y + i * 50); }); }
     footer(g);
+    if (im) artCredit(g);
     return c;
   }
   function drawWeek(mon) {
@@ -1066,8 +1322,8 @@
     footer(g);
     return c;
   }
-  function drawMonth(m) {
-    var o = load(), keys = daysIn(m + '-'), sm = month(m), c = cv(), g = c.getContext('2d');
+  function drawMonth(m, arts) {
+    var o = load(), keys = daysIn(m + '-'), sm = month(m), c = cv(), g = c.getContext('2d'), drew = false;
     var first = pd(m + '-01'), dim = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate(), lead = (first.getDay() + 6) % 7;
     bg(g, sm ? colourOf(sm) : '#FFB340'); brand(g, 'My month in songs');
     g.textAlign = 'left'; g.fillStyle = '#fff'; g.font = '800 120px ' + FONT; g.fillText(monthName(m), 88, 360);
@@ -1077,6 +1333,9 @@
     ['M', 'T', 'W', 'T', 'F', 'S', 'S'].forEach(function (d, i) { g.fillStyle = 'rgba(255,255,255,.35)'; g.fillText(d, x0 + i * (cell + gap) + cell / 2, y0 - 22); });
     for (var d = 1; d <= dim; d++) {
       var p = lead + d - 1, x = x0 + (p % 7) * (cell + gap), y = y0 + Math.floor(p / 7) * (cell + gap), e = liveE(o.d[m + '-' + pad(d)]);
+      var im = e && arts && arts[keys.indexOf(m + '-' + pad(d))];
+      // A kept day with its sleeve: the sleeve, square and whole, in a hairline of its emotion; no number over the art.
+      if (im) { artFrame(g, im, x + 3, y + 3, cell - 6, colourOf(e), 0); drew = true; continue; }
       rr(g, x, y, cell, cell, 26);
       if (e) { var gr = g.createLinearGradient(x, y, x + cell, y + cell); gr.addColorStop(0, colourOf(e)); gr.addColorStop(1, hexA(colourOf(e), .55)); g.fillStyle = gr; } else g.fillStyle = 'rgba(255,255,255,.06)';
       g.fill();
@@ -1089,6 +1348,7 @@
       g.fillStyle = 'rgba(255,255,255,.65)'; g.font = '600 40px ' + FONT; g.fillText(wrap(g, sm.s.artist, 900, 1)[0], 88, y2 + sz + 72);
     }
     footer(g);
+    if (drew) artCredit(g);
     return c;
   }
   function drawYear(y) {
@@ -1111,11 +1371,26 @@
     return c;
   }
   function toBlob(c) { return new Promise(function (res, rej) { try { c.toBlob(function (b) { b ? res(b) : rej(new Error('empty')); }, 'image/png'); } catch (e) { rej(e); } }); }
+  // The card with its sleeves resolved first (day and month under Rights), else drawn as before.
+  function makeCard(kind, v) {
+    var draw = function (arts) { return kind === 'day' ? drawDay(v, arts) : kind === 'week' ? drawWeek(v) : kind === 'month' ? drawMonth(v, arts) : drawYear(v); };
+    var list = !cardArtOK() ? [] : kind === 'day' ? (day(v) ? [day(v).s] : []) : kind === 'month' ? daysIn(v + '-').map(function (k) { return day(k).s; }) : [];
+    return (list.length ? cardArts(list) : Promise.resolve(null)).then(function (arts) {
+      var c = draw(arts);
+      if (!c || !arts) return c;
+      // A canvas the browser will not export (it should never happen with blob sleeves): the drawn card instead.
+      try { c.getContext('2d').getImageData(0, 0, 1, 1); return c; } catch (e) { report('card tainted', { k: kind }); return draw(null); }
+    });
+  }
+  var making = false;
   function shareCard(kind, v) {
-    var c = null;
-    try { c = kind === 'day' ? drawDay(v) : kind === 'week' ? drawWeek(v) : kind === 'month' ? drawMonth(v) : drawYear(v); } catch (e) { report('draw ' + kind, { e: String(e && e.stack || e).slice(0, 400) }); }
+    if (making) return;
+    making = true; buzz('press');
+    var slow = setTimeout(function () { toast('Getting the artwork…'); }, 600);
+    makeCard(kind, v).then(function (c) { clearTimeout(slow); making = false; shareCanvas(kind, v, c); }, function (e) { clearTimeout(slow); making = false; report('draw ' + kind, { e: String(e && e.stack || e).slice(0, 400) }); shareCanvas(kind, v, null); });
+  }
+  function shareCanvas(kind, v, c) {
     if (!c) { toast('Could not make the card'); return; }
-    buzz('press');
     toBlob(c).then(function (b) {
       var name = 'vinall-calendar-' + kind + '-' + v + '.png', url = URL.createObjectURL(b), file = null;
       try { file = new File([b], name, { type: 'image/png' }); } catch (e) {}
@@ -1141,7 +1416,7 @@
   function busy() {
     var h = document.documentElement;
     return !!(document.hidden || (window.vxGateUp && vxGateUp()) || h.classList.contains('vx-gate') || h.classList.contains('vx-onb') || h.classList.contains('rx-open') ||
-      $('#onb.open, #onb2.open, #age-gate, .modal.open, .cal-sheet.open, #inf-paywall.is-open') || root || h.classList.contains('cal-sheet-on') || h.classList.contains('inf-lock'));
+      $('#onb.open, #onb2.open, #age-gate, .modal.open, .cal-sheet.open, #inf-paywall.is-open') || isOpen() || h.classList.contains('cal-sheet-on') || h.classList.contains('inf-lock'));
   }
   function signedIn() { try { return !!(window.Cloud && Cloud.getUser && Cloud.getUser()) || !!window.__vinallTest; } catch (e) { return false; } }
   function dueNow(n) {
@@ -1295,6 +1570,6 @@
   window.Cal = {
     KEY: KEY, open: open, close: close, isOpen: isOpen, merge: merge, maybePrompt: maybePrompt, dueNow: dueNow,
     pickDay: pickDay, pickWeek: pickWeek, edit: editDay, notify: notify, paint: paintEntries, noteTops: noteTops, place: placeSheet,
-    _t: { load: load, dayState: dayState, weekState: weekState, monthState: monthState, setDay: setDay, setWeek: setWeek, clearDay: clearDay, wk: wk, dk: dk, streak: streak, local: local, setLocal: setLocal, draw: function (k, v) { return k === 'day' ? drawDay(v) : k === 'week' ? drawWeek(v) : k === 'month' ? drawMonth(v) : drawYear(v); }, stack: function () { return stack.map(function (x) { return x.s; }); }, rkAsOf: rkAsOf }
+    _t: { load: load, dayState: dayState, weekState: weekState, monthState: monthState, setDay: setDay, setWeek: setWeek, clearDay: clearDay, wk: wk, dk: dk, streak: streak, local: local, setLocal: setLocal, draw: function (k, v) { return k === 'day' ? drawDay(v) : k === 'week' ? drawWeek(v) : k === 'month' ? drawMonth(v) : drawYear(v); }, card: makeCard, stack: function () { return stack.map(function (x) { return x.s; }); }, rkAsOf: rkAsOf }
   };
 })();

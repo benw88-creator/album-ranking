@@ -301,7 +301,7 @@ test('calendar: place the Song of the Day in Top 5 and Top 10; what drops out is
   await settle(page);
   const today = await page.evaluate(() => Cal._t.dk(new Date()));
   await page.evaluate(k => Cal.open('day', k), today);
-  await page.locator('.cal-pg:not(.gone) [data-cal="place"]').click();
+  await page.locator('.cal-pg:not(.gone):not(.parked) [data-cal="place"]').click();
   await expect(page.locator('.cal-sheet.open .cal-pl-go')).toBeVisible();
   await expect(page.locator('.cal-seg [aria-selected="true"]')).toHaveText('Top 5 right now');
   await expect(page.locator('.cal-pl-pos .cal-chip')).toHaveText(['#1', '#2', '#3', '#4']);
@@ -313,9 +313,9 @@ test('calendar: place the Song of the Day in Top 5 and Top 10; what drops out is
   await expect(page.locator('.cal-sheet.open')).toHaveCount(0, { timeout: 4000 });
   await expect.poll(() => last(db, 'top_songs_now')?.top_songs_now.map(s => s.id)).toEqual(['s1', 'x1', 's2', 's3']);
   await expect.poll(() => page.evaluate(k => (JSON.parse(localStorage.getItem('crate_calendar_v1')).r || {})[k + ':now']?.to.map(s => s.id), today)).toEqual(['s1', 'x1', 's2', 's3']);
-  await expect(page.locator('.cal-pg:not(.gone) .cal-rk .cal-rk-new')).toHaveText('New');
+  await expect(page.locator('.cal-pg:not(.gone):not(.parked) .cal-rk .cal-rk-new')).toHaveText('New');
   // Top 10 is full: the last one is shown leaving before anything is saved.
-  await page.locator('.cal-pg:not(.gone) [data-cal="place"]').click();
+  await page.locator('.cal-pg:not(.gone):not(.parked) [data-cal="place"]').click();
   await page.locator('.cal-seg [data-l="all"]').click();
   await expect(page.locator('.cal-pl-pos .cal-chip')).toHaveCount(10);
   const over = await page.evaluate(() => [...document.querySelectorAll('.cal-sheet.open *')].filter(n => { const r = n.getBoundingClientRect(); return r.width && (r.right > innerWidth + 1 || r.left < -1) && !n.closest('.cal-sheet-bg'); }).map(n => n.className));
@@ -330,7 +330,7 @@ test('calendar: place the Song of the Day in Top 5 and Top 10; what drops out is
   expect(db.writes.length).toBe(n + 1);
   // Already there: said plainly, nothing to confirm.
   await expect(page.locator('.cal-sheet.open')).toHaveCount(0, { timeout: 4000 });
-  await page.locator('.cal-pg:not(.gone) [data-cal="place"]').click();
+  await page.locator('.cal-pg:not(.gone):not(.parked) [data-cal="place"]').click();
   await expect(page.locator('.cal-pl-go')).toHaveText('Already #2');
   await expect(page.locator('.cal-pl-go')).toBeDisabled();
   await expect(page.locator('.cal-pl-note')).toHaveText('Already #2 in your Top 5.');
@@ -352,7 +352,7 @@ test('calendar: a placement whose save fails changes nothing and records no hist
   await page.route(/supabase\.co\/rest\/v1\/profiles/, r => ['POST', 'PATCH'].includes(r.request().method()) ? r.fulfill({ status: 500, json: { message: 'down' } }) : r.fallback());
   const today = await page.evaluate(() => Cal._t.dk(new Date()));
   await page.evaluate(k => Cal.open('day', k), today);
-  await page.locator('.cal-pg:not(.gone) [data-cal="place"]').click();
+  await page.locator('.cal-pg:not(.gone):not(.parked) [data-cal="place"]').click();
   await page.locator('.cal-pl-pos [data-p="0"]').click();
   await page.locator('.cal-pl-go').click();
   await expect(page.locator('.cal-pl-go')).toHaveText('Place at #1');
