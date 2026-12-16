@@ -91,3 +91,55 @@ test('Suggestions paints from the suggestions read while the discovery half is s
   await expect.poll(() => page.evaluate(() => document.querySelectorAll('#fy-feed .fy-card[data-pool="pushed"]').length), { timeout: 8000 }).toBeGreaterThan(0);
   expect(Date.now() - t0).toBeLessThan(6000);   // was the 12 s cap behind the discovery half
 });
+
+/* Under Apple rights (the production iPhone): the same mocks as apple-artwork.spec. */
+test.describe('under Apple rights', () => {
+  const DZ = 'https://cdn-images.dzcdn.net/images/cover/22222222222222222222222222222222/500x500-000000-80-0-0.jpg';
+  const ART = 'https://is1-ssl.mzstatic.com/image/thumb/Music/v4/album/100x100bb.jpg';
+  test.beforeEach(async ({ page }) => {
+    await page.route('https://is1-ssl.mzstatic.com/**', r => r.fulfill({ path: new URL('../../assets/icons/icon-512.png', import.meta.url).pathname }));
+    await page.route('https://itunes.apple.com/**', r => {
+      const u = new URL(r.request().url());
+      const collection = { wrapperType: 'collection', collectionType: 'Album', collectionId: 111, collectionName: 'Blonde', artistId: 7, artistName: 'Frank Ocean', artworkUrl100: ART, trackCount: 1 };
+      const song = { ...collection, wrapperType: 'track', kind: 'song', trackId: 9001, trackName: 'Nikes', trackNumber: 1, discNumber: 1, trackTimeMillis: 200000, previewUrl: 'https://audio-ssl.itunes.apple.com/p.m4a' };
+      const results = u.pathname === '/lookup' ? [collection, song] : u.searchParams.get('entity') === 'album' ? [collection] : [song];
+      return r.fulfill({ json: { resultCount: results.length, results } });
+    });
+    await page.addInitScript(() => { localStorage.setItem('vinall_rights', 'apple'); localStorage.setItem('crate_onboard_v1', JSON.stringify({ done: true, at: Date.now() })); });
+  });
+
+  test('a song list and liked_songs rows resolve as songs (never an album named after the song)', async ({ page }) => {
+    const albumTerms = [];
+    page.on('request', r => { const u = r.url(); if (u.includes('itunes.apple.com/search') && /entity=album/.test(u)) albumTerms.push(new URL(u).searchParams.get('term')); });
+    await page.route('**/rest/v1/list_fixture', r => r.fulfill({ json: [{ id: 'l1', kind: 'song', title: 'Mix', items: [{ id: '9001', name: 'Nikes', artist: 'Frank Ocean', art: DZ }] }] }));
+    await page.route('**/rest/v1/liked_fixture', r => r.fulfill({ json: [{ track_key: '9001', name: 'Nikes', artist: 'Frank Ocean', art: DZ }] }));
+    await start(page);
+    for (const f of ['list_fixture', 'liked_fixture']) {
+      await page.evaluate(async ([f, dz]) => {
+        await fetch('https://fixture.supabase.co/rest/v1/' + f);
+        const img = document.createElement('img'); img.id = f; img.width = 80; img.height = 80; img.src = dz; document.body.prepend(img);
+      }, [f, DZ]);
+      await expect(page.locator('#' + f)).toHaveAttribute('src', /mzstatic\.com/, { timeout: 8000 });
+    }
+    expect(albumTerms.filter(t => /nikes/i.test(t || ''))).toEqual([]);
+  });
+
+  test('a Moments card with no stored art resolves through its cover key', async ({ page }) => {
+    await start(page);
+    await page.evaluate(() => {
+      Rights.rememberArtwork({ name: 'Nikes', album: 'Blonde', artist: 'Frank Ocean', art: null }, 'song');
+      const img = document.createElement('img'); img.id = 'mo'; img.width = 80; img.height = 80;
+      img.setAttribute('data-cover-key', Covers.key('Frank Ocean', 'Blonde')); img.setAttribute('src', '');
+      document.body.prepend(img);
+    });
+    await expect(page.locator('#mo')).toHaveAttribute('src', /mzstatic\.com/, { timeout: 8000 });
+  });
+
+  test('a Spotify song imported on the website (Deezer id) still plays its own recording on the Apple feed', async ({ page }) => {
+    await start(page);
+    await page.evaluate(dz => ForYou.openImport([{ kind: 'song', id: '3135556', name: 'Nikes', artist: 'Frank Ocean', album: 'Blonde', albumId: 'am111', art: dz }]), DZ);
+    await expect.poll(() => page.evaluate(() => { const c = ForYou.item(0); return c && c.pool === 'import' && c.clip && c.clip.url; }), { timeout: 10000 }).toBe('https://audio-ssl.itunes.apple.com/p.m4a');
+    expect(await page.evaluate(() => ForYou.item(0).tid)).toBe('');
+    await expect(page.locator('#fy-feed .fy-card[data-i="0"] img.fy-main')).toHaveAttribute('src', /mzstatic\.com/);
+  });
+});

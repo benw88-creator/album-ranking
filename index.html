@@ -8861,7 +8861,7 @@ if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.is
 })();
 </script>
 
-<script src="/assets/search-rank.js?v=3"></script><script src="/assets/apple.js?v=ff1216a"></script>
+<script src="/assets/search-rank.js?v=3"></script><script src="/assets/apple.js?v=ff1216b"></script>
 
 <!-- ================================================================
      MINIMUM APP VERSION — the only lever over builds already installed.
@@ -32490,16 +32490,21 @@ window.COLLECTION_RETIRED = true;
 
   // Covers in the cache before they are needed. Art swapping in a beat late
   // is most of what made a correct answer feel like a stall.
-  function preload(entries) {
+  function preload(entries, ms) {
     // Warm the Deezer sleeves first, then preload whichever URL will actually
     // be shown — this is a game, so it should not be rendering Spotify art.
     if (window.Covers) Covers.prefetch(entries.map(function (e) { return e.a; }), 40);
     // 1.0.2: looked up (Rights) and decoded, not just requested (ArcadeKit.ready)
+    /* Under Apple rights a record needs only its name and artist to be looked
+       up: the Wikipedia deck carries no art, and filtering on art meant nothing
+       was warmed and every sleeve was asked for as it was drawn (1.0.2 final). */
+    var am = !!(window.Rights && Rights.ON);
     var list = entries.map(function (e) {
       return { name: e.a.name, artist: e.a.artist, art: (window.Covers && Covers.get(e.a.artist, e.a.name)) || e.a.art, kind: 'album' };
-    }).filter(function (r) { return r.art; });
-    if (window.ArcadeKit && ArcadeKit.ready) ArcadeKit.ready(list);
-    else list.forEach(function (r) { var i = new Image(); i.src = r.art; });
+    }).filter(function (r) { return r.art || (am && r.name && r.artist); });
+    if (window.ArcadeKit && ArcadeKit.ready) return ArcadeKit.ready(list, ms);
+    list.forEach(function (r) { if (r.art) { var i = new Image(); i.src = r.art; } });
+    return null;
   }
 
   async function buildPool() {
@@ -32707,6 +32712,7 @@ window.COLLECTION_RETIRED = true;
   async function advance() {
     if (chain) {
       left = right; ci++;
+      if (chain[ci + 6]) preload([chain[ci + 6]]);   // keep six sleeves warm ahead
       right = chain[ci] || null;
       if (!right) { over(true); return; }
       round();
@@ -32899,14 +32905,22 @@ window.COLLECTION_RETIRED = true;
     ch = view; ci = 1; chT0 = Date.now();
     chain = deck.c.map(function (x) { return { a: { id: '', name: x.n, artist: x.a, art: '' }, v: x.v }; });
     pool = chain.slice(); queue = []; used = new Set(); topPromise = null;
-    preload(chain);
+    preload(chain.slice(2, 8));   // a few ahead; each round warms the next (a name search per miss is Apple's budget)
     score = 0; points = 0;
-    if (window.Boards) { Boards.start('higherlower', mode, { local: true }); Boards.clock(el('hl-clock'), 'higherlower'); }
     left = chain[0]; right = chain[1];
-    paintBanner();
-    show('hl-play');
-    round();
-    paintCard();
+    /* The first two sleeves are looked up and decoded before the round paints
+       (capped, never held by a dead image), as Cover Fire and Time Machine do. */
+    var mine = chT0, go = function () {
+      if (chT0 !== mine || !modal.classList.contains('open')) return;
+      if (window.Boards) { Boards.start('higherlower', mode, { local: true }); Boards.clock(el('hl-clock'), 'higherlower'); }
+      paintBanner();
+      show('hl-play');
+      round();
+      paintCard();
+    };
+    var first = preload(chain.slice(0, 2), 1500);
+    if (first && window.Rights && Rights.ON) first.then(go);
+    else go();
   }
   if (window.Challenge) Challenge.register('higherlower', {
     play: play,
@@ -37685,25 +37699,35 @@ window.COLLECTION_RETIRED = true;
       var k = songKey(x.artist, x.name);
       if (_used[k] || isRated({ skey: k, title: x.name, artist: x.artist, id: x.id })) continue;
       _used[k] = true;
+      /* The recording id decides the clip only in the catalogue it came from:
+         a library imported on the website carries Deezer ids, and under Apple
+         rights the tracklist is Apple's (am…), so the id would match nothing.
+         Another catalogue's id is dropped and the unique exact title decides. */
+      var rid = x.id ? String(x.id) : '';
+      if ((window.Rights && Rights.ON) ? !/^am\d+$/.test(rid) : !/^\d+$/.test(rid)) rid = '';
       picked.push({
         key: String(x.id), skey: k, title: x.name, artist: x.artist, artistId: '',
         albumId: x.albumId ? String(x.albumId) : '', albumName: x.album || '', art: x.art || '', year: '',
-        tid: x.id ? String(x.id) : '', clip: null, link: '',
+        tid: rid, clip: null, link: '',
         why: x.why || (x.liked ? 'Liked on Spotify' : x.plays ? 'Played ' + Number(x.plays).toLocaleString('en-GB') + (x.plays === 1 ? ' time' : ' times') : 'From your Spotify'),
         pool: 'import'
       });
     }
-    // One batched lookup per page (Apple ids), the first card on the high lane.
-    await Promise.all(picked.map(function (c, n) {
+    /* The first card's tracklist is waited for (its clip and sleeve); the rest
+       fill in behind it, so one slow record (a name search under Apple rights)
+       never holds the page. A card reached first asks clipFor() itself. */
+    var tok = _feedTok;
+    var jobs = picked.map(function (c, n) {
       if (!c.albumId || !c.albumName) return null;
       return albumTracks({ id: c.albumId, name: c.albumName, artist: c.artist }, n ? 'normal' : 'high').then(function (box) {
-        if (!box) return;
+        if (!box || tok !== _feedTok) return;
         var hit = trackFor(box.all || box.list, c);
-        if (hit && hit.preview) c.clip = { url: hit.preview, ms: hit.ms || 30000 };
+        if (hit && hit.preview && !c.clip) c.clip = { url: hit.preview, ms: hit.ms || 30000 };
         if (hit && hit.link) c.link = hit.link;
         if (box.art && ((window.Rights && Rights.ON) || !c.art)) c.art = box.art;
       }).catch(function () {});
-    }));
+    });
+    if (jobs[0]) await jobs[0];
     return picked;
   }
 
@@ -38727,12 +38751,14 @@ window.COLLECTION_RETIRED = true;
         await Promise.race([_feed === 'pushed' ? pushedPool(_ctx, _pools) : _remote, new Promise(function (ok) { setTimeout(function () { late = true; ok(); }, 12000); })]);
       if (mine !== _feedTok) return;
 
-      // The records that went into the pools, for the `repeat` signal.
+      // The records that went into the pools, for the `repeat` signal (not for the Spotify source, which uses none).
       var seenA = _ctx.seenAlbums;
-      Object.keys(_pools).forEach(function (p) {
-        (_pools[p] || []).slice(0, 12).forEach(function (a) { seenA[a.id] = Date.now(); });
-      });
-      writeSeen(SEEN_ALBUMS, seenA);
+      if (_feed !== 'import') {
+        Object.keys(_pools).forEach(function (p) {
+          (_pools[p] || []).slice(0, 12).forEach(function (a) { seenA[a.id] = Date.now(); });
+        });
+        writeSeen(SEEN_ALBUMS, seenA);
+      }
 
       if (stash.length) {
         window.ForYou._last = { ctx: _ctx, pools: _pools };

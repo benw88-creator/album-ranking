@@ -1450,7 +1450,8 @@
   function rememberTree(value, depth, hint) {
     if (!value || typeof value !== 'object' || depth > 5) return;
     if (Array.isArray(value)) { value.forEach(function (r) { rememberTree(r, depth + 1, hint); }); return; }
-    var kind = hint || (value.albumId || value.albumName || value.track_id ? 'song' : 'album');
+    // liked_songs rows are {track_key, name, artist, art}: songs too.
+    var kind = hint || (value.albumId || value.albumName || value.track_id || value.track_key ? 'song' : 'album');
     rememberArtwork(kind === 'song' ? withAlbum(value) : value, kind);
     var sub = value.kind === 'song' ? 'song' : null;
     Object.keys(value).forEach(function (k) { if (value[k] && typeof value[k] === 'object') rememberTree(value[k], depth + 1, sub); });
