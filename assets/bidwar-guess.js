@@ -33,7 +33,17 @@
     var im = new Image(); im.decoding = 'async'; im.src = u;
     warm[u] = im.decode ? im.decode().catch(function () {}) : true;
   }
-  function prefetch(w) { (w && w.records || []).forEach(function (r) { preload(art(r.art)); }); }
+  function prefetch(w) {
+    (w && w.records || []).forEach(function (r) { preload(art(r.art)); });
+    /* Under Apple rights the Deezer urls above are skipped (never fetched), and
+       nothing looked their sleeves up until each card was on screen, so a
+       record could open blank (1.0.2 final). The whole deal is named to Apple
+       now (one barcode batch) and decoded, the way Cover Fire and the daily
+       five do; the first card waits for it, capped (ArcadeKit.ready). */
+    if (window.ArcadeKit && ArcadeKit.ready && window.Rights && Rights.ON)
+      return ArcadeKit.ready((w && w.records || []).map(function (r) { return { name: r.name, album: r.name, artist: r.artist, art: r.art, kind: 'album' }; }), 1500);
+    return null;
+  }
 
   function ym(s) { var m = /^(\d{4})-(\d{2})$/.exec(String(s || '')); return m ? MON[+m[2] - 1] + ' ' + m[1] : ''; }
   /* "Dec 2025 – Nov 2026", read off the war (every record carries the same window) */
@@ -60,7 +70,7 @@
 
   function board(w, opts) {
     st = { w: w, i: 0, guesses: {}, submit: opts.submit, lock: 0 };
-    prefetch(w);
+    var warmP = prefetch(w), mine = st;
     var when = period(w);
     $('war-board').innerHTML =
       '<div class="wg">' +
@@ -95,7 +105,8 @@
     input.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); input.blur(); primary(); } });
     // A tap on the number selects it, so typing replaces the starting guess rather than adding to it.
     input.addEventListener('focus', function () { setTimeout(function () { try { input.select(); } catch (x) {} }, 0); });
-    deal(false);
+    if (warmP) warmP.then(function () { if (st === mine && !$('war-board').querySelector('.wg-card')) deal(false); });
+    else deal(false);
   }
 
   function deal(animate) {

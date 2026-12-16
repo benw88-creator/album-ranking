@@ -1327,7 +1327,8 @@
           rememberArtwork.fresh = [];
           rememberTree(data, 0);
           var fresh = rememberArtwork.fresh.slice(0, 80); rememberArtwork.fresh = null;
-          fresh.forEach(function (item) { if (!cachedArtwork(item)) resolveArtwork(item, GROUP, true).catch(function () {}); });
+          // Albums only: a song with no album is a name search each, and eighty of them spent Apple's minute; those wait until on screen.
+          fresh.forEach(function (item) { if (item.kind === 'album' && !cachedArtwork(item)) resolveArtwork(item, GROUP, true).catch(function () {}); });
           soonRetry(); return response;
         }, function () { rememberArtwork.fresh = null; return response; });
       }
@@ -1440,20 +1441,52 @@
       if (!records[key] || item.kind === 'album') records[key] = item;
     }
   }
-  function rememberTree(value, depth) {
+  /* A song list's items ({id, name, artist, art}: a playlist brought in from
+     Spotify, a song list made here) carry no album field, and were read as
+     ALBUMS named after the song: a barcode and album search for a record that
+     does not exist, so every sleeve in Lists stayed blank (1.0.2 final). Items
+     under a `kind: 'song'` list are songs; the album, when the import knew it,
+     comes from songAlbum (crate_spotify_v1). */
+  function rememberTree(value, depth, hint) {
     if (!value || typeof value !== 'object' || depth > 5) return;
-    if (Array.isArray(value)) { value.forEach(function (r) { rememberTree(r, depth + 1); }); return; }
-    rememberArtwork(value, value.albumId || value.albumName || value.track_id ? 'song' : 'album');
-    Object.keys(value).forEach(function (k) { if (value[k] && typeof value[k] === 'object') rememberTree(value[k], depth + 1); });
+    if (Array.isArray(value)) { value.forEach(function (r) { rememberTree(r, depth + 1, hint); }); return; }
+    var kind = hint || (value.albumId || value.albumName || value.track_id ? 'song' : 'album');
+    rememberArtwork(kind === 'song' ? withAlbum(value) : value, kind);
+    var sub = value.kind === 'song' ? 'song' : null;
+    Object.keys(value).forEach(function (k) { if (value[k] && typeof value[k] === 'object') rememberTree(value[k], depth + 1, sub); });
+  }
+  // A song's album as the Spotify import matched it, by catalogue id or by name.
+  var songAlbum = Object.create(null), songAlbumRaw = null;
+  function loadSongAlbums() {
+    var raw = null; try { raw = localStorage.getItem('crate_spotify_v1'); } catch (e) {}
+    if (raw === songAlbumRaw) return; songAlbumRaw = raw;
+    try {
+      var imp = (JSON.parse(raw || '{}') || {}).imported || {};
+      Object.keys(imp).forEach(function (u) {
+        var m = imp[u];
+        if (!m || !m.album || !/^spotify:track:/.test(u)) return;
+        var a = { album: m.album, albumId: m.albumId || '' };
+        if (m.id) songAlbum['id:' + m.id] = a;
+        songAlbum[artworkKey(m.artist, m.name)] = a;
+      });
+    } catch (e) {}
+  }
+  function withAlbum(r) {
+    if (!r || r.album_name || r.albumName || (typeof r.album === 'string' && r.album) || !r.name || !r.artist) return r;
+    loadSongAlbums();
+    var a = songAlbum['id:' + (r.id || r.track_key || '')] || songAlbum[artworkKey(r.artist, r.name)];
+    return a ? { name: r.name, artist: r.artist, art: r.art, album: a.album, albumId: a.albumId } : r;
   }
   function rememberLocal() {
-    ['crate_albums_v1', 'crate_songs_v1', 'crate_liked_songs_v1'].forEach(function (key, i) {
+    ['crate_albums_v1', 'crate_songs_v1', 'crate_liked_songs_v1', 'crate_spotify_v1'].forEach(function (key, i) {
       try {
         var raw = localStorage.getItem(key);
         if (localVersions[key] === raw) return;
         localVersions[key] = raw;
         var saved = JSON.parse(raw || '{}');
-        Object.keys(saved).forEach(function (id) { rememberArtwork(saved[id], i ? 'song' : 'album'); });
+        // The Spotify import's matches (Your music, liked songs and playlists brought in): each with its album.
+        if (i === 3) { saved = saved.imported || {}; Object.keys(saved).forEach(function (u) { rememberArtwork(saved[u], /^spotify:album:/.test(u) ? 'album' : 'song'); }); return; }
+        Object.keys(saved).forEach(function (id) { rememberArtwork(i ? withAlbum(saved[id]) : saved[id], i ? 'song' : 'album'); });
       } catch (e) {}
     });
   }

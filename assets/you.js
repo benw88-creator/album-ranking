@@ -288,6 +288,11 @@
     var head = '<div class="ym-head"><div><span class="ym-kicker">Your music</span><h1 class="ym-title">Rate what you play.</h1></div>' +
       '<div class="ym-ring" style="--p:' + pct + '"><b>' + done + '</b><small>of ' + ym.goal + '</small></div></div>' +
       '<div class="ym-tabs" role="tablist">' + ['albums', 'songs'].map(function (t) { return '<button role="tab" data-ym-tab="' + t + '" aria-selected="' + (ym.tab === t) + '">' + (t === 'albums' ? 'Albums' : 'Songs') + '<em>' + n(ym.counts[t]) + '</em></button>'; }).join('') + '</div>';
+    /* Songs are rated on For You itself (1.0.2 final, owner): the same card,
+       light, slider and playback; only the source differs (ForYou.openImport).
+       This page keeps its tabs and import panel; Rate songs opens the feed.
+       Albums keep this card (1 to 100). */
+    if (x && U2 && ym.tab === 'songs' && window.ForYou && ForYou.openImport) { paintHandoff(host); return; }
     if (x && U2) { paintCard(host, x); return; }
     if (U2) setOn(false);
     if (x && ym.tab === 'songs') { paintFeed(host, head); return; }
@@ -345,6 +350,19 @@
     var bb = v.querySelector('.back-bar'), old = bb && bb.querySelector('.ym2-top'), top = $('ym-body').querySelector('.ym2-top');
     if (old && (top || !on)) old.remove();
     if (on && bb && top) bb.appendChild(top);
+  }
+  function paintHandoff(host) {
+    feedStop();
+    var done = ym.session.length, pct = Math.min(100, done / ym.goal * 100);
+    host.innerHTML =
+      '<div class="ym2-top">' +
+        '<div class="fy-seg ym2-seg" role="tablist">' + ['songs', 'albums'].map(function (t) { return '<button role="tab" data-ym-tab="' + t + '" aria-selected="' + (ym.tab === t) + '" class="' + (ym.tab === t ? 'active' : '') + '">' + (t === 'albums' ? 'Albums' : 'Songs') + ' <em>' + n(ym.counts[t]) + '</em></button>'; }).join('') + '</div>' +
+        '<span class="ym-ring ym2-ring" style="--p:' + pct + '" aria-label="' + done + ' of ' + ym.goal + ' rated this session"><b>' + done + '</b></span>' +
+        '<button class="ym2-imp" data-ym-act="manage" aria-label="Import and listening data">' + IC2.imp + '</button>' +
+      '</div>' +
+      '<div class="ym-done"><h2>' + n(ym.queue.length - ym.i) + ' songs from your Spotify</h2><p>Rated on For You: play each one, drag to score.</p>' +
+        '<button class="btn-primary" data-ym-act="fy">Rate songs</button></div>';
+    setOn(true);
   }
   function paintCard(host, x) {
     feedStop();
@@ -437,7 +455,7 @@
   function wireCard() {
     var v = $('view-yourmusic'); if (!v || v._ym2) return; v._ym2 = true;
     v.addEventListener('click', function (e) {
-      var b = e.target.closest('button, .ym2-scrim'); if (!b || !$('ym-card') && !b.classList.contains('ym2-scrim') && !b.classList.contains('ym2-close')) return;
+      var b = e.target.closest('button, .ym2-scrim'); if (!b || !$('ym-card') && !b.classList.contains('ym2-scrim') && !b.classList.contains('ym2-close') && b.dataset.ymAct !== 'fy' && b.dataset.ymAct !== 'manage') return;
       if (b.hasAttribute('data-ym-play')) { e.stopPropagation(); if (v._swiped) return; playCard2(true); return; }
       var a = b.dataset.ymAct;
       if (a === 'prev') { e.stopPropagation(); move(-1); }
@@ -448,6 +466,7 @@
         // the panel when it has something to show; otherwise the import flow itself
         if (li && li.closest('#view-yourmusic') && li.querySelector('.section-head')) v.classList.add('ym2-manage'); else if (window.SpotifyBridge) SpotifyBridge.open('intro');
       }
+      else if (a === 'fy') { e.stopPropagation(); if (window.ForYou && ForYou.openImport) ForYou.openImport(ym.queue.slice(ym.i)); }
       else if (a === 'rate2') { e.stopPropagation(); var c = $('ym-card'), sl = $('ym-slider'); if (c && sl && !c.classList.contains('fy-unset')) rateCur(+sl.value); }
       else if (b.classList.contains('ym2-scrim') || b.classList.contains('ym2-close')) { e.stopPropagation(); v.classList.remove('ym2-manage'); }
     }, true);

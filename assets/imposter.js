@@ -97,7 +97,7 @@
         (r.best ? '<div class="imx-recs"><span>Best <b>' + n(r.best) + '</b></span><span>Longest run <b>' + (r.streak || 0) + '</b></span></div>' : '') +
         '<div class="imx-foot">' +
           '<button type="button" class="imx-btn imx-go" data-act="play">Play</button>' +
-          (practiceOffered() ? '<button type="button" class="imx-link" data-act="practice">' + (practiceOpen() ? '' : '<i class="imx-lock" aria-hidden="true"></i>') + 'Untimed practice</button>' : '') +
+          (practiceOffered() ? '<button type="button" class="imx-link" data-act="practice">' + (practiceOpen() ? '' : '<i class="imx-lock" aria-hidden="true"></i>') + 'Untimed practice · not scored</button>' : '') +
           '<button type="button" class="imx-link" data-act="board">Leaderboard</button>' +
         '</div>' +
       '</div>';
@@ -121,11 +121,15 @@
     stage.innerHTML =
       '<div class="imx-play">' +
         '<div class="imx-hud">' +
-          '<div class="imx-score"><small>Score</small><b class="imx-sc">' + n(run.score) + '</b></div>' +
+          /* Practice is never scored (no clock, not ranked): it said "Score 0" and
+             "+100" a round, so a right answer looked like points withheld
+             (owner, 1.0.2 final). It says Practice instead. */
+          (run.practice ? '<div class="imx-score"><small>Practice</small><b>Not scored</b></div>'
+            : '<div class="imx-score"><small>Score</small><b class="imx-sc">' + n(run.score) + '</b></div>') +
           '<div class="imx-streak' + (mult > 1 ? ' hot' : '') + '"><b>×' + mult + '</b><small>' + run.streak + ' in a row</small></div>' +
         '</div>' +
         (run.practice ? '<div class="imx-clock off" aria-hidden="true"></div>' : '<div class="imx-clock" aria-hidden="true"><i></i></div>') +
-        '<div class="imx-ask"><span class="imx-kind">Four ' + E(KIND[p.k] || 'names') + '</span><span class="imx-worth">+' + n(worth) + '</span></div>' +
+        '<div class="imx-ask"><span class="imx-kind">Four ' + E(KIND[p.k] || 'names') + '</span>' + (run.practice ? '' : '<span class="imx-worth">+' + n(worth) + '</span>') + '</div>' +
         '<div class="imx-grid">' + items.map(function (it, k) {
           return '<button type="button" class="imx-tile" data-k="' + k + '" style="--i:' + k + '"><span class="imx-name">' + E(it.name) + '</span><span class="imx-fact">' + E(it.fact) + '</span></button>';
         }).join('') + '</div>' +
@@ -179,7 +183,7 @@
       var stk = stage.querySelector('.imx-streak'), m2 = multOf(run.streak);
       if (stk) { stk.classList.toggle('hot', m2 > 1); stk.innerHTML = '<b>×' + m2 + '</b><small>' + run.streak + ' in a row</small>'; }
       var sc = stage.querySelector('.imx-sc');
-      if (!run.practice) { if (window.Play && Play.count && !reduced()) Play.count(sc, run.score - gained, run.score, 500); else sc.textContent = n(run.score); }
+      if (!run.practice && sc) { if (window.Play && Play.count && !reduced()) Play.count(sc, run.score - gained, run.score, 500); else sc.textContent = n(run.score); }
       after.innerHTML = '<div class="imx-link-line"><small>The connection</small><b>' + E(c.p.l) + '</b></div>' +
         '<button type="button" class="imx-btn imx-go" data-act="next">Next</button>';
     } else {

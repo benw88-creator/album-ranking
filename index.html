@@ -7843,6 +7843,7 @@ html[data-motion="none"] .dm-toggle.ready .dm-ico-core { animation: none; }
   color: rgba(255,245,235,.6); cursor: pointer; white-space: nowrap;
 }
 .fy-seg button.active { background: rgba(255,245,235,.14); color: #fff; }
+.fy-seg button[hidden] { display: none; }
 /* Sits between the segmented control and Push, never crowding either: the
    segment keeps its own width, Push keeps `margin-left:auto` pushing the pair
    of them to the right, and the tabs row's own gap does the spacing. */
@@ -8860,7 +8861,7 @@ if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.is
 })();
 </script>
 
-<script src="/assets/search-rank.js?v=3"></script><script src="/assets/apple.js?v=ap1215az"></script>
+<script src="/assets/search-rank.js?v=3"></script><script src="/assets/apple.js?v=ff1216a"></script>
 
 <!-- ================================================================
      MINIMUM APP VERSION — the only lever over builds already installed.
@@ -9451,6 +9452,7 @@ window.discAmt = function (n) {
       <div class="fy-seg" id="fy-seg">
         <button data-feed="you" class="active">Your mix</button>
         <button data-feed="pushed">Suggestions</button>
+        <button data-feed="import" hidden>Spotify</button>
       </div>
       <button class="fy-refresh-btn" id="fy-refresh" type="button" aria-label="Refresh">
         <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M13.3 8A5.3 5.3 0 1 1 11.7 4.2"/><path d="M13.4 2.8v3.2h-3.2"/></svg>
@@ -12264,6 +12266,9 @@ function toggleLikedSong(meta) {
     return false;
   }
   list[meta.id] = { id: meta.id, name: meta.name || '', artist: meta.artist || '', art: meta.art || '', savedAt: now };
+  // Its album, when known: the sleeve is then the album's (one barcode batch), not a per-song search under Apple rights.
+  var lalb = meta.albumName || (typeof meta.album === 'string' ? meta.album : '');
+  if (lalb) list[meta.id].album = lalb;
   persist(LIKED_SONGS_KEY, list);
   if (window.Cloud) Cloud.likeSong(list[meta.id]);
   window.dispatchEvent(new CustomEvent('vinall:liked', { detail: { id: meta.id, on: true } }));
@@ -28483,11 +28488,19 @@ window.renderAdminStats = renderAdminStats;
     /* The Apple build swaps a Deezer sleeve for the blank one (apple.js) and only
        looks the record up if it was told about it: register the song, so the
        card's sleeve resolves from Apple when it scrolls into view (cached). */
-    if (window.Rights && Rights.ON && Rights.rememberArtwork) try { Rights.rememberArtwork({ name: m.track_name, artist: m.artist, art: m.art }, 'song'); } catch (e) {}
+    /* 1.0.2 final: with its album (in COLS), so the sleeve is a share of one
+       barcode batch, not a per-song name search; and a post made in the app
+       stores no art (an Apple url is not kept), so the <img> carries the cover
+       key: without it apple.js never scheduled an empty src and the card stayed blank. */
+    var ccKey = '';
+    if (window.Rights && Rights.ON && Rights.rememberArtwork) try {
+      Rights.rememberArtwork({ name: m.track_name, album: m.album || '', artist: m.artist, art: m.art }, 'song');
+      if (window.Covers && m.artist && (m.album || m.track_name)) ccKey = Covers.key(m.artist, m.album || m.track_name);
+    } catch (e) {}
     return '<article class="cc-card' + (lead ? ' cc-lead' : '') + (playable(m) ? '' : ' cc-unavail') + '" data-mid="' + esc(m.id) + '" data-cat="' + esc(c.k) + '" style="--cc:' + hue(m.category) + '">' +
       (st.sort === 'top' ? '<div class="cc-rank' + (rank <= 3 ? ' top' : '') + '">#' + rank + '</div>' : '') +
       '<button class="cc-art" type="button" data-cc-play aria-label="Play ' + esc(m.track_name) + '">' +
-        '<img src="' + thumb(esc(m.art || ''),320) + '" alt="" decoding="async" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.opacity=0">' +
+        '<img src="' + thumb(esc(m.art || ''),320) + '"' + (ccKey ? ' data-cover-key="' + esc(ccKey) + '"' : '') + ' alt="" decoding="async" loading="lazy" referrerpolicy="no-referrer" onerror="if(!this.hasAttribute(\'data-cover-key\'))this.style.opacity=0">' +
         '<span class="cc-art-btn">' + IC_PLAY + IC_PAUSE + '</span></button>' +
       '<div class="cc-head">' +
         '<span class="cc-cat">' + catIcon(c.k) + esc(c.one) + (m.featuring ? ' <b>&middot; ' + esc(m.featuring) + '</b>' : '') + '</span>' +
@@ -37655,7 +37668,47 @@ window.COLLECTION_RETIRED = true;
 
   /* Opt-in trace for scripts/perf/apple-live.mjs (window.__fyTraceOn); costs nothing otherwise. */
   function fyTrace(ev) { if (window.__fyTraceOn) { (window.__fyLog = window.__fyLog || []).push(Object.assign({ t: Math.round(performance.now()) }, ev)); if (window.__fyLog.length > 400) window.__fyLog.shift(); } }
+  /* YOUR SPOTIFY SONGS, ON THIS FEED (1.0.2 final, owner). Rating what the
+     Spotify import brought in is this feed with a different source: the same
+     card, sleeve, light, slider, commit and playback. Only the dealing differs:
+     the songs come in Your music's order (assets/you.js), never ranked, never
+     stashed, never marked seen or shown (the personal feed's maps are its
+     own). Each card's tracklist is fetched before it is dealt, so its clip is
+     its own recording (clipFor/trackFor, by recording id) and its sleeve is
+     the catalogue's (box.art under Apple rights). */
+  var _importSrc = [], _importAt = 0;
+  async function importCards(count) {
+    var picked = [];
+    while (picked.length < count && _importAt < _importSrc.length) {
+      var x = _importSrc[_importAt++];
+      if (!x || !x.name || !x.artist) continue;
+      var k = songKey(x.artist, x.name);
+      if (_used[k] || isRated({ skey: k, title: x.name, artist: x.artist, id: x.id })) continue;
+      _used[k] = true;
+      picked.push({
+        key: String(x.id), skey: k, title: x.name, artist: x.artist, artistId: '',
+        albumId: x.albumId ? String(x.albumId) : '', albumName: x.album || '', art: x.art || '', year: '',
+        tid: x.id ? String(x.id) : '', clip: null, link: '',
+        why: x.why || (x.liked ? 'Liked on Spotify' : x.plays ? 'Played ' + Number(x.plays).toLocaleString('en-GB') + (x.plays === 1 ? ' time' : ' times') : 'From your Spotify'),
+        pool: 'import'
+      });
+    }
+    // One batched lookup per page (Apple ids), the first card on the high lane.
+    await Promise.all(picked.map(function (c, n) {
+      if (!c.albumId || !c.albumName) return null;
+      return albumTracks({ id: c.albumId, name: c.albumName, artist: c.artist }, n ? 'normal' : 'high').then(function (box) {
+        if (!box) return;
+        var hit = trackFor(box.all || box.list, c);
+        if (hit && hit.preview) c.clip = { url: hit.preview, ms: hit.ms || 30000 };
+        if (hit && hit.link) c.link = hit.link;
+        if (box.art && ((window.Rights && Rights.ON) || !c.art)) c.art = box.art;
+      }).catch(function () {});
+    }));
+    return picked;
+  }
+
   async function drawSongs(count) {
+    if (_feed === 'import') return importCards(count);
     var out = [];
     await warmHeads(count);
     /* A BATCH ENDS WHEN EVERY POOL HAS BEEN TRIED, NOT AFTER FOUR MISSES.
@@ -38052,7 +38105,7 @@ window.COLLECTION_RETIRED = true;
      when it settles in front of you; dealt-but-unreached songs can come back
      another day (this session's _used still keeps them from repeating). */
   function markSeen(c) {
-    if (!c || !c.skey || !_ctx) return;
+    if (!c || !c.skey || !_ctx || c.pool === 'import') return;
     _ctx.seenSongs[c.skey] = Date.now();
     writeSeen(SEEN_SONGS, _ctx.seenSongs);
     if (!c._shown) { c._shown = 1; bumpMap(SHOWN_KEY, c.artist, 1); }   // artist fatigue: persisted, fades in about a week
@@ -38569,7 +38622,7 @@ window.COLLECTION_RETIRED = true;
     if (_busy || _topping) { if (force) _rebuild = true; return; }
     if (_built && !force) return;
     _catFail = 0;
-    var bg = _built && !_onFeed && document.body.dataset.section !== 'foryou' && !!host.querySelector('.fy-card[data-i="0"]');
+    var bg = _feed !== 'import' && _built && !_onFeed && document.body.dataset.section !== 'foryou' && !!host.querySelector('.fy-card[data-i="0"]');
     var saved = bg ? { items: _items, tracks: _tracks, used: _used, mixAt: _mixAt, mixTaken: _mixTaken, widen: _widen, ctx: _ctx, pools: _pools, remote: _remote } : null;
     if (bg) {
       _busy = true;
@@ -38614,6 +38667,7 @@ window.COLLECTION_RETIRED = true;
       _items = []; _tracks = {}; _used = {}; _lastArtist = ""; _recent = []; _mixAt = 0; _mixTaken = 0; _widen = 0; _expSeen = {};
       _ctx = buildContext();
       _pools = localPools(_ctx);
+      if (_feed === 'import') _importAt = 0;   // rated ones are skipped as they are dealt
       /* PAINT FIRST, BUILD BEHIND. Cards this account was dealt last time and
          never reached are on screen in the same frame as the press; the pools
          and the top-up carry on under them. See takeStash(). */
@@ -38655,7 +38709,9 @@ window.COLLECTION_RETIRED = true;
          run dry rather than widening past a Discovery pool that was merely
          still in the post. */
       var localHas = _pools.yours.length + _pools.partial.length + _pools.shortlist.length;
-      _remote = remotePools(_ctx, _pools).catch(function () { return _pools; });
+      // The Spotify source needs no pools: nothing remote is asked for it.
+      _remote = _feed === 'import' ? null : remotePools(_ctx, _pools).catch(function () { return _pools; });
+      if (_feed === 'import') localHas = 1;
       /* Nothing local means Discovery is all there is, and if the community
          has nothing this week the feed falls to the chart. Ask for the chart
          NOW, alongside, so that fall-through is not a fresh round trip (it is
@@ -38693,7 +38749,9 @@ window.COLLECTION_RETIRED = true;
         var offline = (_feed !== 'pushed' && _catFail > 0) || late;
         if (offline && window.reportIssue) reportIssue('foryou empty after catalogue failures', { failed: _catFail });
         host.innerHTML = '<div class="empty"><span class="emoji">' + (window.ICONS ? ICONS.sparkle : '') + '</span>' +
-          (_feed === 'pushed' && !offline
+          (_feed === 'import'
+            ? '<h3>All your Spotify songs are rated</h3><p>Everything left from your import is rated or skipped for now.</p>'
+            : _feed === 'pushed' && !offline
             ? '<h3>Nothing pushed yet</h3>'
             : offline
             ? '<h3>Not just now</h3><p>Couldn’t reach the music catalogue. Give it a moment.</p><button class="btn-primary" type="button" data-fy-retry>Try again</button>'
@@ -38734,6 +38792,8 @@ window.COLLECTION_RETIRED = true;
        instead. The threshold is measured from when leave() actually ran, not
        from anything guessed at render time. */
     if (!force && _leftAt && (Date.now() - _leftAt > 15 * 60000)) force = true;
+    // The Spotify source is a visit: away for more than two minutes, the tab is Your mix again.
+    if (_feed === 'import' && _leftAt && (Date.now() - _leftAt > 2 * 60000)) { _leftAt = 0; _onFeed = true; setFeed('you'); return; }
     // A feed built for another account (or before signing in) is not this one's.
     if (_built && _owner !== ownerId()) force = true;
     _leftAt = 0; _onFeed = true; clearTimeout(_fresh);
@@ -38827,15 +38887,26 @@ window.COLLECTION_RETIRED = true;
      a record served under Suggestions can never come back under For You —
      which is the hard rule, and would be the first thing a second engine
      broke. */
-  function setFeed(which) {
-    which = which === 'pushed' ? 'pushed' : 'you';
-    if (which === _feed) return;
+  function setFeed(which, again) {
+    which = which === 'pushed' ? 'pushed' : which === 'import' ? 'import' : 'you';
+    if (which === _feed && !again) return;
     _feed = which;
     var seg = el('fy-seg');
     if (seg) seg.querySelectorAll('button').forEach(function (b) {
       b.classList.toggle('active', b.dataset.feed === which);
+      // Three pills, refresh and Push do not fit a 375px phone: while the Spotify source shows it takes Suggestions' place.
+      if (b.dataset.feed === 'import') b.hidden = which !== 'import';
+      if (b.dataset.feed === 'pushed') b.hidden = which === 'import';
     });
     build(true);
+  }
+  /* Your music's songs on this feed (assets/you.js). `list`: its queue, in its
+     order ({id, name, artist, album, albumId, art, liked, plays}). */
+  function openImport(list) {
+    _importSrc = (list || []).filter(function (x) { return x && x.kind !== 'album'; });
+    _importAt = 0;
+    if (window.setMode) setMode('foryou');
+    setFeed('import', true);
   }
 
   /* How many pushes are left today, straight from the server. Asked rather
@@ -38976,7 +39047,7 @@ window.COLLECTION_RETIRED = true;
 
   window.ForYou = {
     render: render, build: build, leave: leave, stop: stopAll, topUp: topUp, refit: refit,
-    setFeed: setFeed, push: doPush, quota: paintQuota, item: function (i) { return _items[i]; },
+    setFeed: setFeed, openImport: openImport, feed: function () { return _feed; }, push: doPush, quota: paintQuota, item: function (i) { return _items[i]; },
     SIGNALS: SIGNALS, MIX: MIX, rank: rank, explain: explain,
     /* For tuning from the console. A ranking you cannot read is one you cannot
        fix: `ForYou.why(3)` names the pool the song came from and, for a
@@ -41110,7 +41181,7 @@ window.COLLECTION_RETIRED = true;
       J.items.forEach(function (it) {
         var m = got(it);
         if (!m || it.dest.indexOf('liked') < 0 || liked[m.id] || likedSongHas(m.id, m.name, m.artist)) return;
-        liked[m.id] = { id: m.id, name: m.name, artist: m.artist, art: m.art, savedAt: now, from: 'spotify' };
+        liked[m.id] = { id: m.id, name: m.name, artist: m.artist, art: m.art, album: m.album || '', albumId: m.albumId || '', savedAt: now, from: 'spotify' };
         rows.push({ user_id: me().id, track_key: m.id, name: m.name, artist: m.artist, art: m.art });
         sum.liked++;
       });
@@ -41141,7 +41212,7 @@ window.COLLECTION_RETIRED = true;
       pl.uris.forEach(function (u) {
         var r = J.res[u];
         if (!r || !(r.status === 'ok' || r.status === 'picked') || !r.m || seenId[r.m.id]) return;
-        seenId[r.m.id] = 1; items.push({ id: r.m.id, name: r.m.name, artist: r.m.artist, art: r.m.art });
+        seenId[r.m.id] = 1; items.push({ id: r.m.id, name: r.m.name, artist: r.m.artist, art: r.m.art, album: r.m.album || '', albumId: r.m.albumId || '' });
       });
       if (!items.length) continue;
       // The same playlist imported again updates its list rather than making a second one.
@@ -41515,7 +41586,7 @@ window.COLLECTION_RETIRED = true;
 
 </body>
 <script src="/assets/interactions.js?v=6"></script>
-<script src="/assets/stats-core.js?v=you1212b"></script><script src="/assets/about-stats.js?v=uiqa1215a"></script><script src="/assets/you.js?v=uiqa1215a"></script>
+<script src="/assets/stats-core.js?v=you1212b"></script><script src="/assets/about-stats.js?v=uiqa1215a"></script><script src="/assets/you.js?v=ff1216a"></script>
 <script src="/assets/you-dash.js?v=rdx1215a"></script>
 <script src="/assets/favourites.js?v=4cal1211"></script>
 <script src="/assets/cal/cal.js?v=fin1214a"></script>
@@ -41523,13 +41594,13 @@ window.COLLECTION_RETIRED = true;
 <script src="/assets/fy-fx.js?v=fxpf1212b"></script>
 <script src="/assets/comments.js?v=qc1210" defer></script>
 <script src="/assets/boards.js?v=akc1213a"></script>
-<script src="/assets/bidwar-guess.js?v=akc1213a"></script>
+<script src="/assets/bidwar-guess.js?v=ff1216a"></script>
 <script src="/assets/songmatch.js?v=1"></script>
 <script src="/assets/songrush.js?v=akc1213b"></script>
 <script src="/assets/crossword.js?v=akc1213a"></script>
 <script src="/assets/play.js?v=2"></script>
 <script src="/assets/imposter-data.js?v=1"></script>
-<script src="/assets/imposter.js?v=akc1213a"></script>
+<script src="/assets/imposter.js?v=ff1216a"></script>
 <!-- CHARADES_RETIRED (see #charades-retired): <script src="/assets/charades.js?v=5"></script> -->
 <script src="/assets/passport-core.js?v=1"></script>
 <script src="/assets/passport.js?v=uiqa1215b"></script>
