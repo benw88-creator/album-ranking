@@ -19,7 +19,7 @@ async function swipe(page, x, startY, endY) {
 test('mobile targets, full-post layout, snapping and rotation', async ({ page }, info) => {
   await enter(page);
   expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBeTruthy();
-  const sizes = await page.locator('#fy-refresh, #fy-push, .fy-card[data-i="0"] .fy-like, .fy-card[data-i="0"] .fy-save').evaluateAll(nodes => nodes.map(n => ({ w: n.getBoundingClientRect().width, h: n.getBoundingClientRect().height })));
+  const sizes = await page.locator('#fy-refresh, #fy-push, .fy-card[data-i="0"] .fy-like, .fy-card[data-i="0"] .fy-save').evaluateAll(nodes => nodes.filter(n => n.getClientRects().length).map(n => ({ w: n.getBoundingClientRect().width, h: n.getBoundingClientRect().height })));
   for (const size of sizes) { expect(size.h).toBeGreaterThanOrEqual(44); expect(size.w).toBeGreaterThanOrEqual(44); }
   const overlap = await page.evaluate(() => {
     const rate = document.querySelector('.fy-card .fy-rate').getBoundingClientRect();

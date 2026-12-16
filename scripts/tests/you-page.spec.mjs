@@ -67,13 +67,19 @@ test('every block opens its place, and Back returns to You', async ({ page }) =>
   await page.setViewportSize({ width: 375, height: 667 });
   await signIn(page, { friends: [{ id: 'f1', username: 'maya', avatar_url: '' }], spotify: { importedAt: Date.now() - 864e5, imported: { 'spotify:track:1': { id: 'am1', name: 'A', artist: 'B' }, 'spotify:album:2': { id: 'am2', name: 'C', artist: 'B' } } } });
   await open(page);
-  await expect(page.locator('.yd-sp .yd-pill-s')).toHaveText('Rate them');
+  // Imported songs are rated on For You's Spotify section (1.0.2 final, owner).
+  await expect(page.locator('.yd-sp .yd-pill-s')).toHaveText('Rate songs');
+  const pill = await page.locator('.yd-sp').evaluate(c => { const p = c.querySelector('.yd-pill-s'), r = c.getBoundingClientRect(), pr = p.getBoundingClientRect();
+    const b = c.querySelector('.yd-ct b'), lines = Math.round(b.getBoundingClientRect().height / (parseFloat(getComputedStyle(b).fontSize) * 1.25));
+    return { inside: pr.right <= r.right + 0.5 && pr.left >= r.left, fits: p.scrollWidth <= p.clientWidth + 1, lines }; });
+  expect(pill).toEqual({ inside: true, fits: true, lines: 1 });   // 375: the title stays on one line beside the pill
   const go = [['.yd-st[data-yd-go="albums"]', 'albums'], ['.yd-st[data-yd-go="songs"]', 'songs'], ['.yd-fav', 'favourites'], ['.yd-shelf', 'favourites'],
     ['[data-yd-go="albums"].yd-t', 'albums'], ['[data-yd-go="about"]', 'about'], ['[data-yd-go="achievements"]', 'achievements'],
-    ['.yd-friends', 'people'], ['.yd-sp', 'yourmusic'], ['.yd-shop', 'rewards']];
+    ['.yd-friends', 'people'], ['.yd-sp', 'foryou'], ['.yd-shop', 'rewards']];
   for (const [sel, mode] of go) {
     await page.locator('#view-profile ' + sel).first().click();
     await expect.poll(() => page.evaluate(() => window.currentMode), { message: sel }).toBe(mode);
+    if (sel === '.yd-sp') expect(await page.evaluate(() => ForYou.feed())).toBe('import');
     await page.goBack();
     await expect.poll(() => page.evaluate(() => window.currentMode), { message: 'back from ' + sel }).toBe('profile');
   }

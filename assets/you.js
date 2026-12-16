@@ -265,6 +265,19 @@
     };
   }
 
+  /* For You's Spotify section (1.0.2 final): the songs left to rate, in Your
+     music's order. `any` is false when nothing has been imported (the section
+     then offers the import). Play counts sharpen the order only: they are
+     waited for briefly, never for the network's full time. */
+  async function spotifySongs() {
+    if (ym.listen == null && window.listeningPlays) {
+      var got = await Promise.race([window.listeningPlays().catch(function () { return []; }), new Promise(function (ok) { setTimeout(function () { ok(null); }, 2500); })]);
+      if (got) ym.listen = got;
+    }
+    var g = gather();
+    return { any: g.any, songs: T.queue(g.songs, {}) };
+  }
+
   async function renderYourMusic() {
     var host = $('ym-body'); if (!host) return;
     if (ym.listen == null) ym.listen = window.listeningPlays ? await window.listeningPlays().catch(function () { return []; }) : [];
@@ -344,7 +357,7 @@
   };
   function setOn(on) {
     var v = $('view-yourmusic'); if (!v) return;
-    v.classList.toggle('ym2-on', !!on); if (!on) v.classList.remove('ym2-manage');
+    v.classList.toggle('ym2-on', !!on); v.classList.remove('ym2-hand'); if (!on) v.classList.remove('ym2-manage');
     document.documentElement.classList.toggle('ym2-static', !!on && document.body.dataset.section === 'yourmusic');
     // The top row lives in the back bar, beside the back circle (one row, aligned by the bar itself).
     var bb = v.querySelector('.back-bar'), old = bb && bb.querySelector('.ym2-top'), top = $('ym-body').querySelector('.ym2-top');
@@ -357,12 +370,17 @@
     host.innerHTML =
       '<div class="ym2-top">' +
         '<div class="fy-seg ym2-seg" role="tablist">' + ['songs', 'albums'].map(function (t) { return '<button role="tab" data-ym-tab="' + t + '" aria-selected="' + (ym.tab === t) + '" class="' + (ym.tab === t ? 'active' : '') + '">' + (t === 'albums' ? 'Albums' : 'Songs') + ' <em>' + n(ym.counts[t]) + '</em></button>'; }).join('') + '</div>' +
-        '<span class="ym-ring ym2-ring" style="--p:' + pct + '" aria-label="' + done + ' of ' + ym.goal + ' rated this session"><b>' + done + '</b></span>' +
-        '<button class="ym2-imp" data-ym-act="manage" aria-label="Import and listening data">' + IC2.imp + '</button>' +
       '</div>' +
-      '<div class="ym-done"><h2>' + n(ym.queue.length - ym.i) + ' songs from your Spotify</h2><p>Rated on For You: play each one, drag to score.</p>' +
-        '<button class="btn-primary" data-ym-act="fy">Rate songs</button></div>';
+      '<div class="ym-done"><h2>' + n(ym.queue.length - ym.i) + (ym.queue.length - ym.i === 1 ? ' song' : ' songs') + ' from your Spotify</h2><p>Rated on For You: play each one, drag to score.</p>' +
+        '<button class="btn-primary" data-ym-act="fy">Rate songs</button>' +
+        '<button class="btn-ghost ym2-again" data-ym-act="import">Import from Spotify</button></div>';
     setOn(true);
+    /* No top-right controls here (1.0.2 final, owner: the session ring and the
+       download circle are gone). Importing stays one tap away (above), and
+       Your listening (history, statistics, listening files) sits under it on
+       the page instead of behind the circle. */
+    var v = $('view-yourmusic'); if (v) v.classList.add('ym2-hand');
+    document.documentElement.classList.remove('ym2-static');
   }
   function paintCard(host, x) {
     feedStop();
@@ -379,8 +397,6 @@
     host.innerHTML =
       '<div class="ym2-top">' +
         '<div class="fy-seg ym2-seg" role="tablist">' + ['songs', 'albums'].map(function (t) { return '<button role="tab" data-ym-tab="' + t + '" aria-selected="' + (ym.tab === t) + '" class="' + (ym.tab === t ? 'active' : '') + '">' + (t === 'albums' ? 'Albums' : 'Songs') + ' <em>' + n(ym.counts[t]) + '</em></button>'; }).join('') + '</div>' +
-        '<span class="ym-ring ym2-ring" style="--p:' + pct + '" aria-label="' + done + ' of ' + ym.goal + ' rated this session"><b>' + done + '</b></span>' +
-        '<button class="ym2-imp" data-ym-act="manage" aria-label="Import and listening data">' + IC2.imp + '</button>' +
       '</div>' +
       '<article class="fy-card fy-unset ym2-card" id="ym-card" data-kind="' + x.kind + '" style="--fy-tint:#ffb340">' +
         '<div class="fy-why">' + esc(why) + '</div>' +
@@ -771,5 +787,5 @@
   wireFeed();
   if (U2) wireCard();
   window.YouUI = { tasteHtml: tasteHtml, enhanceTaste: enhanceTaste, depthHtml: depthHtml, depthTile: depthTile, aboutTeaser: aboutTeaser,
-                   renderAbout: renderAbout, renderYourMusic: renderYourMusic, depth: depthNow, community: community };
+                   renderAbout: renderAbout, renderYourMusic: renderYourMusic, depth: depthNow, community: community, spotifySongs: spotifySongs };
 })();

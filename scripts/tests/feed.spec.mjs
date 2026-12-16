@@ -49,7 +49,7 @@ test('reduced-motion arrow navigation keeps a whole post aligned', async ({ page
 });
 test('refresh and feed switching while pending uses the latest selection', async ({ page }) => {
   await enterFeed(page);
-  await page.locator('#fy-refresh').click();
+  await page.locator('#fy-seg button.active').click();   // the active pill refreshes (1.0.2 final; UI2 has no refresh circle)
   await page.locator('#fy-seg [data-feed="pushed"]').click();
   await expect(page.locator('#fy-feed')).not.toHaveAttribute('aria-busy', 'true');
   await expect(page.locator('#fy-feed')).toContainText('Nothing pushed yet');

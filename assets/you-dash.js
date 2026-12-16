@@ -139,9 +139,12 @@
       var bits = [];
       if (songs + liked) bits.push(plural(Math.max(songs, liked), 'song'));
       if (albums) bits.push(plural(albums, 'album'));
-      return '<button type="button" class="yd-card yd-sp is-on" data-yd-go="yourmusic">' + mark +
+      /* Imported: the songs are rated on For You's Spotify section (1.0.2 final, owner).
+         An import of albums only still goes to Your music, where albums are rated. */
+      var toFy = songs + liked > 0;
+      return '<button type="button" class="yd-card yd-sp is-on" ' + (toFy ? 'data-yd-act="fyspotify"' : 'data-yd-go="yourmusic"') + '>' + mark +
         '<span class="yd-ct"><b>Spotify imported</b><small>' + e(bits.join(' · ')) + '</small></span>' +
-        '<span class="yd-pill-s">Rate them</span></button>';
+        '<span class="yd-pill-s">' + (toFy ? 'Rate songs' : 'Rate them') + '</span></button>';
     }
     var waiting = st.requestedAt && !st.importedAt;
     var s = paused ? 'Your import is paused.' : waiting ? 'Your Spotify file is on its way.' : 'Liked songs, saved albums and playlists';
@@ -251,6 +254,10 @@
       if (a && host.contains(a)) {
         if (window.buzz) try { buzz('select'); } catch (x) {}
         if (a.dataset.ydAct === 'spotify') { if (window.SpotifyBridge && SpotifyBridge.open) SpotifyBridge.open(); else if (window.goToView) goToView('yourmusic'); }
+        else if (a.dataset.ydAct === 'fyspotify') {
+          if (window.ForYou && ForYou.openSection) ForYou.openSection('import');
+          else if (window.goToView) goToView('foryou');
+        }
         else if (a.dataset.ydAct === 'invite' && window.Social && Social.invite) Promise.resolve(Social.invite()).catch(function (x) { report('You: invite failed', { e: String(x) }); });
         return;
       }

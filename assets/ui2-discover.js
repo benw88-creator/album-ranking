@@ -1,4 +1,4 @@
-/* UI2 Discover slice: chrome only (back circles, the Crate drawer's edge). No data, no rating logic. */
+/* UI2 Discover slice: chrome only (back circles, For You's more sheet and end card). No data, no rating logic. */
 (function () {
   'use strict';
   if (!document.documentElement.classList.contains('u2')) return;
@@ -15,31 +15,9 @@
     b.addEventListener('click', fn || home);
     host.insertBefore(b, host.firstChild);
   }
-  /* The Crate drawer: an edge hairline (tap or swipe left), a close circle and a People chip inside it. */
-  function drawer() {
-    var v = $('view-crate'); if (!v) return;
-    var h = document.createElement('button'); h.type = 'button'; h.className = 'u2-hair'; h.setAttribute('aria-label', 'Open Community');
-    h.addEventListener('click', function () { if (window.goToView) goToView('crate'); });
-    document.body.appendChild(h);
-    var x0 = null, y0 = 0;
-    document.addEventListener('touchstart', function (e) {
-      var t = e.touches[0];
-      x0 = (t.clientX > innerWidth - 26 && /^(foryou|choice)$/.test(document.body.dataset.section || '')) ? t.clientX : null; y0 = t.clientY;
-    }, { passive: true });
-    document.addEventListener('touchmove', function (e) {
-      if (x0 == null) return; var t = e.touches[0];
-      if (x0 - t.clientX > 56 && Math.abs(t.clientY - y0) < 60) { x0 = null; if (window.goToView) goToView('crate'); }
-    }, { passive: true });
-    var top = document.createElement('div'); top.className = 'u2-dtop';
-    top.innerHTML = '<span class="u2-sp"></span><button type="button" class="u2-chip">People</button>';
-    v.insertBefore(top, v.firstChild);
-    backCircle(top, 'Close Community', function () { if (window.navBack) navBack('foryou'); else if (window.goToView) goToView('foryou'); });
-    top.querySelector('.u2-chip').addEventListener('click', function () { if (window.goToView) goToView('people'); });
-    var tt = v.querySelector('.crate-sidebar-title:not(#crate-shortlist-block *)'); var sb = v.querySelectorAll('.crate-sidebar-title'); sb.forEach(function (n) { if (/Highest/.test(n.textContent)) n.textContent = 'Highest rated this week'; });
-    var h2 = v.querySelector('.section-head h2'); if (h2) h2.textContent = 'Community';
-    new MutationObserver(function () { document.body.classList.toggle('u2-drawer', !!v.style.display && v.style.display !== 'none'); })
-      .observe(v, { attributes: true, attributeFilter: ['style'] });
-  }
+  /* The Community drawer (edge hairline, right-edge swipe from For You and
+     Moments) is removed for good (1.0.2 final, owner: unwanted and buggy).
+     setMode sends any UI2 request for `crate` to For You. */
   /* For You "more" sheet: Save to shortlist / Not for me / Open album, all through handlers that already exist. */
   var IC = {
     mark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 3h12v18l-6-4.5L6 21z"/></svg>',
@@ -104,7 +82,6 @@
   }
   function init() {
     addMore();
-    drawer();
     backCircle(document.querySelector('#view-foryou .fy-tabs'));
     /* Moments is opened from a Home tile and had no way back but the tab bar
        (nav 1.01): a back row at the shared header geometry, above its hero. */

@@ -8408,7 +8408,7 @@ input, textarea, select, [contenteditable="true"],
 <link rel="stylesheet" href="/assets/discover.css?v=aln1212a">
 <link rel="stylesheet" href="/assets/social.css?v=aln1212a">
 <!-- Arcade friend challenges (1.0.2): loaded here, before the game scripts that register with it. -->
-<link rel="stylesheet" href="/assets/challenge.css?v=ac1213b">
+<link rel="stylesheet" href="/assets/challenge.css?v=ac1216x3">
 <script src="/assets/challenge.js?v=ac1215ff"></script>
 <link rel="stylesheet" href="/assets/liked.css?v=1">
 <link rel="stylesheet" href="/assets/crate.css?v=prf1216a">
@@ -8419,7 +8419,7 @@ input, textarea, select, [contenteditable="true"],
 <link rel="stylesheet" href="/assets/pro.css?v=7">
 <link rel="stylesheet" href="/assets/ios.css?v=dvf1215q">
 <link rel="stylesheet" href="/assets/ui2.css?v=pol1214a">
-<link rel="stylesheet" href="/assets/ui2-discover.css?v=rdx1215a">
+<link rel="stylesheet" href="/assets/ui2-discover.css?v=dx1216x3">
 <link rel="stylesheet" href="/assets/ui2-rate.css?v=uip1212b">
 <link rel="stylesheet" href="/assets/ui2-crate.css?v=prf1216a">
 <link rel="stylesheet" href="/assets/ui2-arcade.css?v=dvf1215q">
@@ -8432,7 +8432,7 @@ input, textarea, select, [contenteditable="true"],
 <link rel="stylesheet" href="/assets/songrush.css?v=akc1213a">
 <link rel="stylesheet" href="/assets/crossword.css?v=1">
 <link rel="stylesheet" href="/assets/arcade-skin.css?v=akc1213a">
-<link rel="stylesheet" href="/assets/ui2-you.css?v=nl1216a">
+<link rel="stylesheet" href="/assets/ui2-you.css?v=yc1216x3">
 <link rel="stylesheet" href="/assets/ui2-social.css?v=nolv1211">
 <link rel="stylesheet" href="/assets/ui2-polish.css?v=uiqa1215a">
 <link rel="stylesheet" href="/assets/ui2-nav.css?v=dvf1215q">
@@ -9452,7 +9452,7 @@ window.discAmt = function (n) {
       <div class="fy-seg" id="fy-seg">
         <button data-feed="you" class="active">Your mix</button>
         <button data-feed="pushed">Suggestions</button>
-        <button data-feed="import" hidden>Spotify</button>
+        <button data-feed="import">Spotify</button>
       </div>
       <button class="fy-refresh-btn" id="fy-refresh" type="button" aria-label="Refresh">
         <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M13.3 8A5.3 5.3 0 1 1 11.7 4.2"/><path d="M13.4 2.8v3.2h-3.2"/></svg>
@@ -13825,6 +13825,10 @@ function setMode(mode, fromCode) {
   if (mode === 'grooves') mode = 'people';
   // COLLECTION_RETIRED (1.0.2): the virtual record shelf is gone; anything that still asks for it lands on Ratings.
   if (mode === 'collection' && window.COLLECTION_RETIRED) mode = 'albums';
+  /* The Community drawer is gone from UI2 (1.0.2 final, owner): its edge swipe,
+     a saved history entry or an old link land on For You instead. The classic
+     web layout keeps Community as a Discover segment. */
+  if (mode === 'crate' && document.documentElement.classList.contains('u2')) mode = 'foryou';
   // An unknown destination must not hide every view or poison saved history.
   if (!views[mode]) return;
   /* fromCode: falsy = a new page (pushed, top); 'resume' = a place re-entered
@@ -27073,28 +27077,57 @@ document.querySelectorAll('[data-icon]').forEach(function (el) {
   // the whole WAL — every app_state blob included — on a loop while anybody is
   // subscribed, and that cost grows with total write volume, not with wars.
 
-  var _poll = null;
+  /* HOW FAST THE FIRST PLAYER HEARS (1.0.2 final). It was one read every 15 s,
+     so whoever sealed first saw the result 0 to 15 s after the other player,
+     who has it straight from their own submit. Now a status-only read every
+     2 s while the waiting pane is open (the first three minutes: both players
+     are usually in the war together), then every 6 s to ten minutes, then 15 s;
+     an immediate read when the app comes back to the front; nothing while it
+     is hidden or once the pane closes. A resolved status fetches the full row,
+     the same `bid_wars` row openWar reads and bid_war_submit returns, so both
+     players render the one authoritative result. Still no Realtime (above). */
+  var _poll = null, _pollAt = 0, _pollBusy = false;
 
-  // Only runs while a war of ours is genuinely mid-flight.
+  // Only runs while a war of ours is genuinely mid-flight and on screen.
+  function waitingOpen() {
+    var m = document.getElementById('war-modal'), p = document.getElementById('war-waiting');
+    return !!(m && m.classList.contains('open') && p && p.style.display !== 'none');
+  }
+  async function pollOnce() {
+    if (!_war || _war.status !== 'pending' || !waitingOpen()) { stopPoll(); return; }
+    if (_pollBusy || document.hidden) return;
+    _pollBusy = true;
+    var id = _war.id;
+    try {
+      var r = await sb().from('bid_wars').select('status').eq('id', id).single();
+      if (!(r && r.data && r.data.status === 'resolved')) return;
+      var full = await sb().from('bid_wars').select('*').eq('id', id).single();
+      var w = full && full.data;
+      if (!w || w.status !== 'resolved' || !_war || _war.id !== id || !waitingOpen()) return;
+      stopPoll();
+      _war = w;
+      await loadProfiles([other(w)]);
+      showReveal(w);
+      markWarRevealSeen(w.id);
+      renderWars();
+    } catch (e) {} finally { _pollBusy = false; }
+  }
+  function pollTick() {
+    _poll = null;
+    if (!_pollAt) return;
+    var age = Date.now() - _pollAt;
+    pollOnce().then(function () {
+      if (!_pollAt) return;
+      _poll = setTimeout(pollTick, age < 180000 ? 2000 : age < 600000 ? 6000 : 15000);
+    });
+  }
   function startPoll() {
     stopPoll();
-    _poll = setInterval(async function () {
-      if (!_war || _war.status !== 'pending') { stopPoll(); return; }
-      try {
-        var r = await sb().from('bid_wars').select('*').eq('id', _war.id).single();
-        var w = r && r.data;
-        if (w && w.status === 'resolved') {
-          stopPoll();
-          _war = w;
-          await loadProfiles([other(w)]);
-          showReveal(w);
-          markWarRevealSeen(w.id);
-          renderWars();
-        }
-      } catch (e) {}
-    }, 15000);
+    _pollAt = Date.now();
+    _poll = setTimeout(pollTick, 2000);
   }
-  function stopPoll() { if (_poll) { clearInterval(_poll); _poll = null; } }
+  function stopPoll() { if (_poll) { clearTimeout(_poll); _poll = null; } _pollAt = 0; }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && _pollAt) pollOnce(); });
 
   // ---- the board ----------------------------------------------------------
 
@@ -27437,11 +27470,10 @@ document.querySelectorAll('[data-icon]').forEach(function (el) {
       var line = '';
       if (paid != null) {
         line = Number(paid) > 0
-          ? '+' + Number(paid).toLocaleString('en-GB') + ' Discs' +
-              (oc === 'lost' ? ' for turning up' : '')
+          ? '+' + Number(paid).toLocaleString('en-GB') + ' Discs'
           : 'No Discs — that’s your three wars for today';
       }
-      verdict.innerHTML = (oc === 'won' ? 'You win' : (oc === 'lost' ? nameOf(other(w)) + ' took it' : 'Dead even')) +
+      verdict.innerHTML = (oc === 'won' ? 'You win' : (oc === 'lost' ? nameOf(other(w)) + ' wins' : 'Dead even')) +
         (line ? '<small>' + line + '</small>' : '');
       verdict.classList.add('in');
       if (window.Wallet && Wallet.refresh) Wallet.refresh();
@@ -37884,52 +37916,98 @@ window.COLLECTION_RETIRED = true;
 
   /* Opt-in trace for scripts/perf/apple-live.mjs (window.__fyTraceOn); costs nothing otherwise. */
   function fyTrace(ev) { if (window.__fyTraceOn) { (window.__fyLog = window.__fyLog || []).push(Object.assign({ t: Math.round(performance.now()) }, ev)); if (window.__fyLog.length > 400) window.__fyLog.shift(); } }
-  /* YOUR SPOTIFY SONGS, ON THIS FEED (1.0.2 final, owner). Rating what the
-     Spotify import brought in is this feed with a different source: the same
-     card, sleeve, light, slider, commit and playback. Only the dealing differs:
-     the songs come in Your music's order (assets/you.js), never ranked, never
-     stashed, never marked seen or shown (the personal feed's maps are its
-     own). Each card's tracklist is fetched before it is dealt, so its clip is
-     its own recording (clipFor/trackFor, by recording id) and its sleeve is
-     the catalogue's (box.art under Apple rights). */
-  var _importSrc = [], _importAt = 0;
-  async function importCards(count) {
-    var picked = [];
-    while (picked.length < count && _importAt < _importSrc.length) {
-      var x = _importSrc[_importAt++];
-      if (!x || !x.name || !x.artist) continue;
-      var k = songKey(x.artist, x.name);
-      if (_used[k] || isRated({ skey: k, title: x.name, artist: x.artist, id: x.id })) continue;
-      _used[k] = true;
-      /* The recording id decides the clip only in the catalogue it came from:
-         a library imported on the website carries Deezer ids, and under Apple
-         rights the tracklist is Apple's (am…), so the id would match nothing.
-         Another catalogue's id is dropped and the unique exact title decides. */
-      var rid = x.id ? String(x.id) : '';
-      if ((window.Rights && Rights.ON) ? !/^am\d+$/.test(rid) : !/^\d+$/.test(rid)) rid = '';
-      picked.push({
-        key: String(x.id), skey: k, title: x.name, artist: x.artist, artistId: '',
-        albumId: x.albumId ? String(x.albumId) : '', albumName: x.album || '', art: x.art || '', year: '',
-        tid: rid, clip: null, link: '',
-        why: x.why || (x.liked ? 'Liked on Spotify' : x.plays ? 'Played ' + Number(x.plays).toLocaleString('en-GB') + (x.plays === 1 ? ' time' : ' times') : 'From your Spotify'),
-        pool: 'import'
-      });
+  /* YOUR SPOTIFY SONGS: A SECTION OF THIS FEED (1.0.2 final, owner). Rating
+     what the Spotify import brought in is this feed with a different source:
+     the same card, sleeve, light, slider, commit and playback. Only the
+     dealing differs: the songs come in Your music's order (assets/you.js,
+     YouUI.spotifySongs), never ranked, never stashed, never marked seen or
+     shown (the personal feed's maps are its own).
+
+     A CARD IS DEALT ONLY WHEN IT IS WHOLE. On the build 8 iPhone the section
+     scrolled itself through blank sleeves in silence: cards were painted
+     before their album was looked up, so a song whose album was unknown (or
+     whose tracklist did not hold it) had no clip and no sleeve, and the
+     no-clip auto-advance moved on every 1.3 s. Now each song is resolved
+     first (its own album's tracklist, by the import's album; failing that,
+     the catalogue names the song's album and that album's tracklist is
+     read), and dealt only with its own recording and a sleeve. One that
+     cannot be resolved is left out, never shown blank. Under Apple rights the
+     sleeve is Apple's (box.art); a website import's Deezer ids never reach
+     Apple (only am… ids are sent, see albumTracksFetch). */
+  var _importSrc = [], _importAt = 0, _importHanded = false, _importAny = true, _importMiss = 0;
+  function importFold(x) { return String(x || '').normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim(); }
+  function importKey(name, artist) { return 'n:' + importFold(artist) + '|' + importFold(name); }
+  function withTimeout(p, ms) { return Promise.race([p, new Promise(function (ok) { setTimeout(function () { ok(null); }, ms); })]); }
+  async function importSource() {
+    if (_importHanded) { _importHanded = false; return; }   // Your music handed its queue over (openImport)
+    var got = null;
+    try { got = window.YouUI && YouUI.spotifySongs ? await YouUI.spotifySongs() : null; } catch (e) { got = null; }
+    _importAny = !!(got && got.any);
+    _importSrc = (got && got.songs) || [];
+  }
+  async function resolveImport(c, lane) {
+    var fill = function (box) {
+      if (!box) return false;
+      var hit = trackFor(box.all || box.list, c);
+      if (!hit || !hit.preview) return false;
+      c.clip = { url: hit.preview, ms: hit.ms || 30000 };
+      if (!c.tid && hit.id) c.tid = String(hit.id);
+      if (hit.link) c.link = hit.link;
+      if (box.art && ((window.Rights && Rights.ON) || !c.art)) c.art = box.art;
+      return true;
+    };
+    // 1. The album the import matched it to.
+    if (c.albumName) {
+      c.albKey = c.albumId || importKey(c.albumName, c.artist);
+      var box = await withTimeout(albumTracks({ id: c.albKey, name: c.albumName, artist: c.artist }, lane).catch(function () { return null; }), 10000);
+      if (fill(box)) return !!c.art;
     }
-    /* The first card's tracklist is waited for (its clip and sleeve); the rest
-       fill in behind it, so one slow record (a name search under Apple rights)
-       never holds the page. A card reached first asks clipFor() itself. */
-    var tok = _feedTok;
-    var jobs = picked.map(function (c, n) {
-      if (!c.albumId || !c.albumName) return null;
-      return albumTracks({ id: c.albumId, name: c.albumName, artist: c.artist }, n ? 'normal' : 'high').then(function (box) {
-        if (!box || tok !== _feedTok) return;
-        var hit = trackFor(box.all || box.list, c);
-        if (hit && hit.preview && !c.clip) c.clip = { url: hit.preview, ms: hit.ms || 30000 };
-        if (hit && hit.link) c.link = hit.link;
-        if (box.art && ((window.Rights && Rights.ON) || !c.art)) c.art = box.art;
-      }).catch(function () {});
-    });
-    if (jobs[0]) await jobs[0];
+    // 2. The catalogue names the song's album; its own tracklist then decides the clip.
+    var j = null;
+    try {
+      var r = await withTimeout(fetch(((window.Native && Native.api) || '') + '/api/preview?artist=' + encodeURIComponent(c.artist) + '&track=' + encodeURIComponent(c.title),
+        { priority: lane === 'high' ? 'high' : 'normal', vinallTag: 'fy' }), 10000);
+      j = r && r.ok ? await r.json() : null;
+    } catch (e) { j = null; }
+    var alb = j && j.album;
+    if (!alb || importFold(alb) === importFold(c.albumName)) return false;
+    c.albumName = alb; c.albumId = ''; c.albKey = importKey(alb, c.artist);
+    var box2 = await withTimeout(albumTracks({ id: c.albKey, name: alb, artist: c.artist }, lane).catch(function () { return null; }), 10000);
+    return fill(box2) && !!c.art;
+  }
+  async function importCards(count) {
+    var picked = [], tok = _feedTok;
+    while (picked.length < count && _importAt < _importSrc.length) {
+      // Three at a time, in queue order: Apple allows a device about twenty calls a minute.
+      var round = [];
+      while (round.length < 3 && _importAt < _importSrc.length) {
+        var x = _importSrc[_importAt++];
+        if (!x || !x.name || !x.artist) continue;
+        var k = songKey(x.artist, x.name);
+        if (_used[k] || isRated({ skey: k, title: x.name, artist: x.artist, id: x.id })) continue;
+        _used[k] = true;
+        /* The recording id decides the clip only in the catalogue it came from:
+           a library imported on the website carries Deezer ids, and under Apple
+           rights the tracklist is Apple's (am…), so the id would match nothing.
+           Another catalogue's id is dropped and the unique exact title decides. */
+        var rid = x.id ? String(x.id) : '';
+        if ((window.Rights && Rights.ON) ? !/^am\d+$/.test(rid) : !/^\d+$/.test(rid)) rid = '';
+        var aid = x.albumId ? String(x.albumId) : '';
+        if ((window.Rights && Rights.ON) && aid && !/^am\d+$/.test(aid)) aid = '';   // a Deezer album id is never sent to Apple, nor kept as the rating's album
+        round.push({
+          key: String(x.id || k), skey: k, title: x.name, artist: x.artist, artistId: '',
+          albumId: aid, albumName: x.album || '', art: (window.Rights && Rights.ON) ? '' : (x.art || ''), year: '',
+          tid: rid, clip: null, link: '',
+          why: x.why || (x.liked ? 'Liked on Spotify' : x.plays ? 'Played ' + Number(x.plays).toLocaleString('en-GB') + (x.plays === 1 ? ' time' : ' times') : 'From your Spotify'),
+          pool: 'import'
+        });
+      }
+      if (!round.length) break;
+      var lane = picked.length || _items.length ? 'normal' : 'high';
+      var ok = await Promise.all(round.map(function (c) { return resolveImport(c, lane).catch(function () { return false; }); }));
+      if (tok !== _feedTok) return [];
+      round.forEach(function (c, n) { if (ok[n]) picked.push(c); else _importMiss++; });
+    }
     return picked;
   }
 
@@ -38152,8 +38230,8 @@ window.COLLECTION_RETIRED = true;
     return near.length === 1 ? near[0] : null;
   }
   async function clipFor(c, fresh) {
-    if (!c || !c.albumId || !c.albumName) return null;
-    var alb = { id: c.albumId, name: c.albumName, artist: c.artist, artistId: c.artistId || '' };
+    if (!c || !(c.albKey || c.albumId) || !c.albumName) return null;
+    var alb = { id: c.albKey || c.albumId, name: c.albumName, artist: c.artist, artistId: c.artistId || '' };
     var box = null;
     try { box = fresh ? await albumTracksFetch(alb, 'high', true) : await albumTracks(alb, 'high'); } catch (e) { box = null; }
     var hit = box && trackFor(box.all || box.list, c);
@@ -38219,7 +38297,8 @@ window.COLLECTION_RETIRED = true;
            something; three in a row means the network, not the song, so it
            stops and leaves the message up. */
         var mark = _tok;
-        if (_autoSkips < 3) setTimeout(function () {
+        // Never on the Spotify section: its cards are dealt whole, and moving on by itself there read as the feed running away.
+        if (_autoSkips < 3 && c.pool !== 'import') setTimeout(function () {
           var h = el('fy-feed'), here = h && h.children[Math.round(h.scrollTop / Math.max(1, h.clientHeight))];
           if (mark !== _tok || !here || +here.dataset.i !== i || document.hidden || document.body.dataset.section !== 'foryou' || document.querySelector('.modal.open')) return;
           _autoSkips++; navigatePost(1);
@@ -38893,7 +38972,7 @@ window.COLLECTION_RETIRED = true;
       _items = []; _tracks = {}; _used = {}; _lastArtist = ""; _recent = []; _mixAt = 0; _mixTaken = 0; _widen = 0; _expSeen = {};
       _ctx = buildContext();
       _pools = localPools(_ctx);
-      if (_feed === 'import') _importAt = 0;   // rated ones are skipped as they are dealt
+      if (_feed === 'import') { _importAt = 0; _importMiss = 0; await importSource(); if (mine !== _feedTok) return; }   // rated ones are skipped as they are dealt
       /* PAINT FIRST, BUILD BEHIND. Cards this account was dealt last time and
          never reached are on screen in the same frame as the press; the pools
          and the top-up carry on under them. See takeStash(). */
@@ -38976,8 +39055,20 @@ window.COLLECTION_RETIRED = true;
            thing the person reading it can personally fix. */
         var offline = (_feed !== 'pushed' && _catFail > 0) || late;
         if (offline && window.reportIssue) reportIssue('foryou empty after catalogue failures', { failed: _catFail });
+        if (_feed === 'import' && !_importAny) {
+          host.innerHTML = '<div class="empty fy-sp-empty" data-fy-sp-prompt><span class="emoji">' + (window.ICONS ? ICONS.sparkle : '') + '</span>' +
+            '<h3>Rate your Spotify songs</h3><p>Import your Spotify data and the songs you play and like are dealt here, one card at a time: play each one, drag to score.</p>' +
+            '<button class="btn-primary" type="button" data-fy-sp-import>Import from Spotify</button></div>';
+          var spb = host.querySelector('[data-fy-sp-import]');
+          if (spb) spb.addEventListener('click', function () { if (window.buzz) buzz('tap'); if (window.SpotifyBridge && SpotifyBridge.open) SpotifyBridge.open('intro'); });
+          _built = true; return;
+        }
         host.innerHTML = '<div class="empty"><span class="emoji">' + (window.ICONS ? ICONS.sparkle : '') + '</span>' +
-          (_feed === 'import'
+          (_feed === 'import' && !_importSrc.length
+            ? '<h3>All your Spotify songs are rated</h3><p>Everything left from your import is rated or skipped for now.</p>'
+            : _feed === 'import' && _importMiss
+            ? '<h3>Nothing to play just now</h3><p>The songs left from your import couldn’t be found in the music catalogue just now.</p><button class="btn-primary" type="button" data-fy-retry>Try again</button>'
+            : _feed === 'import'
             ? '<h3>All your Spotify songs are rated</h3><p>Everything left from your import is rated or skipped for now.</p>'
             : _feed === 'pushed' && !offline
             ? '<h3>Nothing pushed yet</h3>'
@@ -39020,8 +39111,7 @@ window.COLLECTION_RETIRED = true;
        instead. The threshold is measured from when leave() actually ran, not
        from anything guessed at render time. */
     if (!force && _leftAt && (Date.now() - _leftAt > 15 * 60000)) force = true;
-    // The Spotify source is a visit: away for more than two minutes, the tab is Your mix again.
-    if (_feed === 'import' && _leftAt && (Date.now() - _leftAt > 2 * 60000)) { _leftAt = 0; _onFeed = true; setFeed('you'); return; }
+    // The Spotify section is a section (1.0.2 final): it stays until another pill is chosen.
     // A feed built for another account (or before signing in) is not this one's.
     if (_built && _owner !== ownerId()) force = true;
     _leftAt = 0; _onFeed = true; clearTimeout(_fresh);
@@ -39115,26 +39205,39 @@ window.COLLECTION_RETIRED = true;
      a record served under Suggestions can never come back under For You —
      which is the hard rule, and would be the first thing a second engine
      broke. */
+  function paintSeg(which) {
+    var seg = el('fy-seg');
+    if (seg) seg.querySelectorAll('button').forEach(function (b) {
+      b.classList.toggle('active', b.dataset.feed === which);
+      b.setAttribute('aria-pressed', b.dataset.feed === which ? 'true' : 'false');
+    });
+  }
   function setFeed(which, again) {
     which = which === 'pushed' ? 'pushed' : which === 'import' ? 'import' : 'you';
     if (which === _feed && !again) return;
     _feed = which;
-    var seg = el('fy-seg');
-    if (seg) seg.querySelectorAll('button').forEach(function (b) {
-      b.classList.toggle('active', b.dataset.feed === which);
-      // Three pills, refresh and Push do not fit a 375px phone: while the Spotify source shows it takes Suggestions' place.
-      if (b.dataset.feed === 'import') b.hidden = which !== 'import';
-      if (b.dataset.feed === 'pushed') b.hidden = which === 'import';
-    });
+    paintSeg(which);
     build(true);
+  }
+  /* A section opened from elsewhere (the You banner, Your music): the section
+     is chosen before the page shows, so the feed that was on screen is never
+     painted under the new pill, and a build of it still in flight is dropped
+     (its token moves on) for this one. */
+  function openSection(which, force) {
+    which = which === 'pushed' ? 'pushed' : which === 'import' ? 'import' : 'you';
+    if (which !== _feed || force) {
+      _feed = which; paintSeg(which); _built = false;
+      if (_busy || _topping) { _feedTok++; _rebuild = true; }
+    }
+    if (document.body.dataset.section !== 'foryou' && window.setMode) setMode('foryou');
+    if (!_built && !_busy && !_topping) build(true);
   }
   /* Your music's songs on this feed (assets/you.js). `list`: its queue, in its
      order ({id, name, artist, album, albumId, art, liked, plays}). */
   function openImport(list) {
     _importSrc = (list || []).filter(function (x) { return x && x.kind !== 'album'; });
-    _importAt = 0;
-    if (window.setMode) setMode('foryou');
-    setFeed('import', true);
+    _importAt = 0; _importHanded = true; _importAny = true;
+    openSection('import', true);
   }
 
   /* How many pushes are left today, straight from the server. Asked rather
@@ -39228,10 +39331,24 @@ window.COLLECTION_RETIRED = true;
     var host = el('fy-feed');
     if (host) wire(host);
     var seg = el('fy-seg');
+    /* Three sections, Push and a back circle fill a 375pt row, so UI2 has no
+       refresh circle (1.0.2 final, owner): tapping the pill you are already
+       on rebuilds that section, the iOS tab pattern. */
+    var _segAt = 0;
     if (seg) seg.addEventListener('click', function (e) {
       var b = e.target.closest('button[data-feed]');
-      if (b) setFeed(b.dataset.feed);
+      if (!b) return;
+      if (b.dataset.feed === _feed) {
+        if (Date.now() - _segAt < 600) return;
+        _segAt = Date.now();
+        if (window.buzz) buzz('tap');
+        build(true);
+        return;
+      }
+      setFeed(b.dataset.feed);
     });
+    // A Spotify import finishing under this section deals its songs straight away.
+    window.addEventListener('vinall:spotify-imported', function () { if (_feed === 'import') { _built = false; if (document.body.dataset.section === 'foryou') build(true); } });
     var pb = el('fy-push');
     // A press you can feel on the phone, like refresh beside it (a haptic, not one of the five sounds).
     if (pb) pb.addEventListener('click', function () { if (window.buzz && !pb.disabled) buzz('tap'); pushFlow(); });
@@ -39275,7 +39392,7 @@ window.COLLECTION_RETIRED = true;
 
   window.ForYou = {
     render: render, build: build, leave: leave, stop: stopAll, topUp: topUp, refit: refit,
-    setFeed: setFeed, openImport: openImport, feed: function () { return _feed; }, push: doPush, quota: paintQuota, item: function (i) { return _items[i]; },
+    setFeed: setFeed, openSection: openSection, openImport: openImport, feed: function () { return _feed; }, push: doPush, quota: paintQuota, item: function (i) { return _items[i]; },
     SIGNALS: SIGNALS, MIX: MIX, rank: rank, explain: explain,
     /* For tuning from the console. A ranking you cannot read is one you cannot
        fix: `ForYou.why(3)` names the pool the song came from and, for a
@@ -41455,6 +41572,7 @@ window.COLLECTION_RETIRED = true;
     sum.covers = J.items.map(got).filter(function (m) { return m && m.art; }).slice(0, 9).map(function (m) { return m.art; });
     sum.unmatched = J.items.filter(function (it) { return !got(it); }).slice(0, 200).map(function (it) { return { a: it.a, t: it.t || it.b, failed: !!(J.res[it.u] && J.res[it.u].failed) }; });
     patch({ lists: lists, imported: imported, importedAt: now, summary: sum, job: null, progress: null });
+    try { window.dispatchEvent(new CustomEvent('vinall:spotify-imported')); } catch (e) {}
     if (window.track) track('spotify_import_done', { liked: sum.liked, albums: sum.albums, lists: sum.lists, none: sum.none });
     if (window.buzz) buzz('big');
     if (window.renderProfile && window.currentMode === 'profile') renderProfile();
@@ -41814,8 +41932,8 @@ window.COLLECTION_RETIRED = true;
 
 </body>
 <script src="/assets/interactions.js?v=6"></script>
-<script src="/assets/stats-core.js?v=you1212b"></script><script src="/assets/about-stats.js?v=uiqa1215a"></script><script src="/assets/you.js?v=ff1216a"></script>
-<script src="/assets/you-dash.js?v=rdx1215a"></script>
+<script src="/assets/stats-core.js?v=you1212b"></script><script src="/assets/about-stats.js?v=uiqa1215a"></script><script src="/assets/you.js?v=yu1216x3"></script>
+<script src="/assets/you-dash.js?v=yd1216x3"></script>
 <script src="/assets/favourites.js?v=4cal1211"></script>
 <script src="/assets/cal/cal.js?v=cf1216b"></script>
 <script src="/assets/glow.js?v=glw1212a"></script>
@@ -41848,7 +41966,7 @@ window.COLLECTION_RETIRED = true;
 <script src="/assets/nav-glass.js?v=16"></script>
 <script src="/assets/vx-shell.js?v=pptptuet"></script>
 <script src="/assets/ui2.js?v=homeicon1212"></script>
-<script src="/assets/ui2-discover.js?v=uip1212a"></script>
+<script src="/assets/ui2-discover.js?v=dx1216x3"></script>
 <script src="/assets/ui2-crate.js?v=nl1216a"></script>
 <script src="/assets/arcade-kit.js?v=ak1213a"></script>
 <script src="/assets/timemachine.js?v=tm1215ff"></script>

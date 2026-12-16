@@ -49,10 +49,14 @@ test('Spotify songs open on the For You card itself, with their own clip, and st
   expect(await page.evaluate(() => ForYou.feed())).toBe('import');
   await expect(page.locator('#fy-seg button[data-feed="import"]')).toBeVisible();
   await expect(page.locator('#fy-seg button[data-feed="import"]')).toHaveClass(/active/);
-  const row = await page.evaluate(() => { const r = s => document.querySelector(s).getBoundingClientRect();
-    return { segRight: Math.round(r('#fy-seg').right), refreshLeft: Math.round(r('#fy-refresh').left), pushRight: Math.round(r('#fy-push').right), w: innerWidth }; });
-  expect(row.segRight).toBeLessThanOrEqual(row.refreshLeft);
+  // 1.0.2 final (owner): three pills and Push in one row; no refresh circle in UI2 (tapping the active pill refreshes).
+  const row = await page.evaluate(() => { const r = s => document.querySelector(s).getBoundingClientRect(), seg = document.querySelector('#fy-seg');
+    return { segRight: Math.round(r('#fy-seg').right), pushLeft: Math.round(r('#fy-push').left), pushRight: Math.round(r('#fy-push').right), w: innerWidth,
+      clipped: seg.scrollWidth > seg.clientWidth + 1, refresh: getComputedStyle(document.querySelector('#fy-refresh')).display }; });
+  expect(row.segRight).toBeLessThanOrEqual(row.pushLeft);
   expect(row.pushRight).toBeLessThanOrEqual(row.w);
+  expect(row.clipped).toBe(false);
+  if (process.env.UI2 === '1') expect(row.refresh).toBe('none');
   if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/fy-import-375.png' });
   const card = await page.evaluate(() => {
     const c = document.querySelector('#fy-feed .fy-card[data-i="0"]'), it = ForYou.item(0);
@@ -64,9 +68,10 @@ test('Spotify songs open on the For You card itself, with their own clip, and st
   const after = await page.evaluate(() => Object.keys(localStorage).filter(k => /seen|shown|stash/i.test(k)).map(k => k + '=' + localStorage.getItem(k)).sort());
   const changed = after.filter(x => before.indexOf(x) < 0).join('\n');
   for (const s of src) expect(changed).not.toContain(s.name.toLowerCase().replace(/[^a-z0-9]+/g, ''));
-  // Your mix is one tap away, and the Spotify pill goes with the source.
+  // Your mix is one tap away, and Spotify stays as a section of its own (1.0.2 final).
   await page.locator('#fy-seg button[data-feed="you"]').click();
-  await expect(page.locator('#fy-seg button[data-feed="import"]')).toBeHidden();
+  await expect(page.locator('#fy-seg button[data-feed="import"]')).toBeVisible();
+  await expect(page.locator('#fy-seg button[data-feed="pushed"]')).toBeVisible();
 });
 
 test('Suggestions paints from the suggestions read while the discovery half is still out', async ({ page }) => {
@@ -139,7 +144,8 @@ test.describe('under Apple rights', () => {
     await start(page);
     await page.evaluate(dz => ForYou.openImport([{ kind: 'song', id: '3135556', name: 'Nikes', artist: 'Frank Ocean', album: 'Blonde', albumId: 'am111', art: dz }]), DZ);
     await expect.poll(() => page.evaluate(() => { const c = ForYou.item(0); return c && c.pool === 'import' && c.clip && c.clip.url; }), { timeout: 10000 }).toBe('https://audio-ssl.itunes.apple.com/p.m4a');
-    expect(await page.evaluate(() => ForYou.item(0).tid)).toBe('');
+    // The Deezer id never decides; the Apple recording the exact title found in its own album is pinned (1.0.2 final).
+    expect(await page.evaluate(() => ForYou.item(0).tid)).toBe('am9001');
     await expect(page.locator('#fy-feed .fy-card[data-i="0"] img.fy-main')).toHaveAttribute('src', /mzstatic\.com/);
   });
 });
