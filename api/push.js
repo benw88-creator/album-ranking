@@ -93,39 +93,53 @@ export function compose(n) {
 }
 
 function composeType(n, d, who, it, album, albumUrl) {
+  // 1.0.2 final (owner): the title is a short label that fits one line on any
+  // iPhone (~30 characters before iOS cuts it); who, the record, the artist and
+  // the details go in the body, which wraps to four lines. Names never sit in
+  // the title, so a long username or record name cannot push the point off it.
+  const rec = (x) => (x.name || 'a record') + (x.artist ? ' by ' + x.artist : '');
+  const game = GAME_NAMES[d.game] || 'the Arcade';
+  const via = n.id ? '/?notif=' + encodeURIComponent(n.id) : '/';
   switch (n.type) {
-    case 'follow': return { title: who + ' followed you', url: '/?u=' + encodeURIComponent(n.actor_id || '') };
+    case 'follow': return { title: 'New follower', body: who + ' followed you.', url: '/?u=' + encodeURIComponent(n.actor_id || '') };
     // Social 1.0.2: the note is one of a fixed set (no free text: DMs were
     // removed for child safety), mirrored in assets/social.js NOTES.
-    case 'suggestion': return { title: who + ' recommended ' + (it.name || 'something'), body: [it.artist, NOTES[d.note]].filter(Boolean).join(' · '), url: n.id ? '/?notif=' + encodeURIComponent(n.id) : '/' };
-    case 'rate_ask': return { title: who + ' wants your verdict', body: (it.name || 'a record') + (it.artist ? ' · ' + it.artist : ''), url: n.id ? '/?notif=' + encodeURIComponent(n.id) : '/' };
-    case 'rate_done': return { title: who + ' gave ' + (it.name || 'it') + ' ' + n0(d.score) + (d.kind === 'song' ? '/10' : '/100'), body: d.ask_kind === 'reco' ? 'You recommended it.' : 'You asked for their verdict.', url: n.id ? '/?notif=' + encodeURIComponent(n.id) : '/' };
+    case 'suggestion': return d.kind === 'list'
+      ? { title: 'New recommendation', body: who + ' shared a list with you' + (it.name ? ': ' + it.name : '') + '.', url: via }
+      : { title: 'New recommendation', body: who + ' recommended ' + rec(it) + '.' + (NOTES[d.note] ? ' “' + NOTES[d.note] + '”' : ''), url: via };
+    case 'rate_ask': return { title: 'Your verdict, please', body: who + ' wants your verdict on ' + rec(it) + '.', url: via };
+    case 'rate_done': return {
+      title: d.ask_kind === 'reco' ? 'Recommendation rated' : 'Verdict in',
+      body: who + ' gave ' + (it.name || 'it') + ' ' + n0(d.score) + (d.kind === 'song' ? '/10' : '/100') + '.', url: via };
     case 'rated_too': return {
-      title: who + ' gave ' + (album.name || 'a record') + ' ' + n0(d.score),
-      body: d.yours != null ? 'You gave it ' + n0(d.yours) + '.' : (album.artist || ''),
+      title: 'You both rated this',
+      body: who + ' gave ' + rec(album) + ' ' + n0(d.score) + '.' + (d.yours != null ? ' You gave it ' + n0(d.yours) + '.' : ''),
       url: albumUrl + '#reviews', image: safeArt(album.art) || undefined };
-    case 'review_like': return { title: who + ' liked your review', body: album.name ? album.name + (album.artist ? ' · ' + album.artist : '') : '', url: albumUrl + '#reviews' };
-    case 'blitz_challenge': return { title: who + ' challenged you to Cover Fire', url: '/' };
-    case 'blitz_turn': return { title: who + ' scored ' + (d.score || 0) + ' in Cover Fire', body: 'Your go.', url: '/' };
-    case 'blitz_result': return { title: d.outcome === 'won' ? 'You beat ' + who + ' at Cover Fire' : d.outcome === 'lost' ? who + ' beat you at Cover Fire' : 'You and ' + who + ' tied at Cover Fire', url: '/' };
+    case 'review_like': return { title: 'Review liked', body: who + ' liked your review of ' + rec(album) + '.', url: albumUrl + '#reviews' };
+    case 'blitz_challenge': return { title: 'Cover Fire challenge', body: who + ' challenged you to Cover Fire.', url: '/' };
+    case 'blitz_turn': return { title: 'Your turn', body: who + ' scored ' + n0(d.score) + ' in Cover Fire. Your go.', url: '/' };
+    case 'blitz_result': return { title: 'Cover Fire result', body: d.outcome === 'won' ? 'You beat ' + who + '.' : d.outcome === 'lost' ? who + ' beat you.' : 'You and ' + who + ' tied.', url: '/' };
     // 1.0.2 friend challenges: the link opens that challenge in the Arcade.
-    case 'arcade_challenge': return { title: who + ' challenged you to ' + (GAME_NAMES[d.game] || 'a game'), body: d.label && d.game !== 'higherlower' ? d.label + ' · 72 hours to play' : '72 hours to play', url: '/' };
-    case 'arcade_turn': return { title: who + ' has played ' + (GAME_NAMES[d.game] || 'your challenge'), body: 'Your go.', url: '/' };
-    case 'arcade_result': return { title: d.outcome === 'won' ? 'You beat ' + who + ' at ' + (GAME_NAMES[d.game] || 'the Arcade') : d.outcome === 'lost' ? who + ' beat you at ' + (GAME_NAMES[d.game] || 'the Arcade') : 'You and ' + who + ' tied at ' + (GAME_NAMES[d.game] || 'the Arcade'), body: n0(d.mine) + ' to ' + n0(d.theirs) + '.', url: '/' };
-    case 'bid_war_challenge': return { title: who + ' challenged you to a Search Snipe', url: '/' };
-    case 'bid_war_turn': return { title: who + ' has played', body: 'Your move.', url: '/' };
-    case 'bid_war_result': return { title: d.outcome === 'won' ? 'You won your Search Snipe with ' + who : d.outcome === 'lost' ? who + ' won your Search Snipe' : 'Your Search Snipe with ' + who + ' ended level', url: '/' };
-    case 'report_update': return { title: d.outcome === 'actioned' ? 'We took action on your report' : 'We reviewed your report and left it up', url: '/' };
-    case 'content_removed': return { title: 'A moderator removed something you posted', body: d.note || 'To appeal, email vinall.support@gmail.com', url: '/' };
+    case 'arcade_challenge': return { title: 'New challenge',
+      body: who + ' challenged you to ' + (GAME_NAMES[d.game] || 'a game') + (d.label && d.game !== 'higherlower' ? ' (' + d.label + ')' : '') + '. 72 hours to play.', url: '/' };
+    case 'arcade_turn': return { title: 'Your turn', body: who + ' has played ' + game + '. Your go.', url: '/' };
+    case 'arcade_result': return { title: 'Challenge result',
+      body: d.outcome === 'won' ? 'You beat ' + who + ' at ' + game + ', ' + n0(d.mine) + ' to ' + n0(d.theirs) + '.'
+          : d.outcome === 'lost' ? who + ' beat you at ' + game + ', ' + n0(d.theirs) + ' to ' + n0(d.mine) + '.'
+          : 'You and ' + who + ' tied at ' + game + ', ' + n0(d.mine) + ' each.', url: '/' };
+    case 'bid_war_challenge': return { title: 'Search Snipe challenge', body: who + ' challenged you to a Search Snipe.', url: '/' };
+    case 'bid_war_turn': return { title: 'Your turn', body: who + ' has played your Search Snipe. Your move.', url: '/' };
+    case 'bid_war_result': return { title: 'Search Snipe result', body: d.outcome === 'won' ? 'You beat ' + who + '.' : d.outcome === 'lost' ? who + ' beat you.' : 'You and ' + who + ' ended level.', url: '/' };
+    case 'report_update': return { title: 'Report reviewed', body: d.outcome === 'actioned' ? 'Thanks for your report. We took action.' : 'Thanks for your report. We reviewed it and left it up.', url: '/' };
+    case 'content_removed': return { title: 'Post removed', body: 'A moderator removed something you posted.' + (d.note ? ' ' + d.note : '') + ' To appeal, email vinall.support@gmail.com.', url: '/' };
     case 'report_new': return { title: 'New report to review', body: d.reason || '', url: '/?u=' + encodeURIComponent(n.user_id || '') };
-    case 'score_beaten': return {
-      title: who + ' beat your ' + (GAME_NAMES[d.game] || 'Arcade') + ' score',
-      body: n0(d.score) + ' to your ' + n0(d.yours) + (d.artist_label ? ' · ' + d.artist_label : '') + '.', url: '/' };
-    case 'reach_paid': return { title: 'A friend joined with your code', body: '+' + n0(d.award) + ' Discs.', url: '/' };
+    case 'score_beaten': return { title: 'Score beaten',
+      body: who + ' beat your ' + (GAME_NAMES[d.game] || 'Arcade') + ' score' + (d.artist_label ? ' for ' + d.artist_label : '') + ', ' + n0(d.score) + ' to your ' + n0(d.yours) + '.', url: '/' };
+    case 'reach_paid': return { title: 'Reach reward', body: 'A friend joined with your code. +' + n0(d.award) + ' Discs.', url: '/' };
     case 'badge': return d.badge === 'critic'
-      ? { title: 'You’re a Top Critic', body: 'For a hundred records rated with care.', url: '/' }
-      : { title: 'New badge on your profile', url: '/' };
-    default: return { title: who + ' — something new on VINALL', url: '/' };
+      ? { title: 'You’re a Top Critic', body: 'For a hundred records rated with care. It’s on your profile.', url: '/' }
+      : { title: 'New badge', body: 'It’s on your profile.', url: '/' };
+    default: return { title: 'VINALL', body: who + ' sent you something new.', url: '/' };
   }
 }
 
