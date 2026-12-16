@@ -217,7 +217,8 @@ test('Discover: no control overlaps the sleeve, on a small and a large phone', a
 });
 
 const POSTS = Array.from({ length: 9 }, (_, i) => ({ id: 'p' + i, user_id: 'u' + i, username: 'user' + i, avatar_url: '', album_id: String(100 + i), album_name: 'Record ' + (100 + i), album_artist: 'Test Artist', album_art: '/assets/icons/icon-512.png', score: 60 + i * 4, note: i % 3 ? '' : 'Front to back.', created_at: new Date().toISOString() }));
-test('Community: three across, a tap opens the full card, closing puts it back', async ({ page }) => {
+// Community is gone from every layout (1.0.2 build 10, owner): the page is unreachable; build10-1216.spec checks the redirect.
+test.skip('Community: three across, a tap opens the full card, closing puts it back', async ({ page }) => {
   test.skip(UI2, 'classic UI layout and five-tab nav; UI2 has Home / + / You');
   await page.route(/rest\/v1\/crate_feed/, r => r.fulfill({ json: POSTS, headers: { 'content-range': '0-8/9' } }));
   await start(page);

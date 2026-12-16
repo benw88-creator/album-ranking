@@ -30,7 +30,8 @@ test('card focus and opening a comment thread share one read, and reopening surv
   await expect(page.locator('#sc-modal')).toBeVisible();
 });
 
-test('Community paginates by server rows, retains cards on failed refresh, and displays edits', async ({ page }) => {
+// Community is gone from every layout (1.0.2 build 10, owner): the page is unreachable; build10-1216.spec checks the redirect.
+test.skip('Community paginates by server rows, retains cards on failed refresh, and displays edits', async ({ page }) => {
   // Community is a classic-web Discover segment only: UI2 removed its drawer (1.0.2 final, owner).
   await page.addInitScript(() => localStorage.setItem('vinall_ui2', '0'));
   await start(page);

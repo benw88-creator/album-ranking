@@ -3,8 +3,8 @@
 //   Apple's search by name never returns it; the lookup by id does).
 // - The day's sleeve, title and album open the album page (found by id first); Back returns to the day.
 // - Month -> Song of the Day -> Back keeps the month page itself and its scroll (no rebuild, no flash).
-// - Month recap preview shows sleeves; day and month share cards carry the Apple sleeve under Rights
-//   (resolved before export, untainted canvas), and stay VINALL-drawn on the web (Deezer).
+// - Month recap preview shows sleeves. Share cards are VINALL-drawn everywhere (build 10: exporting
+//   Apple artwork is not granted; on the web Deezer terms III.2 already ruled it out).
 // - The intro shows the person's own records, square.
 import { test, expect, start, settled } from './fixtures.mjs';
 import { fileURLToPath } from 'node:url';
@@ -156,28 +156,21 @@ test('month recap preview shows each kept day\'s sleeve', async ({ page }) => {
   await expect.poll(() => page.evaluate(() => [...document.querySelectorAll('.cal-mos .cal-mos-on img')].every(i => i.complete && i.naturalWidth > 0 && /mzstatic/.test(i.src)))).toBe(true);
 });
 
-// The centre of the sleeve on the day card, and the month card, compared with the drawn-only cards.
-test('share cards: Apple sleeve drawn under Rights, resolved before export, exportable', async ({ page }) => {
+// Build 10 (owner: artwork on an exported image only if the usage rights permit it; nothing grants
+// exporting Apple artwork): under Rights too, the day and month cards are the VINALL-drawn design,
+// request no sleeve while they are made, carry no badge, and still export.
+test('share cards under Rights stay VINALL-drawn: no sleeve requested, no badge, exportable', async ({ page }) => {
   await boot(page, { cal: diary(4) });
+  const art = []; page.on('request', q => { if (/mzstatic|dzcdn|scdn/.test(q.url())) art.push(q.url()); });
   const r = await page.evaluate(async ({ d }) => {
-    const px = (c, x, y) => Array.from(c.getContext('2d').getImageData(x, y, 1, 1).data);
-    const im = await new Promise(res => { const i = new Image(); i.onload = () => res(i); i.src = '/assets/icons/icon-512.png'; });
-    const ref = document.createElement('canvas'); ref.width = ref.height = 620; ref.getContext('2d').drawImage(im, 0, 0, 620, 620);
     const day = await Cal._t.card('day', d), plain = Cal._t.draw('day', d), month = await Cal._t.card('month', '2026-12'), plainM = Cal._t.draw('month', '2026-12');
     const blob = await new Promise(res => day.toBlob(res, 'image/png'));
-    return { art: px(day, 540, 900), want: px(ref, 310, 310), plain: px(plain, 540, 900), blob: blob && blob.size, monthDiff: (() => { const a = month.getContext('2d').getImageData(0, 0, 1080, 1920).data, b = plainM.getContext('2d').getImageData(0, 0, 1080, 1920).data; let n = 0; for (let i = 0; i < a.length; i += 4) if (a[i] !== b[i]) n++; return n; })() };
+    return { day: day.toDataURL() === plain.toDataURL(), month: month.toDataURL() === plainM.toDataURL(), blob: blob && blob.size };
   }, { d: TODAY });
-  expect(r.art).toEqual(r.want);           // the sleeve, unaltered, at the card's centre
-  expect(r.art).not.toEqual(r.plain);      // not the vinyl
-  expect(r.blob).toBeGreaterThan(10000);   // the canvas exports (not tainted)
-  expect(r.monthDiff).toBeGreaterThan(20000);
-  // Apple's badge, unaltered, under the courtesy line on a card that carries a sleeve; none on a drawn card.
-  const badge = await page.evaluate(async d => {
-    const c = await Cal._t.card('day', d), p = Cal._t.draw('day', d), w = 52 * 140.62 / 41;
-    const a = c.getContext('2d').getImageData(540 - w / 2, 1826, w, 52).data, b = p.getContext('2d').getImageData(540 - w / 2, 1826, w, 52).data;
-    let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) > 40) n++; return n;
-  }, TODAY);
-  expect(badge).toBeGreaterThan(300);
+  expect(r.day).toBe(true);
+  expect(r.month).toBe(true);
+  expect(r.blob).toBeGreaterThan(10000);
+  expect(art).toEqual([]);
 });
 
 test('under Rights a Deezer or Spotify sleeve kept with a record is never requested', async ({ page }) => {

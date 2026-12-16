@@ -50,7 +50,7 @@
   var BARS = {
     discover: [
       { mode: 'foryou', label: 'For You' },
-      { mode: 'crate', label: 'Community' },
+      /* Community removed from the classic web layout too (1.0.2 build 10, owner). */
       { mode: 'choice', label: 'Moments' },
       { mode: 'people', label: 'People' }
     ],

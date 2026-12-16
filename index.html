@@ -13832,10 +13832,10 @@ function setMode(mode, fromCode) {
   if (mode === 'grooves') mode = 'people';
   // COLLECTION_RETIRED (1.0.2): the virtual record shelf is gone; anything that still asks for it lands on Ratings.
   if (mode === 'collection' && window.COLLECTION_RETIRED) mode = 'albums';
-  /* The Community drawer is gone from UI2 (1.0.2 final, owner): its edge swipe,
-     a saved history entry or an old link land on For You instead. The classic
-     web layout keeps Community as a Discover segment. */
-  if (mode === 'crate' && document.documentElement.classList.contains('u2')) mode = 'foryou';
+  /* Community is gone from every layout (1.0.2 final, owner): the UI2 drawer
+     first, then the classic web segment (build 10). A saved history entry or an
+     old link lands on For You. #view-crate and renderCrate stay, unreachable. */
+  if (mode === 'crate') mode = 'foryou';
   // An unknown destination must not hide every view or poison saved history.
   if (!views[mode]) return;
   /* fromCode: falsy = a new page (pushed, top); 'resume' = a place re-entered
@@ -38427,13 +38427,10 @@ window.COLLECTION_RETIRED = true;
           end.dataset.i = '-1';
           end.innerHTML = '<div class="fy-why">That is everything</div>' +
             '<div class="fy-end-body"><h3>You have heard the lot</h3>' +
-            '<p>Rate more records to fill this up.</p>' +
-            // UI2 has no Community page (1.0.2 final): no button to a page that only bounces back here
-            (document.documentElement.classList.contains('u2') ? '' : '<button class="btn-primary" id="fy-end-crate">See community ratings</button>') + '</div>';
+            // No Community page in any layout (1.0.2 final): no button to it.
+            '<p>Rate more records to fill this up.</p></div>';
           host.appendChild(end);
           if (_io) _io.observe(end);
-          var b = end.querySelector('#fy-end-crate');
-          if (b) b.addEventListener('click', function () { stopAll(); if (window.goToView) goToView('crate'); });
         }
         return;
       }
@@ -41999,7 +41996,7 @@ window.COLLECTION_RETIRED = true;
 <script src="/assets/stats-core.js?v=you1212b"></script><script src="/assets/about-stats.js?v=uiqa1215a"></script><script src="/assets/you.js?v=yu1216x3"></script>
 <script src="/assets/you-dash.js?v=yd1216x3"></script>
 <script src="/assets/favourites.js?v=4cal1211"></script>
-<script src="/assets/cal/cal.js?v=cf1216b"></script>
+<script src="/assets/cal/cal.js?v=calb10a"></script>
 <script src="/assets/glow.js?v=glw1212a"></script>
 <script src="/assets/fy-fx.js?v=fxpf1212b"></script>
 <script src="/assets/comments.js?v=qc1210" defer></script>
@@ -42024,7 +42021,7 @@ window.COLLECTION_RETIRED = true;
 <script src="/assets/pro-core.js?v=uip1212a"></script>
 <script src="/assets/pro.js?v=13"></script>
 <script src="/assets/notice.js?v=1"></script>
-<script src="/assets/shell.js?v=prf1216a"></script>
+<script src="/assets/shell.js?v=cmb10a"></script>
 <script src="/assets/social.js?v=cf1216a"></script>
 <script src="/assets/nav-optics.js?v=13"></script>
 <script src="/assets/nav-glass.js?v=16"></script>

@@ -25,8 +25,9 @@
    RIGHTS. Only the slim item is stored (never a clip url). Sleeves appear unaltered,
    through the same pipeline Favourites uses (Rights.rememberArtwork + apple.js
    hydrate; knownArt for one already found), and the intro shows the person's own
-   records the same way. Share cards (1.0.2 final): under Rights the day and month
-   cards carry the Apple sleeves, resolved before export, fetched as CORS blobs (no
+   records the same way. Share cards: since build 10 every exported card is VINALL-drawn,
+   with no sleeve (CARD_ART off: exporting Apple artwork is not granted). Before that, under Rights the day and month
+   cards carried the Apple sleeves, resolved before export, fetched as CORS blobs (no
    tainted canvas), drawn whole with nothing over them, credited "Artwork provided
    courtesy of iTunes" with Apple's unaltered badge; Deezer sleeves (web) never go on a card (Deezer terms III.2), so web
    cards and the week/year cards stay VINALL-drawn. Monetisation is off in 1.0.2, so
@@ -1257,7 +1258,14 @@
     if (!badgeP) badgeP = new Promise(function (res) { var im = new Image(); im.onload = function () { res(im); }; im.onerror = function () { badgeP = null; res(null); }; im.src = BADGE_SRC; });
     return badgeP;
   }
-  function cardArtOK() { return rights() && !!(window.Rights && Rights.isAppleArt); }
+  /* OFF (1.0.2 build 10, owner: "only if the usage rights permit it"). Apple's artwork terms let
+     the app show a sleeve to promote the record, beside the unaltered badge, linked to it; an
+     exported PNG leaves the app, carries no link and is composited with our own drawing, and
+     nothing on record grants that (link previews already never use Apple sleeves: api/share.js).
+     So every exported card is the VINALL-drawn design, on the web and in the app alike; the
+     sleeve path below is kept for a future written permission. In-app sleeves are unchanged. */
+  var CARD_ART = false;
+  function cardArtOK() { return CARD_ART && rights() && !!(window.Rights && Rights.isAppleArt); }
   function bigArt(u) { return String(u).replace(/\/(\d+)x(\d+)(bb|cc|sr)?(\.\w+)$/, '/1000x1000bb$4'); }
   function artUrl(s) {
     if (!cardArtOK() || !s) return Promise.resolve('');
