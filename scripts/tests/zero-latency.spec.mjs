@@ -31,6 +31,8 @@ test('card focus and opening a comment thread share one read, and reopening surv
 });
 
 test('Community paginates by server rows, retains cards on failed refresh, and displays edits', async ({ page }) => {
+  // Community is a classic-web Discover segment only: UI2 removed its drawer (1.0.2 final, owner).
+  await page.addInitScript(() => localStorage.setItem('vinall_ui2', '0'));
   await start(page);
   await page.evaluate(() => {
     window.offsets = [];

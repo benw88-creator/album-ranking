@@ -36907,6 +36907,11 @@ window.COLLECTION_RETIRED = true;
   var CLIP_S = 30;
 
   var _built = false, _busy = false, _topping = false;
+  /* Which run owns _busy / _topping (its _feedTok). A run whose token has moved
+     on (a section switch) no longer blocks the next build, and only the owner
+     clears the flag: on the phone the old run can sit for up to a minute on
+     Apple's window before it notices (1.0.2 final). */
+  var _busyTok = -1, _topTok = -1;
   var _leftAt = 0;   // when leave() last ran — see render()'s 10s rule
   /* TWO TOKENS, AND THEY WERE ONE — WHICH IS WHY THE FEED WAS NOT INFINITE.
 
@@ -37934,9 +37939,16 @@ window.COLLECTION_RETIRED = true;
      cannot be resolved is left out, never shown blank. Under Apple rights the
      sleeve is Apple's (box.art); a website import's Deezer ids never reach
      Apple (only am… ids are sent, see albumTracksFetch). */
-  var _importSrc = [], _importAt = 0, _importHanded = false, _importAny = true, _importMiss = 0;
+  var _importSrc = [], _importAt = 0, _importHanded = false, _importAny = true, _importMiss = 0, _importTok = -1;
   function importFold(x) { return String(x || '').normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim(); }
   function importKey(name, artist) { return 'n:' + importFold(artist) + '|' + importFold(name); }
+  /* Apple allows a device about twenty calls a minute (apple.js queues the
+     rest). When Your mix has just spent the minute, a Spotify song's lookup
+     waits for the window to roll: up to a minute, while the section shows its
+     loading card. The wait is long enough that a song is never dropped only
+     because the window was full; a song the catalogue does not have answers
+     at once and is left out. */
+  var WAIT_APPLE = 65000;
   function withTimeout(p, ms) { return Promise.race([p, new Promise(function (ok) { setTimeout(function () { ok(null); }, ms); })]); }
   async function importSource() {
     if (_importHanded) { _importHanded = false; return; }   // Your music handed its queue over (openImport)
@@ -37959,23 +37971,27 @@ window.COLLECTION_RETIRED = true;
     // 1. The album the import matched it to.
     if (c.albumName) {
       c.albKey = c.albumId || importKey(c.albumName, c.artist);
-      var box = await withTimeout(albumTracks({ id: c.albKey, name: c.albumName, artist: c.artist }, lane).catch(function () { return null; }), 10000);
+      var box = await withTimeout(albumTracks({ id: c.albKey, name: c.albumName, artist: c.artist }, lane).catch(function () { return null; }), WAIT_APPLE);
       if (fill(box)) return !!c.art;
     }
     // 2. The catalogue names the song's album; its own tracklist then decides the clip.
     var j = null;
     try {
       var r = await withTimeout(fetch(((window.Native && Native.api) || '') + '/api/preview?artist=' + encodeURIComponent(c.artist) + '&track=' + encodeURIComponent(c.title),
-        { priority: lane === 'high' ? 'high' : 'normal', vinallTag: 'fy' }), 10000);
+        { priority: lane === 'high' ? 'high' : 'normal', vinallTag: 'fy' }), WAIT_APPLE);
       j = r && r.ok ? await r.json() : null;
     } catch (e) { j = null; }
     var alb = j && j.album;
     if (!alb || importFold(alb) === importFold(c.albumName)) return false;
     c.albumName = alb; c.albumId = ''; c.albKey = importKey(alb, c.artist);
-    var box2 = await withTimeout(albumTracks({ id: c.albKey, name: alb, artist: c.artist }, lane).catch(function () { return null; }), 10000);
+    var box2 = await withTimeout(albumTracks({ id: c.albKey, name: alb, artist: c.artist }, lane).catch(function () { return null; }), WAIT_APPLE);
     return fill(box2) && !!c.art;
   }
   async function importCards(count) {
+    /* Only for the build that set this section up: a Your mix build or top-up
+       still finishing after the switch reaches drawSongs with _feed already
+       'import', and must not deal (and so use up) these songs. */
+    if (_importTok !== _feedTok) return [];
     var picked = [], tok = _feedTok;
     while (picked.length < count && _importAt < _importSrc.length) {
       // Three at a time, in queue order: Apple allows a device about twenty calls a minute.
@@ -38013,8 +38029,13 @@ window.COLLECTION_RETIRED = true;
 
   async function drawSongs(count) {
     if (_feed === 'import') return importCards(count);
+    /* A section switch (or a rebuild) moves _feedTok on: this draw then stops
+       at its next wait instead of finishing a page nobody will see, so the new
+       section is not queued behind it (1.0.2 final). */
+    var tok = _feedTok;
     var out = [];
     await warmHeads(count);
+    if (tok !== _feedTok) return out;
     /* A BATCH ENDS WHEN EVERY POOL HAS BEEN TRIED, NOT AFTER FOUR MISSES.
 
        It was a global `dry < 4`: four draws that produced nothing, from any
@@ -38046,6 +38067,7 @@ window.COLLECTION_RETIRED = true;
         if (!pool) break;
         var t0 = performance.now();
         var got = await drawFrom(pool, 1, pass === 1);
+        if (tok !== _feedTok) return out;
         fyTrace({ e: 'draw', pass: pass, pool: pool, got: got.length, ms: Math.round(performance.now() - t0), q: (_pools[pool] || []).length });
         if (!got.length) { dead[pool] = 1; continue; }
         out = out.concat(got);
@@ -38067,14 +38089,15 @@ window.COLLECTION_RETIRED = true;
       /* The discovery half may simply still be in the post — build() no longer
          waits for it. Widening past a pool that is about to arrive would reach
          for the chart while your own artists were one promise away. */
-      if (_remote) { var r = _remote; _remote = null; await r; _mixAt = 0; _mixTaken = 0; return drawSongs(count); }
+      if (_remote) { var r = _remote; _remote = null; await r; if (tok !== _feedTok) return out; _mixAt = 0; _mixTaken = 0; return drawSongs(count); }
       /* Steps 1 and 2 can each honestly add nothing — logged out there are no
          artists of yours and no trending rows — and stopping on that meant the
          chart floor was never reached: every logged-out For You said "Nothing
          to play yet". Only the chart (step 3 on) coming back empty ends it. */
       fyTrace({ e: 'expand', widen: _widen });
       var grew = await expand();
-      while (!grew && _widen < 3) grew = await expand();
+      while (!grew && _widen < 3 && tok === _feedTok) grew = await expand();
+      if (tok !== _feedTok) return out;
       if (grew) { _mixAt = 0; _mixTaken = 0; return drawSongs(count); }
     }
     return out;
@@ -38351,11 +38374,12 @@ window.COLLECTION_RETIRED = true;
      starts the audio, and a scroll listener on a snapping container fires
      dozens of times for one flick. */
   async function topUp() {
-    if (_topping || !_built) return;
+    if ((_topping && _topTok === _feedTok) || !_built) return;
     var host = el('fy-feed');
     if (!host) return;
     _topping = true;
     var mine = _feedTok;
+    _topTok = mine;
     try {
       var more = await drawSongs(PAGE);
       if (mine !== _feedTok) return;
@@ -38399,8 +38423,10 @@ window.COLLECTION_RETIRED = true;
       added.forEach(function (n) { if (_io) _io.observe(n); });
     } catch (e) { /* a failed top-up is a shorter feed, not a broken one */ }
     finally {
-      _topping = false;
-      if (_rebuild && !_busy) { _rebuild = false; build(true); }
+      if (_topTok === mine) {
+        _topping = false;
+        if (_rebuild && !_busy) { _rebuild = false; build(true); }
+      }
     }
   }
 
@@ -38924,7 +38950,7 @@ window.COLLECTION_RETIRED = true;
   async function build(force) {
     var host = el('fy-feed');
     if (!host) return;
-    if (_busy || _topping) { if (force) _rebuild = true; return; }
+    if ((_busy && _busyTok === _feedTok) || (_topping && _topTok === _feedTok)) { if (force) _rebuild = true; return; }
     if (_built && !force) return;
     _catFail = 0;
     var bg = _feed !== 'import' && _built && !_onFeed && document.body.dataset.section !== 'foryou' && !!host.querySelector('.fy-card[data-i="0"]');
@@ -38932,6 +38958,7 @@ window.COLLECTION_RETIRED = true;
     if (bg) {
       _busy = true;
       var mineBg = ++_feedTok, ownerBg = ownerId();
+      _busyTok = mineBg;
       try {
         _items = []; _tracks = {}; _used = {}; _lastArtist = ""; _recent = []; _mixAt = 0; _mixTaken = 0; _widen = 0; _expSeen = {};
         _ctx = buildContext(); _pools = localPools(_ctx);
@@ -38953,7 +38980,7 @@ window.COLLECTION_RETIRED = true;
         topUp();
       } catch (e) {
         if (saved) { _items = saved.items; _tracks = saved.tracks; _used = saved.used; _ctx = saved.ctx; _pools = saved.pools; }
-      } finally { _busy = false; if (_rebuild) { _rebuild = false; build(true); } }
+      } finally { if (_busyTok === mineBg) { _busy = false; if (_rebuild) { _rebuild = false; build(true); } } }
       return;
     }
     // stopAll() pauses VinalAudio and clears _playing/_tok; wiping the DOM
@@ -38966,13 +38993,14 @@ window.COLLECTION_RETIRED = true;
     host.scrollTo({ top: 0, behavior: 'instant' });
     _busy = true;
     var mine = ++_feedTok;
+    _busyTok = mine;
     _maxViewed = -1; _owner = ownerId();
     host.setAttribute('aria-busy', 'true');
     try {
       _items = []; _tracks = {}; _used = {}; _lastArtist = ""; _recent = []; _mixAt = 0; _mixTaken = 0; _widen = 0; _expSeen = {};
       _ctx = buildContext();
       _pools = localPools(_ctx);
-      if (_feed === 'import') { _importAt = 0; _importMiss = 0; await importSource(); if (mine !== _feedTok) return; }   // rated ones are skipped as they are dealt
+      if (_feed === 'import') { _importTok = mine; _importAt = 0; _importMiss = 0; await importSource(); if (mine !== _feedTok) return; }   // rated ones are skipped as they are dealt
       /* PAINT FIRST, BUILD BEHIND. Cards this account was dealt last time and
          never reached are on screen in the same frame as the press; the pools
          and the top-up carry on under them. See takeStash(). */
@@ -39029,7 +39057,9 @@ window.COLLECTION_RETIRED = true;
          the network, not "nothing pushed yet", and offers to try again. */
       var late = false;
       if ((!localHas || _feed === 'pushed') && !stash.length)
-        await Promise.race([_feed === 'pushed' ? pushedPool(_ctx, _pools) : _remote, new Promise(function (ok) { setTimeout(function () { late = true; ok(); }, 12000); })]);
+        await Promise.race([_feed === 'pushed' ? pushedPool(_ctx, _pools) : _remote, new Promise(function (ok) { setTimeout(function () { late = true; ok(); }, 12000); }),
+          new Promise(function (ok) { _wake = ok; })]);   // a section switch wakes this wait (setFeed)
+      _wake = null;
       if (mine !== _feedTok) return;
 
       // The records that went into the pools, for the `repeat` signal (not for the Spotify source, which uses none).
@@ -39095,6 +39125,7 @@ window.COLLECTION_RETIRED = true;
       var again = host.querySelector('[data-fy-retry]');
       if (again) again.addEventListener('click', function () { build(true); });
     } finally {
+      if (_busyTok !== mine) return;   // superseded: the newer build owns the flag and the page
       _busy = false; host.removeAttribute('aria-busy');
       if (_rebuild) { _rebuild = false; build(true); }
     }
@@ -39212,11 +39243,14 @@ window.COLLECTION_RETIRED = true;
       b.setAttribute('aria-pressed', b.dataset.feed === which ? 'true' : 'false');
     });
   }
+  var _wake = null;
   function setFeed(which, again) {
     which = which === 'pushed' ? 'pushed' : which === 'import' ? 'import' : 'you';
     if (which === _feed && !again) return;
     _feed = which;
     paintSeg(which);
+    // A build or top-up of the section being left is superseded (it stops at its next wait); this one starts now.
+    if (_busy || _topping) { _feedTok++; if (_wake) { var w = _wake; _wake = null; w(); } }
     build(true);
   }
   /* A section opened from elsewhere (the You banner, Your music): the section
@@ -39227,10 +39261,10 @@ window.COLLECTION_RETIRED = true;
     which = which === 'pushed' ? 'pushed' : which === 'import' ? 'import' : 'you';
     if (which !== _feed || force) {
       _feed = which; paintSeg(which); _built = false;
-      if (_busy || _topping) { _feedTok++; _rebuild = true; }
+      if (_busy || _topping) { _feedTok++; if (_wake) { var w = _wake; _wake = null; w(); } }
     }
     if (document.body.dataset.section !== 'foryou' && window.setMode) setMode('foryou');
-    if (!_built && !_busy && !_topping) build(true);
+    if (!_built && !(_busy && _busyTok === _feedTok)) build(true);
   }
   /* Your music's songs on this feed (assets/you.js). `list`: its queue, in its
      order ({id, name, artist, album, albumId, art, liked, plays}). */

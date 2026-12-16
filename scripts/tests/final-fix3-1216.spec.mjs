@@ -144,9 +144,11 @@ test.describe('Spotify section under Apple rights', () => {
     page.on('request', r => { if (r.url().includes('itunes.apple.com')) apple.push(r.url()); });
     await page.addInitScript(sp => localStorage.setItem('crate_spotify_v1', JSON.stringify(sp)), SP);
     await start(page, { seeded: true });
-    await page.evaluate(() => goToView('foryou'));
-    await expect(page.locator('#fy-seg button[data-feed="import"]')).toBeVisible();
-    await page.locator('#fy-seg button[data-feed="import"]').click();
+    /* Opened straight from You (the banner's route), so Your mix has not spent
+       the test's Apple minute first: with it spent, the lookups wait for the
+       window to roll (WAIT_APPLE) rather than dropping songs. */
+    await page.evaluate(() => ForYou.openSection('import'));
+    await expect(page.locator('#fy-seg button[data-feed="import"]')).toHaveClass(/active/);
     await expect.poll(() => page.evaluate(() => document.querySelectorAll('#fy-feed .fy-card[data-pool="import"]').length), { timeout: 15000 }).toBe(2);
     const cards = await page.evaluate(() => [0, 1].map(i => { const c = ForYou.item(i); return { t: c.title, clip: c.clip && c.clip.url, tid: c.tid, art: c.art, albumId: c.albumId }; }));
     expect(cards.map(c => c.t)).toEqual(['Nikes', 'Ivy']);
@@ -163,6 +165,18 @@ test.describe('Spotify section under Apple rights', () => {
     // Tapping the active pill refreshes the section; it stays on Spotify.
     await page.locator('#fy-seg button[data-feed="import"]').click();
     await expect.poll(() => page.evaluate(() => document.querySelectorAll('#fy-feed .fy-card[data-pool="import"]').length), { timeout: 15000 }).toBe(2);
+    expect(await page.evaluate(() => ForYou.feed())).toBe('import');
+  });
+
+  test('switching to Spotify while Your mix is still building does not wait for it', async ({ page }) => {
+    await page.addInitScript(sp => localStorage.setItem('crate_spotify_v1', JSON.stringify(sp)), SP);
+    await start(page);   // an empty crate: Your mix waits on the remote half (up to 12 s), which here never answers
+    await page.evaluate(() => { Cloud.fetchTrending = () => new Promise(() => {}); Cloud.suggestionList = () => new Promise(() => {}); goToView('foryou'); });
+    await page.waitForTimeout(300);
+    const t0 = Date.now();
+    await page.locator('#fy-seg button[data-feed="import"]').click();
+    await expect.poll(() => page.evaluate(() => document.querySelectorAll('#fy-feed .fy-card[data-pool="import"]').length), { timeout: 15000 }).toBe(2);
+    expect(Date.now() - t0).toBeLessThan(8000);
     expect(await page.evaluate(() => ForYou.feed())).toBe('import');
   });
 

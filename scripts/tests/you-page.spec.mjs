@@ -69,10 +69,10 @@ test('every block opens its place, and Back returns to You', async ({ page }) =>
   await open(page);
   // Imported songs are rated on For You's Spotify section (1.0.2 final, owner).
   await expect(page.locator('.yd-sp .yd-pill-s')).toHaveText('Rate songs');
-  const pill = await page.locator('.yd-sp').evaluate(c => { const p = c.querySelector('.yd-pill-s'), r = c.getBoundingClientRect(), pr = p.getBoundingClientRect();
-    const b = c.querySelector('.yd-ct b'), lines = Math.round(b.getBoundingClientRect().height / (parseFloat(getComputedStyle(b).fontSize) * 1.25));
-    return { inside: pr.right <= r.right + 0.5 && pr.left >= r.left, fits: p.scrollWidth <= p.clientWidth + 1, lines }; });
-  expect(pill).toEqual({ inside: true, fits: true, lines: 1 });   // 375: the title stays on one line beside the pill
+  // 375: the pill fits and the title stays on one line beside it (polled: the card paints a beat after the page).
+  await expect.poll(() => page.locator('.yd-sp').evaluate(c => { const p = c.querySelector('.yd-pill-s'), r = c.getBoundingClientRect(), pr = p.getBoundingClientRect();
+    const b = c.querySelector('.yd-ct b'), fs = parseFloat(getComputedStyle(b).fontSize), h = b.getBoundingClientRect().height;
+    return { inside: pr.right <= r.right + 0.5 && pr.left >= r.left, fits: p.scrollWidth <= p.clientWidth + 1, lines: fs && h ? Math.round(h / (fs * 1.25)) : -1 }; })).toEqual({ inside: true, fits: true, lines: 1 });
   const go = [['.yd-st[data-yd-go="albums"]', 'albums'], ['.yd-st[data-yd-go="songs"]', 'songs'], ['.yd-fav', 'favourites'], ['.yd-shelf', 'favourites'],
     ['[data-yd-go="albums"].yd-t', 'albums'], ['[data-yd-go="about"]', 'about'], ['[data-yd-go="achievements"]', 'achievements'],
     ['.yd-friends', 'people'], ['.yd-sp', 'foryou'], ['.yd-shop', 'rewards']];
