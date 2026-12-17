@@ -7864,7 +7864,8 @@ html[data-motion="none"] .dm-toggle.ready .dm-ico-core { animation: none; }
    phone's row: the refresh circle gives way there (tapping the section you are
    on refreshes it, as in UI2) and the pills tighten. */
 @media (max-width: 480px) {
-  html:not(.u2) #fy-refresh { display: none; }
+  /* Classic phone row: the circle sits under Push (build 11), the row keeps the three pills + Push. */
+  html:not(.u2) body[data-section="foryou"] #fy-refresh { position: absolute; top: calc(100% + 8px); right: var(--gutter); }
   html:not(.u2) #view-foryou .fy-seg button { padding: 6px 9px; }
 }
 .fy-push-btn {
@@ -8413,7 +8414,7 @@ input, textarea, select, [contenteditable="true"],
 <link rel="stylesheet" href="/assets/passport.css?v=2">
 <link rel="stylesheet" href="/assets/artist.css?v=6">
 <link rel="stylesheet" href="/assets/discover.css?v=aln1212a">
-<link rel="stylesheet" href="/assets/social.css?v=aln1212a">
+<link rel="stylesheet" href="/assets/social.css?v=sx1216b11">
 <!-- Arcade friend challenges (1.0.2): loaded here, before the game scripts that register with it. -->
 <link rel="stylesheet" href="/assets/challenge.css?v=ac1216x3">
 <script src="/assets/challenge.js?v=ac1215ff"></script>
@@ -8426,7 +8427,7 @@ input, textarea, select, [contenteditable="true"],
 <link rel="stylesheet" href="/assets/pro.css?v=7">
 <link rel="stylesheet" href="/assets/ios.css?v=dvf1215q">
 <link rel="stylesheet" href="/assets/ui2.css?v=pol1214a">
-<link rel="stylesheet" href="/assets/ui2-discover.css?v=dx1216x4">
+<link rel="stylesheet" href="/assets/ui2-discover.css?v=dx1216b11">
 <link rel="stylesheet" href="/assets/ui2-rate.css?v=uip1212b">
 <link rel="stylesheet" href="/assets/ui2-crate.css?v=prf1216a">
 <link rel="stylesheet" href="/assets/ui2-arcade.css?v=dvf1215q">
@@ -15825,6 +15826,8 @@ window.handOff = handOff;
    what landed, and leaves by itself after a few seconds or on a tap. No full-screen overlay, no confetti, no
    button to dismiss, nothing that stops what you were doing. Same signature for every caller. */
 function celebrate(title,sub,opts){
+  // Build 11: Disc rewards stay silent on screen while the tutorial is up (the balance is unchanged).
+  if(/Discs/.test(String(title||'')+' '+String(sub||''))&&window.Onb2&&Onb2.active&&Onb2.active())return;
   if(window.Notice){
     Notice.show({kind:'achievement',accent:(opts&&opts.accent)||'var(--gold, #FFB340)',kicker:(opts&&opts.eyebrow)||'Achievement',
       title:String(title==null?'':title)+(sub?' \u00b7 '+String(sub):''),
@@ -22873,6 +22876,8 @@ document.querySelectorAll('[data-icon]').forEach(function (el) {
   function discEarned(n, why) {
     n = Math.round(Number(n) || 0);
     if (n <= 0) return;
+    // Build 11: no "+X Discs" pop-up while the tutorial is up (it covered "Ignite your streak"); the Discs still land.
+    if (window.Onb2 && Onb2.active && Onb2.active()) return;
     if (window.Notice) {
       Notice.show({ kind: 'reward', accent: 'var(--gold, #FFB340)', icon: ICONS.coin, kicker: why ? String(why) : 'Discs',
         title: '+' + n.toLocaleString('en-GB') + ' Discs' });
@@ -37992,25 +37997,34 @@ window.COLLECTION_RETIRED = true;
       if (box.art && ((window.Rights && Rights.ON) || !c.art)) c.art = box.art;
       return true;
     };
+    /* 'retry' = no answer (timed out, offline, the lookup failed, the server
+       said 5xx/429): the song goes back in the queue, never out of the section
+       (build 11: a temporary Apple failure used to drop it for the session).
+       false = the catalogue answered and does not have it. */
+    var failed = function (box, key) { if (box && !box.err) return false; if (key && _tracks[key] && _tracks[key].err) delete _tracks[key]; return true; };
     // 1. The album the import matched it to.
     if (c.albumName) {
       c.albKey = c.albumId || importKey(c.albumName, c.artist);
       var box = await withTimeout(albumTracks({ id: c.albKey, name: c.albumName, artist: c.artist }, lane).catch(function () { return null; }), WAIT_APPLE);
       if (fill(box)) return !!c.art;
+      if (failed(box, c.albKey)) return 'retry';
     }
     // 2. The catalogue names the song's album; its own tracklist then decides the clip.
-    var j = null;
+    var j = null, r = null;
     try {
-      var r = await withTimeout(fetch(((window.Native && Native.api) || '') + '/api/preview?artist=' + encodeURIComponent(c.artist) + '&track=' + encodeURIComponent(c.title),
+      r = await withTimeout(fetch(((window.Native && Native.api) || '') + '/api/preview?artist=' + encodeURIComponent(c.artist) + '&track=' + encodeURIComponent(c.title),
         { priority: lane === 'high' ? 'high' : 'normal', vinallTag: 'fysp' }), WAIT_APPLE);
       j = r && r.ok ? await r.json() : null;
-    } catch (e) { j = null; }
+    } catch (e) { j = null; r = null; }
+    if (!r || r.status >= 500 || r.status === 429) return 'retry';
     var alb = j && j.album;
     if (!alb || importFold(alb) === importFold(c.albumName)) return false;
     c.albumName = alb; c.albumId = ''; c.albKey = importKey(alb, c.artist);
     var box2 = await withTimeout(albumTracks({ id: c.albKey, name: alb, artist: c.artist }, lane).catch(function () { return null; }), WAIT_APPLE);
-    return fill(box2) && !!c.art;
+    if (fill(box2)) return !!c.art;
+    return failed(box2, c.albKey) ? 'retry' : false;
   }
+  var IMPORT_TRIES = 3;
   async function importCards(count) {
     /* Only for the build that set this section up: a Your mix build or top-up
        still finishing after the switch reaches drawSongs with _feed already
@@ -38039,14 +38053,27 @@ window.COLLECTION_RETIRED = true;
           albumId: aid, albumName: x.album || '', art: (window.Rights && Rights.ON) ? '' : (x.art || ''), year: '',
           tid: rid, clip: null, link: '',
           why: x.why || (x.liked ? 'Liked on Spotify' : x.plays ? 'Played ' + Number(x.plays).toLocaleString('en-GB') + (x.plays === 1 ? ' time' : ' times') : 'From your Spotify'),
-          pool: 'import'
+          pool: 'import', _src: x
         });
       }
       if (!round.length) break;
-      var lane = picked.length || _items.length ? 'normal' : 'high';
+      // High while you are waiting on the next card (fewer than two ahead of the one on screen); look-ahead stays normal.
+      var lane = _items.length + picked.length - Math.max(0, _viewI) <= 2 ? 'high' : 'normal';
       var ok = await Promise.all(round.map(function (c) { return resolveImport(c, lane).catch(function () { return false; }); }));
       if (tok !== _feedTok) return [];
-      round.forEach(function (c, n) { if (ok[n]) picked.push(c); else _importMiss++; });
+      round.forEach(function (c, n) {
+        if (ok[n] === true) { delete c._src; picked.push(c); return; }
+        var x = c._src;
+        /* A temporary failure: next in line again (a fresh card), up to IMPORT_TRIES lookups. Its
+           request is usually still queued behind Apple's minute, so the retry joins it in flight
+           (albumTracks shares it) and lands the moment Apple answers, not after the whole queue. */
+        if (ok[n] === 'retry' && x && (x._tries = (x._tries || 0) + 1) < IMPORT_TRIES) { delete _used[c.skey]; _importSrc.splice(_importAt, 0, x); return; }
+        _importMiss++;
+      });
+      /* Top-ups hand over each round's cards as soon as they are whole (build 11):
+         a page of six could take minutes behind Apple's minute, and the section
+         sat on its first two cards. topUp keeps going while the feed is short. */
+      if (picked.length && count === PAGE) break;
     }
     return picked;
   }
@@ -38405,7 +38432,7 @@ window.COLLECTION_RETIRED = true;
     var host = el('fy-feed');
     if (!host) return;
     _topping = true;
-    var mine = _feedTok;
+    var mine = _feedTok, again = false;
     _topTok = mine;
     try {
       var more = await drawSongs(PAGE);
@@ -38446,11 +38473,14 @@ window.COLLECTION_RETIRED = true;
       while (frag.firstChild) { var n = frag.firstChild; host.appendChild(n); if (n.nodeType === 1) added.push(n); }
       // New cards need watching too, or the feed tops up exactly once.
       added.forEach(function (n) { if (_io) _io.observe(n); });
+      // Spotify: cards arrive a round at a time, appended below (nothing scrolls); keep a few ahead of the one on screen.
+      again = _feed === 'import' && _items.length - Math.max(0, _viewI || 0) <= LOOKAHEAD + 2;
     } catch (e) { /* a failed top-up is a shorter feed, not a broken one */ }
     finally {
       if (_topTok === mine) {
         _topping = false;
         if (_rebuild && !_busy) { _rebuild = false; build(true); }
+        else if (again && mine === _feedTok) setTimeout(topUp, 0);
       }
     }
   }
