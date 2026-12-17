@@ -8508,7 +8508,7 @@ window.vxGateUp=function(){var m=document.getElementById('auth-modal');return !!
      read by the Spotify listening import below. Written for Replay, which is off
      for this release (archive/replay/); the import still needs it. -->
 <script src="/assets/replay-core.js?v=uip1212a"></script>
-<script src="/assets/taste.js?v=tq1214a"></script><script src="/assets/foryou-rank.js?v=uip1212a"></script>
+<script src="/assets/taste.js?v=tq1217b12"></script><script src="/assets/foryou-rank.js?v=uip1212a"></script>
 <script>
 /* Motion preference, applied before the first paint so the splash and the
    dashboard entrance both see it. Three states: follow the system (the
@@ -18670,7 +18670,8 @@ async function renderProfile(){
   }
   if(!_profCache[me.id]){ const saved=profRestore(me.id); if(saved)_profCache[me.id]=saved; }
   const pc=_profCache[me.id];
-  if(!pc)host.innerHTML='<p class="reco-note ld-line">Loading your profile\u2026</p>';
+  /* Build 12: the page left up is somebody else's (or another account's): never let it stand in for yours. */
+  if(!pc||(host.dataset.profUid&&host.dataset.profUid!==me.id))host.innerHTML='<p class="reco-note ld-line">Loading your profile\u2026</p>';
   let prof=pc?pc.prof:await Cloud.fetchProfile(me.id);
   if(profileTok!==_profileRenderTok)return;
   if(!prof)prof={id:me.id,username:'user_'+me.id.slice(0,8),bio:'',avatar_url:'',top3:[]};
@@ -18996,13 +18997,17 @@ async function drawProfile(host,prof,isOwner,profileTok){
     ]);
   }
   const pc=_profCache[prof.id];
-  const net=(pc&&pc.prof===prof)?pc.jobs:await fetchJobs(prof);
+  /* Build 12: the cached page is matched by whose it is, not by object. renderProfile copies your row to apply
+     what you equipped (Wallet), so `pc.prof===prof` never held and every visit to You waited ~2 s on the
+     network with the page half drawn. The session copy paints at once; the read behind it redraws on a change. */
+  const hit=!!(pc&&pc.jobs&&pc.prof&&pc.prof.id===prof.id);
+  const net=hit?pc.jobs:await fetchJobs(prof);
   if(profileTok!==_profileRenderTok)return;
-  if(!pc||pc.prof!==prof){
+  if(!hit){
     _profCache[prof.id]={prof:prof,jobs:net,at:Date.now()};
     if(isOwner&&me)profStore({u:me.id,prof:prof,jobs:net});
-  }else if(Date.now()-pc.at>30000){
-    // Painted from the session copy: read again behind it, redraw only on a change.
+  }else if(isOwner||Date.now()-pc.at>30000){
+    // Painted from the session copy: read again behind it, redraw only on a change (your own page every visit).
     pc.at=Date.now();
     Promise.all([Cloud.fetchProfile(prof.id),fetchJobs(prof)]).then(function(r){
       if(!r[0]||_profCache[prof.id]!==pc)return;
@@ -19309,6 +19314,7 @@ async function drawProfile(host,prof,isOwner,profileTok){
   function qa(sel){const out=[];[host,listsHost].forEach(function(h){if(h&&(h!==host||!DASH))h.querySelectorAll(sel).forEach(function(n){out.push(n);});});return out;}
   /* 1.0.2 device fix: somebody else's profile draws its identity with the You dashboard's own header (YouDash.visit),
      so a profile looks the same to its owner and to visitors. Their stats, Follow/actions and rankings stay below. */
+  host.dataset.profUid=prof.id;   // whose page this is (build 12: renderProfile never lets another's stand in)
   const VISIT=!DASH&&!isOwner&&!!(window.YouDash&&YouDash.visit&&document.documentElement.classList.contains('u2'));
   const visitHead=VISIT?YouDash.visit({prof:prof,badgesHtml:badgeHtml(badges,prof.og_number),tagHtml:tagHtml,flairCls:flairCls,frameCls:frameCls,
     bannerGradient:bannerDef&&ab!=='none'?((Wallet.BANNER_WASH&&Wallet.BANNER_WASH[ab])||bannerDef.gradient):''}):'';
@@ -34925,10 +34931,19 @@ window.COLLECTION_RETIRED = true;
     if (_plays && !force) return _plays;
     if (!on() || !(await available())) return [];
     try {
-      var r = await sb().from('listening_plays')
-        .select('k,track,artist,album,track_uri,plays,ms_played,first_played,last_played')
-        .eq('user_id', uid()).order('plays', { ascending: false }).limit(1500);
-      _plays = r.data || [];
+      /* Every imported track, paged (build 12): PostgREST answers at most 1000 rows, so the
+         old .limit(1500) silently stopped at 1000 of the owner's 4,010. The import keeps up to
+         CAP (4000) tracks, so five pages at most; k breaks ties so pages never overlap. */
+      var all = [];
+      for (var from = 0; from < CAP + 1000; from += 1000) {
+        var r = await sb().from('listening_plays')
+          .select('k,track,artist,album,track_uri,plays,ms_played,first_played,last_played')
+          .eq('user_id', uid()).order('plays', { ascending: false }).order('k', { ascending: true }).range(from, from + 999);
+        if (r.error) { if (!all.length) throw r.error; break; }
+        all = all.concat(r.data || []);
+        if (!r.data || r.data.length < 1000) break;
+      }
+      _plays = all;
     } catch (e) { _plays = []; }
     return _plays;
   }
@@ -35146,6 +35161,9 @@ window.COLLECTION_RETIRED = true;
         '.</div>';
       _plays = null;
       renderListeningImport();
+      // Your music and For You's Spotify section pick the history up straight away (build 12).
+      try { window.dispatchEvent(new CustomEvent('vinall:spotify-imported', { detail: { kind: 'history' } })); } catch (e) {}
+      try { if (document.body.dataset.section === 'yourmusic' && window.YouUI && YouUI.renderYourMusic) YouUI.renderYourMusic(); } catch (e) {}
     });
 
     var clr = document.getElementById('lh-clear');
@@ -42023,7 +42041,7 @@ window.COLLECTION_RETIRED = true;
 
 </body>
 <script src="/assets/interactions.js?v=6"></script>
-<script src="/assets/stats-core.js?v=you1212b"></script><script src="/assets/about-stats.js?v=uiqa1215a"></script><script src="/assets/you.js?v=yu1216x3"></script>
+<script src="/assets/stats-core.js?v=you1212b"></script><script src="/assets/about-stats.js?v=uiqa1215a"></script><script src="/assets/you.js?v=yu1217b12"></script>
 <script src="/assets/you-dash.js?v=yd1216x3"></script>
 <script src="/assets/favourites.js?v=4cal1211"></script>
 <script src="/assets/cal/cal.js?v=calb10a"></script>

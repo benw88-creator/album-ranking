@@ -167,7 +167,6 @@ export default async function handler(req, res) {
 <button class="code" id="c" type="button" data-code="${code}" aria-label="Copy code ${code}">${tiles}</button>
 <div class="meta" id="m">TAP TO COPY</div>
 <div class="artist" style="margin-top:14px">Already have VINALL? Open it and enter the code under People › Reach.</div>
-${store ? `<div class="meta" style="margin-top:18px"><a href="${esc(web)}" style="color:inherit">OR USE VINALL ON THE WEB</a></div>` : ''}
 <style>.code{display:inline-flex;gap:10px;margin:22px 0 8px;padding:0;border:0;background:none;cursor:pointer}.code span{display:grid;place-items:center;width:64px;height:76px;border-radius:14px;font:700 40px/1 'IBM Plex Mono',monospace;color:#FFB340;background:#1c1c1e;border:1px solid rgba(255,179,64,.3)}</style>
 <script>(function(){var b=document.getElementById('c'),m=document.getElementById('m'),c=b.getAttribute('data-code');b.onclick=function(){if(!navigator.clipboard){m.textContent=c;return;}navigator.clipboard.writeText(c).then(function(){m.textContent='COPIED';}).catch(function(){m.textContent=c;});};})();</script>`,
         cta: store && !q.go ? { href: store, label: 'Get VINALL on the App Store' } : { href: web, label: 'Open VINALL' },

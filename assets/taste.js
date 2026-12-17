@@ -466,19 +466,23 @@
       return { x: x, s: s };
     }).sort(function (p, q) { return q.s - p.s || String(p.x.id).localeCompare(String(q.x.id)); });
     var out = [], recent = [], pool = scored.slice();
+    // Artists still in the pool, counted once and kept current (build 12: rebuilding this map
+    // every pick was quadratic, seconds on a phone for a 4,000-track listening history).
+    var left = {}, nLeft = 0;
+    pool.forEach(function (p) { var a = p.a = fold(firstArtist(p.x.artist)); if (!left[a]) nLeft++; left[a] = (left[a] || 0) + 1; });
     while (pool.length) {
       // The gap adapts to what is left: four cards apart while there is the
       // variety for it, narrowing as the pool runs down to a few artists, so a
       // library dominated by one artist still never shows them back to back
       // while anything else remains.
-      var left = {}; pool.forEach(function (p) { left[fold(firstArtist(p.x.artist))] = 1; });
-      var win = Math.max(1, Math.min(3, Object.keys(left).length - 1));
+      var win = Math.max(1, Math.min(3, nLeft - 1));
       var block = recent.slice(-win);
-      var i = pool.findIndex(function (p) { return block.indexOf(fold(firstArtist(p.x.artist))) < 0; });
+      var i = pool.findIndex(function (p) { return block.indexOf(p.a) < 0; });
       if (i < 0) i = 0;
       var pick = pool.splice(i, 1)[0];
+      if (!--left[pick.a]) nLeft--;
       out.push(pick.x);
-      recent.push(fold(firstArtist(pick.x.artist)));
+      recent.push(pick.a);
       if (recent.length > 3) recent.shift();
     }
     return out;

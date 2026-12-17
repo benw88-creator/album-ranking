@@ -256,12 +256,21 @@
     Object.keys(imp).forEach(function (u) { var m = imp[u]; if (/^spotify:album:/.test(u)) addAlbum(m, true); else addSong(m, 'import'); });
     Object.keys(liked).forEach(function (id) { var x = liked[id]; if (x && x.from === 'spotify') addSong(x, 'liked'); });
     Object.keys(sl).forEach(function (id) { var x = sl[id]; if (x && /Spotify/.test(x.why || '')) addAlbum(x, true); });
+    /* Listening history (Streaming_History_Audio_*.json, saved to listening_plays) is an import
+       too (build 12): it had only sharpened play counts, so an account with history but no
+       library export was asked to "Bring your library in" and For You's Spotify section had
+       nothing. Each played track is a song candidate; its key is VINALL's own (lp:…), never a
+       Spotify id or URI, so no catalogue id is assumed and the exact title decides the clip. */
+    (ym.listen || []).forEach(function (r) {
+      if (!r || !r.track || !r.artist) return;
+      addSong({ id: 'lp:' + T.recKey(r.track, r.artist), name: r.track, artist: r.artist, album: r.album || '', albumId: '', art: '' }, 'listen');
+    });
     var rA = ratedAlbumKeys(), rS = ratedSongKeys(), sk = skips(), cut = Date.now() - SKIP_DAYS * 864e5;
     function keep(x, rated, pre) { return !rated[x.id] && !rated[x.key] && !((sk[pre + x.key] || 0) > cut); }
     return {
       albums: Object.keys(albumsOut).map(function (k) { return albumsOut[k]; }).filter(function (x) { return keep(x, rA, 'a:'); }),
       songs: Object.keys(songsOut).map(function (k) { return songsOut[k]; }).filter(function (x) { return keep(x, rS, 's:'); }),
-      any: Object.keys(imp).length + Object.keys(liked).length > 0
+      any: Object.keys(imp).length + Object.keys(liked).length + (ym.listen || []).length > 0
     };
   }
 
@@ -270,8 +279,9 @@
      then offers the import). Play counts sharpen the order only: they are
      waited for briefly, never for the network's full time. */
   async function spotifySongs() {
-    if (ym.listen == null && window.listeningPlays) {
-      var got = await Promise.race([window.listeningPlays().catch(function () { return []; }), new Promise(function (ok) { setTimeout(function () { ok(null); }, 2500); })]);
+    // Always through listeningPlays (it caches, and a new import clears it), never a stale copy (build 12).
+    if (window.listeningPlays) {
+      var got = await Promise.race([window.listeningPlays().catch(function () { return []; }), new Promise(function (ok) { setTimeout(function () { ok(null); }, 8000); })]);
       if (got) ym.listen = got;
     }
     var g = gather();
@@ -280,7 +290,8 @@
 
   async function renderYourMusic() {
     var host = $('ym-body'); if (!host) return;
-    if (ym.listen == null) ym.listen = window.listeningPlays ? await window.listeningPlays().catch(function () { return []; }) : [];
+    // A stale copy kept "Bring your library in" up right after a listening-history import (build 12).
+    ym.listen = window.listeningPlays ? await window.listeningPlays().catch(function () { return ym.listen || []; }) : [];
     var g = gather();
     ym.counts = { albums: g.albums.length, songs: g.songs.length };
     if (!g.any) {
